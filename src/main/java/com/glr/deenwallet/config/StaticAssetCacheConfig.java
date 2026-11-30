@@ -14,8 +14,8 @@ import java.time.Duration;
  * Only images are cached this long. Pages and scripts (index.html, auth.html, *.js) keep their
  * normal behaviour, so app updates still reach users right away.
  *
- * If you replace a logo file with a new picture under the SAME name, users may see the old
- * picture for up to 7 days. Give the new file a new name to avoid that.
+ * A logo replaced under the same file name can keep showing the old picture for up to
+ * 7 days, so a new picture should be given a new file name.
  */
 @Configuration
 public class StaticAssetCacheConfig implements WebMvcConfigurer {
@@ -30,17 +30,18 @@ public class StaticAssetCacheConfig implements WebMvcConfigurer {
                 .setCacheControl(sevenDays);
 
         // Pages, scripts and styles at the top level (index.html, admin.html, *.js, *.css).
-        // Phones and the apps still check for a newer copy on every open (max-age=0 + must-revalidate), so updates
-        // arrive at once. Cloudflare may keep one copy for 5 minutes (s-maxage), so most opens never reach the server.
-        // After a deploy, use Cloudflare > Caching > Purge Everything to make the new version appear immediately.
+        // Phones and the apps check for a newer copy on every open (max-age=0 + must-revalidate).
+        // Cloudflare may keep one copy for 5 minutes (s-maxage), so most opens never reach the server.
+        // After a deploy, purging the Cloudflare cache makes the new version appear immediately.
         CacheControl edgeFiveMinutes = CacheControl.maxAge(Duration.ZERO).mustRevalidate().cachePublic().sMaxAge(Duration.ofMinutes(5));
         registry.addResourceHandler("/*.html", "/*.js", "/*.css")
                 .addResourceLocations("classpath:/static/")
                 .setCacheControl(edgeFiveMinutes);
 
-        // The DeenWallet logo shown on the login, app and website pages.
+        // The DeenWallet logo now lives in /assets/brand-logos/. These three old addresses still work, so a page that a phone or
+        // Cloudflare saved before the move keeps showing the logo.
         registry.addResourceHandler("/deenwallet-logo.png", "/deenwallet-logo-sm.png", "/deenwallet-logo-md.png")
-                .addResourceLocations("classpath:/static/")
+                .addResourceLocations("classpath:/static/assets/brand-logos/")
                 .setCacheControl(sevenDays);
     }
 }

@@ -40,7 +40,6 @@ public class AuditService {
     public record Entry(String id, Instant at, String category, String action, String summary, String actorName,
                         String actorEmail, String targetName, String detail, String ip) { }
 
-    // ------------------------------------------------------------------ write
 
     /** Records one admin action. actor may be null only for system lines. */
     public void record(User actor, String category, String action, String summary, UUID targetId,
@@ -95,7 +94,6 @@ public class AuditService {
         q.executeUpdate();
     }
 
-    // ------------------------------------------------------------------ read
 
     @SuppressWarnings("unchecked")
     public List<Entry> list(User me, boolean superAdmin, String category, String search, Instant before, int limit) {
@@ -149,7 +147,6 @@ public class AuditService {
         return out;
     }
 
-    // ------------------------------------------------------------------ maintenance (AuditMirrorJob)
 
     /** Copies WAEC and payout-recovery lines into admin_audit so they outlive the data-retention job. */
     void mirror() {

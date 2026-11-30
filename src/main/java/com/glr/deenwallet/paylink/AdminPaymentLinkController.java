@@ -33,12 +33,14 @@ import java.util.UUID;
 @RequestMapping("/api/admin/payment-links")
 public class AdminPaymentLinkController {
 
+    /** SQL expression for the status shown to admins: CLOSED, EXPIRED, PAID (single-use link with a completed payment) or ACTIVE. */
     private static final String EFFECTIVE_STATUS =
             "CASE WHEN r.status = 'CLOSED' THEN 'CLOSED' "
                     + "WHEN r.expires_at IS NOT NULL AND r.expires_at < now() THEN 'EXPIRED' "
                     + "WHEN NOT r.reusable AND EXISTS (SELECT 1 FROM transactions x WHERE x.payment_request_id = r.id AND x.status = 'COMPLETED') THEN 'PAID' "
                     + "ELSE 'ACTIVE' END";
 
+    /** Columns read for a link. The order must match the indexes used in view(). */
     private static final String COLUMNS =
             "r.id, r.slug, r.title, r.note, r.amount_value, r.reusable, r.dest_type, r.dest_provider_id, r.dest_account, "
                     + "r.dest_holder_name, r.dest_bank_name, " + EFFECTIVE_STATUS + ", "
@@ -66,6 +68,7 @@ public class AdminPaymentLinkController {
         this.tx = tx;
     }
 
+    /** Lists up to 300 links, newest first. q matches code, title, owner or a payment reference; status is a status word or PROBLEMS. */
     @GetMapping
     @SuppressWarnings("unchecked")
     public ResponseEntity<List<Map<String, Object>>> list(@RequestParam(required = false) String q,
@@ -85,7 +88,7 @@ public class AdminPaymentLinkController {
             sql.append(" AND EXISTS (SELECT 1 FROM transactions p WHERE p.payment_request_id = r.id "
                     + "AND p.status IN ('PAYOUT_FAILED', 'REFUND_PENDING', 'NEEDS_REVIEW'))");
         } else if (st.equals("ACTIVE") || st.equals("PAID") || st.equals("CLOSED") || st.equals("EXPIRED")) {
-            sql.append(" AND (").append(EFFECTIVE_STATUS).append(") = '").append(st).append("'");   // st is one of four fixed words
+            sql.append(" AND (").append(EFFECTIVE_STATUS).append(") = '").append(st).append("'");   // safe to concatenate: st is one of four fixed words
         }
         sql.append(" ORDER BY r.created_at DESC LIMIT 300");
         jakarta.persistence.Query query = em.createNativeQuery(sql.toString());
@@ -96,6 +99,7 @@ public class AdminPaymentLinkController {
         return ResponseEntity.ok(out);
     }
 
+    /** One link with its latest 200 payments. Amounts are in minor units (100 = SLE 1.00). */
     @GetMapping("/{id}")
     @SuppressWarnings("unchecked")
     public ResponseEntity<Map<String, Object>> detail(@PathVariable UUID id) {
@@ -125,6 +129,7 @@ public class AdminPaymentLinkController {
         return ResponseEntity.ok(v);
     }
 
+    /** Closes an active link, writes an audit entry and tells the owner. Only an ACTIVE link can be closed. */
     @PostMapping("/{id}/close")
     public ResponseEntity<Map<String, Object>> close(@PathVariable UUID id) {
         User admin = admin();
@@ -138,14 +143,12 @@ public class AdminPaymentLinkController {
                 "Link " + before.get("slug") + " owned by " + before.get("ownerEmail"), null);
         try {
             notifications.create(owner, "PAYMENT_LINK_CLOSED", "Payment link closed",
-                    "Your payment link \"" + before.get("title") + "\" was closed by DeenWallet support. Contact support if you think this is a mistake.", null, null);
+                    "Your payment link \"" + before.get("title") + "\" was closed by DeenWallet Transfer support. Contact support if you think this is a mistake.", null, null);
         } catch (RuntimeException ignored) {
-            // the link is closed either way
+            // The notification is best effort: the link is closed either way.
         }
         return ResponseEntity.ok(load(id));
     }
-
-    // ------------------------------------------------------------------ helpers
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> load(UUID id) {
@@ -156,6 +159,7 @@ public class AdminPaymentLinkController {
         return view(rows.get(0));
     }
 
+    /** Turns one COLUMNS row into the JSON map. Money fields end in "Minor"; times are epoch milliseconds. */
     private static Map<String, Object> view(Object[] r) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", String.valueOf(r[0]));

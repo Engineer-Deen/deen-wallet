@@ -13,8 +13,11 @@ import java.time.temporal.ChronoUnit;
 import java.security.SecureRandom;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Creates, emails and verifies one-time email codes. Codes are stored hashed, expire after a set time,
+ * and are limited by a resend cooldown, a request cap per 15 minutes and 5 wrong attempts per code.
+ */
 @Service
 @RequiredArgsConstructor
 public class OtpService {
@@ -22,22 +25,27 @@ public class OtpService {
     private final EmailOtpRepository repo;
     private final EmailService email;
     private final PasswordEncoder encoder;
-    private final ConcurrentHashMap<String, Object> emailLocks = new ConcurrentHashMap<>();
+    // A fixed set of locks shared by hashing the email address. Locks are never removed, so two requests
+    // for the same address always meet on the same lock.
+    private final Object[] emailLocks = java.util.stream.Stream.generate(Object::new).limit(256).toArray();
+
+    private Object lockFor(String emailAddr) {
+        return emailLocks[Math.floorMod(emailAddr.hashCode(), emailLocks.length)];
+    }
 
     @Value("${app.otp.length:6}") int length;
     @Value("${app.otp.expiry-minutes:10}") int expiryMinutes;
     @Value("${app.otp.resend-cooldown-seconds:60}") int resendCooldownSeconds;
 
+    /**
+     * Sends a new code to the email address. Throws if the resend cooldown has not passed or too many
+     * codes were requested recently. Calls for the same address are serialised with a per-address lock.
+     */
     @Transactional
     public void generateAndSend(String rawEmail) {
         String emailAddr = rawEmail.trim().toLowerCase(Locale.ROOT);
-        Object lock = emailLocks.computeIfAbsent(emailAddr, k -> new Object());
-        try {
-            synchronized (lock) {
-                generateAndSendLocked(emailAddr);
-            }
-        } finally {
-            emailLocks.remove(emailAddr, lock);
+        synchronized (lockFor(emailAddr)) {
+            generateAndSendLocked(emailAddr);
         }
     }
 
@@ -51,22 +59,18 @@ public class OtpService {
     @Transactional
     public boolean sendUnlessRecent(String rawEmail) {
         String emailAddr = rawEmail.trim().toLowerCase(Locale.ROOT);
-        Object lock = emailLocks.computeIfAbsent(emailAddr, k -> new Object());
-        try {
-            synchronized (lock) {
-                Optional<EmailOtp> latest = repo.findTopByEmailAndUsedFalseOrderByCreatedAtDesc(emailAddr);
-                if (latest.isPresent()
-                        && latest.get().getCreatedAt().plusSeconds(resendCooldownSeconds).isAfter(Instant.now())) {
-                    return false;
-                }
-                generateAndSendLocked(emailAddr);
-                return true;
+        synchronized (lockFor(emailAddr)) {
+            Optional<EmailOtp> latest = repo.findTopByEmailAndUsedFalseOrderByCreatedAtDesc(emailAddr);
+            if (latest.isPresent()
+                    && latest.get().getCreatedAt().plusSeconds(resendCooldownSeconds).isAfter(Instant.now())) {
+                return false;
             }
-        } finally {
-            emailLocks.remove(emailAddr, lock);
+            generateAndSendLocked(emailAddr);
+            return true;
         }
     }
 
+    /** Must be called while holding the lock for this address. Marks the previous unused code as used. */
     protected void generateAndSendLocked(String emailAddr) {
         Instant now = Instant.now();
         Optional<EmailOtp> latest = repo.findTopByEmailAndUsedFalseOrderByCreatedAtDesc(emailAddr);
@@ -93,6 +97,7 @@ public class OtpService {
         email.sendOtpEmail(emailAddr, code, expiryMinutes);
     }
 
+    /** Checks the code against the latest unused one. A correct code is consumed; a wrong one counts as an attempt. */
     @Transactional
     public boolean verify(String rawEmail, String submitted) {
         String emailAddr = rawEmail.trim().toLowerCase(Locale.ROOT);

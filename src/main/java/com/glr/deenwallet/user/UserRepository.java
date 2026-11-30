@@ -14,6 +14,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Database access for customers, admins and super admins (the role column tells them apart).
+ * Most counters (PIN attempts, login failures, locks) are changed with single UPDATE statements so that
+ * concurrent attempts cannot overwrite each other.
+ */
 public interface UserRepository extends JpaRepository<User, UUID> {
 
     Optional<User> findByEmail(String email);
@@ -22,12 +27,22 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByEmailAndRole(String email, String role);
 
+    /** Loads the user with a row lock, for balance-sensitive or state-changing work that must not run twice at once. */
     @Transactional
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.id = :userId")
     Optional<User> findByIdForUpdate(@Param("userId") UUID userId);
 
-    Optional<User> findByUsername(String username);
+    Optional<User> findByUsernameAndRole(String username, String role);
+
+    Optional<User> findByUsernameAndRoleIn(String username, java.util.Collection<String> roles);
+
+    /** A customer username only competes with other customers; an admin or super admin username only with other admins. */
+    default Optional<User> findByUsernameInGroupOf(String username, String role) {
+        return "USER".equals(role)
+                ? findByUsernameAndRole(username, "USER")
+                : findByUsernameAndRoleIn(username, java.util.List.of("ADMIN", "SUPER_ADMIN"));
+    }
 
     Optional<User> findByPhone(String phone);
 
@@ -47,7 +62,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     List<User> findAllByOrderByCreatedAtDesc();
 
-    /** Role filter + paging done in SQL (uses idx_users_role_created_at). */
+    /** Role filter and paging are done in SQL (uses idx_users_role_created_at). */
     List<User> findByRole(String role, Pageable pageable);
 
     long countByEmailVerifiedTrue();
@@ -58,6 +73,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     long countByLockedTrue();
 
+    /** Locks the account. Returns the number of rows changed. */
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE User u SET u.locked = true, u.lockedAt = :lockedAt, u.lockedBy = :lockedBy WHERE u.id = :userId")
@@ -67,6 +83,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             @Param("lockedBy") UUID lockedBy
     );
 
+    /** Unlocks a locked account and clears every PIN and login failure counter. Returns 0 if it was not locked. */
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
@@ -90,6 +107,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query("UPDATE User u SET u.pinAttempts = 0 WHERE u.id = :userId")
     int resetPinAttempts(@Param("userId") UUID userId);
 
+    /** Counts a wrong PIN. A customer is locked on the third failure; admins and super admins are never locked by PIN failures. */
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
@@ -118,6 +136,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query("UPDATE User u SET u.pinAttempts = 0 WHERE u.id = :userId")
     int clearFailedPinAttempts(@Param("userId") UUID userId);
 
+    /** Counts a failed login without applying any lock. */
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
@@ -132,6 +151,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             @Param("now") Instant now
     );
 
+    /** Counts a failed customer login. The fifth failure sets a temporary lock until the given time. */
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
@@ -151,6 +171,10 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             @Param("lockedUntil") Instant lockedUntil
     );
 
+    /**
+     * Counts a failed admin login. On the second failure an admin is locked and a super admin is marked as needing
+     * recovery. Does nothing once two failures are already recorded (the WHERE clause), so it cannot count past 2.
+     */
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
@@ -185,6 +209,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             @Param("now") Instant now
     );
 
+    /** Clears login failure state after a successful login. Does not change the locked flag. */
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
@@ -213,6 +238,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             @Param("required") boolean required
     );
 
+    /** Resets login failure state and, for an ADMIN only, also removes the lock. A super admin lock is left as it is. */
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""

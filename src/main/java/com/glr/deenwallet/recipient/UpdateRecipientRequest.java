@@ -5,31 +5,23 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
+/** Body of the request that edits a saved recipient. Every field is optional; only the fields sent are changed. */
 @Getter
 @Setter
 public class UpdateRecipientRequest {
 
-    /**
-     * Optional label - can be null or empty string
-     */
+    /** Optional label. Null or empty is allowed. */
     @Size(max = 50, message = "Label must be at most 50 characters")
     @Pattern(regexp = "^[^<>]*$", message = "Label cannot contain '<' or '>'")
     private String label;
 
-    /**
-     * Optional - if provided, this will update the phone number too
-     * Note: Changing phone number will trigger a new provider validation
-     */
+    /** Optional new phone number. Changing it triggers a new provider validation. */
     private String phoneNumber;
 
-    /**
-     * Optional - if provided with phoneNumber, validates the provider
-     */
+    /** Optional. Used together with phoneNumber to validate the provider. */
     private String providerId;
 
-    /**
-     * Optional - if provided with phoneNumber, updates the holder name
-     */
+    /** Optional. Used together with phoneNumber to update the holder name. */
     @Size(max = 100, message = "Holder name must be at most 100 characters")
     @Pattern(regexp = "^[^<>]*$", message = "Holder name cannot contain '<' or '>'")
     private String holderName;

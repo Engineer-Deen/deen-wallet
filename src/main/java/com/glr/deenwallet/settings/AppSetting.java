@@ -5,6 +5,7 @@ import lombok.*;
 
 import java.time.Instant;
 
+/** A single key/value application setting stored in the database, such as the support WhatsApp number. */
 @Entity
 @Table(name = "app_settings")
 @Getter

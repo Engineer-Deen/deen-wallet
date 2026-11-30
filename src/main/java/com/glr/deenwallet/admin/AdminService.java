@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
+/** Admin actions on customer accounts (activate, deactivate, lock, unlock, reset login protection) and the dashboard totals. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -20,6 +21,7 @@ public class AdminService {
     private final TransactionRepository transactionRepository;
     private final EmailService emailService;
 
+    /** Activates or deactivates an account. Activating a locked account also clears the lock and all failed-attempt counters. */
     @Transactional
     public User toggleUserActive(UUID userId, boolean active) {
         User user = userRepository.findById(userId).orElseThrow(() -> new IllegalArgumentException("User not found"));
@@ -42,6 +44,7 @@ public class AdminService {
         return saved;
     }
 
+    /** Locks an account and emails the customer. The main super admin cannot be locked. */
     @Transactional
     public User lockUser(UUID userId) {
         User user = userRepository.findById(userId).orElseThrow(() -> new IllegalArgumentException("User not found"));
@@ -52,6 +55,7 @@ public class AdminService {
         return locked;
     }
 
+    /** Unlocks an account and emails the customer. The main super admin cannot be unlocked. */
     @Transactional
     public User unlockUser(UUID userId) {
         User user = userRepository.findById(userId).orElseThrow(() -> new IllegalArgumentException("User not found"));
@@ -64,6 +68,7 @@ public class AdminService {
         return unlocked;
     }
 
+    /** Clears the customer's login lockout and failed-attempt counters. Returns the user unchanged if nothing needed resetting. */
     @Transactional
     public User resetLoginProtection(UUID userId) {
         User target = userRepository.findById(userId)
@@ -77,12 +82,13 @@ public class AdminService {
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
     }
 
-    // Dashboard stats are 6 full-table aggregates (count/sum). Cached for 30 s so
-    // repeated dashboard loads / auto-refresh don't rescan the tables each time.
+    // Dashboard stats are six full-table aggregates (count and sum). They are cached for 30 seconds
+    // so repeated dashboard loads and auto-refresh do not rescan the tables each time.
     private static final long STATS_TTL_MS = 30_000;
     private volatile AdminStatsResponse cachedStats;
     private volatile long cachedStatsAtMs;
 
+    /** Returns dashboard totals. The result may be up to 30 seconds old. */
     public AdminStatsResponse getStats() {
         long nowMs = System.currentTimeMillis();
         AdminStatsResponse cached = cachedStats;
@@ -102,6 +108,7 @@ public class AdminService {
         long lockedUsers = userRepository.countByLockedTrue();
         long activeUsers = userRepository.countByActiveTrue();
         Long totalVolumeMinor = transactionRepository.sumAmountValue();
+        // Transaction amounts are stored in minor units (100 = SLE 1.00).
         double totalVolume = totalVolumeMinor != null ? totalVolumeMinor / 100.0 : 0.0;
         return new AdminStatsResponse(totalUsers, verifiedUsers, totalTransactions, totalVolume, lockedUsers, activeUsers);
     }

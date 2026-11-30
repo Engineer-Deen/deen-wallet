@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/** Customer endpoints for buying WAEC Result Pins: price quote, purchase start and the buyer's own order view. */
 @RestController
 @RequestMapping("/api/waec")
 @RequiredArgsConstructor
@@ -38,9 +39,10 @@ public class WaecController {
 
     /** Price preview for the cost screen and the confirmation screen. Purely a calculation. */
     @GetMapping("/quote")
-    public ResponseEntity<QuoteResponse> quote(@RequestParam(defaultValue = "1") int quantity) {
+    public ResponseEntity<QuoteResponse> quote(@RequestParam(defaultValue = "1") int quantity,
+                                               @RequestParam(defaultValue = "false") boolean wallet) {
         int q = pricing.requireQuantity(quantity);
-        WaecPricing.Quote quote = pricing.quote(q);
+        WaecPricing.Quote quote = wallet ? pricing.walletQuote(q) : pricing.quote(q);
         long available = pinService.isOperational() ? pinService.availableCount() : 0;
         User user = userRepository.findById(currentUserId())
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));

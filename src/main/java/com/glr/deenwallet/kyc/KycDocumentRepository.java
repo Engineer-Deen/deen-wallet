@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Stores the KYC photos (front, back, selfie) of a submission. Queries avoid loading image bytes where possible. */
 public interface KycDocumentRepository extends JpaRepository<KycDocument, UUID> {
 
     Optional<KycDocument> findBySubmissionIdAndKind(UUID submissionId, KycDocumentKind kind);

@@ -2,7 +2,7 @@ package com.glr.deenwallet.pawapay;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-/** One pawaPay answer. http = HTTP status; json = parsed body (a missing node when the body was empty). */
+/** One answer from pawaPay. http = HTTP status; json = parsed body (a missing node when the body was empty). */
 public record PawaPayResponse(int http, JsonNode json) {
 
     /** ACCEPTED / REJECTED / DUPLICATE_IGNORED for "initiate" calls; FOUND / NOT_FOUND for "check status" calls. */
@@ -10,6 +10,7 @@ public record PawaPayResponse(int http, JsonNode json) {
         return json.path("status").asText("");
     }
 
+    /** True when pawaPay took the request (a repeated request counts as accepted too). */
     public boolean accepted() {
         String s = status();
         return http == 200 && (s.equals("ACCEPTED") || s.equals("DUPLICATE_IGNORED"));
@@ -33,6 +34,7 @@ public record PawaPayResponse(int http, JsonNode json) {
         return data().path("status").asText("");
     }
 
+    /** Failure code from either an "initiate" answer or a "check status" answer; empty if none. */
     public String failureCode() {
         JsonNode f = json.path("failureReason");
         if (f.isMissingNode()) f = data().path("failureReason");

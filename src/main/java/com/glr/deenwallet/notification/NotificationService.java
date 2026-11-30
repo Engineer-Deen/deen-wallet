@@ -7,12 +7,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.UUID;
 
+/** Stores and reads in-app notifications. Every read and update is limited to the owning user. */
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;
 
+    /** Returns the user's 50 most recent notifications, newest first. */
     @Transactional(readOnly = true)
     public List<NotificationResponse> getForUser(UUID userId) {
         return notificationRepository
@@ -27,13 +29,14 @@ public class NotificationService {
         return notificationRepository.countByUserIdAndReadFalse(userId);
     }
 
+    /** Marks one notification read. Another user's notification is reported as not found. */
     @Transactional
     public void markAsRead(UUID userId, UUID notificationId) {
         Notification notification = notificationRepository
                 .findById(notificationId)
                 .orElseThrow(() -> new IllegalArgumentException("Notification not found."));
 
-        // A user may only modify their own notification.
+        // Same message as a missing id, so the ids of other users are not revealed.
         if (!notification.getUserId().equals(userId)) {
             throw new IllegalArgumentException("Notification not found.");
         }

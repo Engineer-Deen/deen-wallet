@@ -19,6 +19,10 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.Arrays;
 import java.util.List;
 
+/**
+ * Spring Security setup: stateless JWT authentication, CORS, role rules per URL prefix and response security headers.
+ * Customers have role USER; admins have ADMIN or SUPER_ADMIN.
+ */
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
@@ -63,6 +67,7 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                // CSRF is not needed: requests carry a bearer token, not a cookie session.
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
@@ -70,12 +75,14 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
+                        // Must stay before the public /api/auth/** rule below: the first matching rule wins.
                         .requestMatchers(
                                 "/api/auth/biometric/registration-challenge",
                                 "/api/auth/biometric/register",
                                 "/api/auth/biometric/credentials/**"
                         ).hasRole("USER")
 
+                        // Public pages, assets, webhooks and sign-in endpoints. Providers and apps call these without a JWT.
                         .requestMatchers(
                                 "/",
                                 "/welcome.html",
@@ -91,6 +98,7 @@ public class SecurityConfig {
                                 "/transactions.html",
                                 "/pay.html",
                                 "/bank-return.html",
+                                "/wallet-return.html",
                                 "/p/**",
                                 "/qr.js",
                                 "/api/public/pay/**",
@@ -138,6 +146,7 @@ public class SecurityConfig {
                                 "/api/accounts/**",
                                 "/api/bank-transfers/**",
                                 "/api/cross-border/**",
+                                "/api/my-wallet/**",
                                 "/api/notifications/**"
                         ).hasRole("USER")
 
@@ -154,12 +163,17 @@ public class SecurityConfig {
                         UsernamePasswordAuthenticationFilter.class
                 )
                 .addFilterAfter(rateLimitFilter, JwtAuthFilter.class)
+                // The content security policy is report-only: violations are reported, not blocked.
                 .headers(h -> h
                         .contentSecurityPolicy(csp -> csp.reportOnly().policyDirectives(
                                 "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com; "
                                         + "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; "
                                         + "img-src 'self' data: https:; connect-src 'self' https://api.deenwallapp.com https://*.googleapis.com https://*.firebaseio.com; "
-                                        + "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"))
+                                        + "frame-src 'self' https:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"))
+                        .frameOptions(fo -> fo.sameOrigin())
+                        // The part of the policy that cannot break a page is enforced; the script and style rules above stay report-only.
+                        .addHeaderWriter(new org.springframework.security.web.header.writers.StaticHeadersWriter(
+                                "Content-Security-Policy", "object-src 'none'; base-uri 'self'; frame-ancestors 'self'"))
                         .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31536000))
                         .referrerPolicy(rp -> rp.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)));
 

@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
+/** Body of the customer sign-up call. Phone numbers must be Sierra Leone numbers (+232). */
 @Getter
 @Setter
 public class RegisterRequest {
@@ -33,12 +34,10 @@ public class RegisterRequest {
     @Size(min = 8, message = "Password must be at least 8 characters")
     private String password;
 
-    // ==============================================================
-    // PIN FIELD — was validating against the phone number pattern
-    // (^\+232\d{8}$), which a 4-digit PIN can never match. Fixed to
-    // actually validate a 4-digit PIN.
-    // ==============================================================
     @NotBlank(message = "PIN is required")
     @Pattern(regexp = "^\\d{4}$", message = "PIN must be exactly 4 digits")
     private String pin;
+
+    /** Cloudflare "Verify you are human" result; only checked when Turnstile is switched on. */
+    private String turnstileToken;
 }

@@ -14,6 +14,10 @@ import org.springframework.stereotype.Component;
 
 import java.util.Locale;
 
+/**
+ * Creates the first super admin at startup from the ADMIN_EMAIL, ADMIN_PASSWORD and ADMIN_PHONE settings.
+ * An existing admin account is left unchanged unless the force-reset flag is on.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -26,15 +30,11 @@ public class AdminInitializer {
     @Value("${app.admin.password:}") private String password;
     @Value("${app.admin.phone:}") private String phone;
 
-    // SECURITY: Off by default. This must only be set to true for a single,
-    // deliberate restart when an operator genuinely needs to recover a locked
-    // out / disabled super-admin account outside the normal email-OTP recovery
-    // flow. Leaving this permanently "true" in the environment recreates the
-    // exact skeleton-key problem this initializer used to have: it would
-    // silently repair the password hash and clear locked/recovery/active
-    // state on *every* startup, which meant anyone who knew ADMIN_PASSWORD
-    // could always undo an intentional account lockout. Set it to true,
-    // restart once, then set it back to false (or remove it).
+    // Security: off by default. Turn it on only for one deliberate restart, when an operator
+    // must recover a locked or disabled super admin outside the normal email-OTP recovery flow.
+    // If it stays on, every startup would reset the password and clear the lock, recovery and
+    // active state, so anyone who knows ADMIN_PASSWORD could undo an intentional lockout.
+    // Restart once with it on, then set it back to false or remove it.
     @Value("${app.admin.force-reset:false}") private boolean forceReset;
 
     @EventListener(ApplicationReadyEvent.class)
@@ -50,11 +50,10 @@ public class AdminInitializer {
                 .or(() -> repo.findByEmailAndRole(normalizedEmail, "ADMIN"))
                 .ifPresentOrElse(user -> {
                     if (!forceReset) {
-                        // The account already exists. Do nothing further - in
-                        // particular, never touch the password hash or the
-                        // locked/active/recovery flags just because the app restarted.
-                        // Use the email-OTP recovery flow, or restart once with
-                        // ADMIN_FORCE_RESET=true, to intentionally recover this account.
+                        // The account already exists. Leave it unchanged: a restart must never
+                        // alter the password hash or the locked, active and recovery flags.
+                        // To recover it on purpose, use the email-OTP recovery flow or restart
+                        // once with ADMIN_FORCE_RESET=true.
                         return;
                     }
 
@@ -86,10 +85,10 @@ public class AdminInitializer {
                         repo.save(user);
                     }
                 }, () -> {
-                    // A "superadmin" account already exists but its email/role does not match
-                    // ADMIN_EMAIL. Never crash the whole application because of that - the
-                    // username is unique, so creating another one would only fail.
-                    if (repo.findByUsername("superadmin").isPresent()) {
+                    // A "superadmin" account exists but its email or role does not match
+                    // ADMIN_EMAIL. Skip creation instead of failing startup, because the
+                    // username is unique and a second account would be rejected anyway.
+                    if (repo.findByUsernameAndRole("superadmin", "SUPER_ADMIN").isPresent()) {
                         log.warn("Admin bootstrap skipped: a 'superadmin' account already exists but does not match " +
                                 "ADMIN_EMAIL. No account was created or changed.");
                         return;
@@ -102,7 +101,7 @@ public class AdminInitializer {
                     User admin = User.builder()
                             .email(normalizedEmail)
                             .passwordHash(encoder.encode(password))
-                            .fullName("Deen Wallet Administrator")
+                            .fullName("DeenWallet Administrator")
                             .username("superadmin")
                             .accountNumber(accounts.generate())
                             .active(true)
@@ -119,7 +118,7 @@ public class AdminInitializer {
                         repo.save(admin);
                         log.info("Super admin created for configured email");
                     } catch (DataIntegrityViolationException e) {
-                        // Duplicate email/phone/username: report it, but keep the application running.
+                        // Duplicate email, phone or username: log it and keep the application running.
                         log.error("Admin bootstrap failed (email, phone or username already in use). " +
                                 "The application will continue without creating the admin. " +
                                 "Check ADMIN_EMAIL / ADMIN_PHONE against existing accounts.");

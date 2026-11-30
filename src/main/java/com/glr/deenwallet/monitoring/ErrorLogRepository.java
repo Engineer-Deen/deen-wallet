@@ -11,10 +11,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/** Stored application errors shown in the admin Errors tab, plus the queries used to prune and count them. */
 public interface ErrorLogRepository extends JpaRepository<ErrorLog, UUID> {
 
-    // Was a derived delete: Hibernate SELECTed every matching row (stack traces, 4 KB
-    // buffers) into memory and deleted them one by one. One bulk statement instead.
+    // A single bulk DELETE on purpose. A derived delete would load every row (stack traces,
+    // large buffers) into memory and remove them one by one.
     @Transactional
     @Modifying
     @Query("DELETE FROM ErrorLog e WHERE e.createdAt < :cutoff")

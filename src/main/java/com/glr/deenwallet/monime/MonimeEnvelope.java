@@ -3,9 +3,8 @@ package com.glr.deenwallet.monime;
 import java.util.List;
 
 /**
- * Every Monime API response follows this same envelope, regardless of
- * which endpoint you're calling. T is whatever the specific endpoint
- * returns in "result", e.g. a PaymentCodeResult or PayoutResult.
+ * The envelope that wraps every Monime API response. T is the endpoint-specific payload
+ * in "result", for example a PaymentCodeResult or PayoutResult.
  */
 public record MonimeEnvelope<T>(
         boolean success,

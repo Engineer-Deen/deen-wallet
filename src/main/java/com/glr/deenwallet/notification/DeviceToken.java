@@ -7,6 +7,7 @@ import lombok.Setter;
 import java.time.Instant;
 import java.util.UUID;
 
+/** An FCM push token for one device of a user. The token is unique; a user may have several devices. */
 @Entity
 @Table(name = "device_tokens")
 @Getter

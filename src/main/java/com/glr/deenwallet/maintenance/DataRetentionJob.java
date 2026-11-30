@@ -12,10 +12,9 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * Nightly cleanup of tables that otherwise grow forever:
- * refresh_tokens (a row per login AND per token refresh), email_otps, webhook_events.
- * (error_logs is handled by ErrorLogCleanupJob.)
- * Each step is independent so one failure never blocks the others.
+ * Nightly cleanup of tables that would otherwise grow forever: refresh_tokens (a row per login and per token refresh),
+ * email_otps and webhook_events. error_logs is handled by ErrorLogCleanupJob.
+ * Each step is independent, so one failure never blocks the others.
  */
 @Slf4j
 @Component
@@ -30,6 +29,7 @@ public class DataRetentionJob {
     private final EmailOtpRepository emailOtpRepository;
     private final WebhookEventRepository webhookEventRepository;
 
+    /** Runs every night at 03:30 server time. */
     @Scheduled(cron = "0 30 3 * * *")
     public void purge() {
         Instant now = Instant.now();

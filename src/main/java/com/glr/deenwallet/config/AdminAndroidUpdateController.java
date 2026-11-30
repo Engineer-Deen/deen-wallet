@@ -31,6 +31,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.time.Instant;
 
+/**
+ * Lets admins and super admins check for and download a new Admin Android app (APK).
+ * The version check is public. The download needs a short-lived token that is
+ * only issued after the admin confirms their email and password.
+ */
 @RestController
 @RequestMapping("/api/app")
 public class AdminAndroidUpdateController {
@@ -44,6 +49,7 @@ public class AdminAndroidUpdateController {
 
     private static final String AUTH_FAILED = "Invalid or unavailable Admin account";
 
+    // Hash of a throwaway password, used to keep response time the same when the email is unknown.
     private final String dummyHash;
 
     public AdminAndroidUpdateController(UserRepository users,
@@ -54,8 +60,6 @@ public class AdminAndroidUpdateController {
         this.jwtService = jwtService;
         this.dummyHash = passwordEncoder.encode("not-a-real-password");
     }
-
-
 
     @Value("${app.admin-android-update.metadata-path:/var/www/deenwallet/admin-downloads/admin-android-update.json}")
     private String metadataPath;
@@ -72,12 +76,16 @@ public class AdminAndroidUpdateController {
     @Value("${app.admin-android-update.release-notes:Admin app improvements and fixes}")
     private String releaseNotes;
 
+    /** Public version check. Never cached, so the app always sees the latest release. */
     @GetMapping("/admin-android-update")
     public ResponseEntity<Map<String, Object>> adminAndroidUpdate() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(readMetadata());
     }
 
-    /** Validate an existing active Admin account and issue a two-minute, APK-only token. */
+    /**
+     * Checks the admin email and password and returns a two-minute token that is
+     * valid for the APK download only. Wrong passwords count as admin login failures.
+     */
     @PostMapping("/admin-android-update/authorize")
     public ResponseEntity<Map<String, Object>> authorizeDownload(@RequestBody DownloadAuthorization request) {
         if (request == null || request.getEmail() == null || request.getPassword() == null
@@ -118,8 +126,10 @@ public class AdminAndroidUpdateController {
                 .body(Map.of("downloadToken", token, "expiresInSeconds", 120));
     }
 
-
-    /** The custom header is deliberately separate from normal Bearer access tokens. */
+    /**
+     * Streams the APK. The token is sent in a custom header, deliberately separate
+     * from normal Bearer access tokens, and the admin is re-checked on every download.
+     */
     @GetMapping("/admin-android-update/download")
     public ResponseEntity<org.springframework.core.io.Resource> downloadAdminApk(
             @RequestHeader(value = "X-Admin-Download-Token", required = false) String token) {
@@ -156,12 +166,14 @@ public class AdminAndroidUpdateController {
         }
     }
 
+    /** An admin or super admin who is active, email-verified, not locked and not waiting for super admin recovery. */
     private boolean isEligibleAdmin(User user) {
         return ("ADMIN".equals(user.getRole()) || "SUPER_ADMIN".equals(user.getRole()))
                 && user.isActive() && user.isEmailVerified() && !user.isLocked()
                 && !("SUPER_ADMIN".equals(user.getRole()) && user.isAdminRecoveryRequired());
     }
 
+    /** Reads the release metadata file, or falls back to the configured values when it is missing or unreadable. */
     private Map<String, Object> readMetadata() {
         Path path = Path.of(metadataPath).toAbsolutePath().normalize();
         if (Files.isRegularFile(path) && Files.isReadable(path)) {
@@ -169,7 +181,7 @@ public class AdminAndroidUpdateController {
                 Map<String, Object> metadata = objectMapper.readValue(path.toFile(), new TypeReference<Map<String, Object>>() {});
                 return normalizeMetadata(metadata);
             } catch (IOException | RuntimeException ignored) {
-                // Fall back to safe configured defaults if a release file is being replaced.
+                // The release file may be mid-replacement; use the configured defaults.
             }
         }
         return Map.of("versionCode", versionCode, "versionName", versionName,
@@ -180,7 +192,7 @@ public class AdminAndroidUpdateController {
     private Map<String, Object> normalizeMetadata(Map<String, Object> metadata) {
         int code = numberValue(metadata.get("versionCode"), versionCode);
         String name = stringValue(metadata.get("versionName"), versionName);
-        // Always use the API download endpoint; do not trust a stale metadata URL that points to Nginx Basic Auth.
+        // The download URL in the file is ignored. Clients always use the API download endpoint.
         boolean force = metadata.get("forceUpdate") == null ? forceUpdate : Boolean.parseBoolean(String.valueOf(metadata.get("forceUpdate")));
         Object rawNotes = metadata.get("releaseNotes");
         List<String> notes = rawNotes instanceof List<?> list
@@ -191,6 +203,7 @@ public class AdminAndroidUpdateController {
                 "releaseNotes", notes);
     }
 
+    /** Release notes may be written as one text with notes separated by "|". */
     private List<String> parseNotes(String value) {
         if (value == null || value.isBlank()) return List.of();
         return Arrays.stream(value.split("\\|" )).map(String::trim).filter(v -> !v.isEmpty()).toList();

@@ -2,6 +2,7 @@ package com.glr.deenwallet.monime;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
+/** Monime response for a transfer between two Monime financial accounts. Status and failure detail come from Monime. */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record InternalTransferResult(
         String id,

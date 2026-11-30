@@ -22,16 +22,14 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Sends push notifications via FCM to every device a user has registered.
- * Call this from wherever something happens that a user should be told
- * about even when the app isn't open - e.g. a transaction completing, an
- * admin locking their account, a new OTP being sent.
+ * Sends push notifications through FCM to every device a user has registered. Other services use it
+ * for events the user should see even when the app is closed, such as a completed transaction.
  *
- * A push problem must never fail the action that triggered it (the in-app
- * notification or transaction is already saved by then), so every failure
- * here is logged and swallowed.
+ * A push problem must never fail the action that triggered it (the in-app notification or
+ * transaction is already saved by then), so every failure here is logged and not rethrown.
+ * If Firebase is not configured, sending is skipped.
  *
- * Usage example (from another service):
+ * Example:
  *   pushNotificationService.sendToUser(userId, "Transfer complete",
  *       "Your transfer of SLE 500 to 0803xxxx was successful.",
  *       Map.of("type", "TRANSACTION_COMPLETED", "transactionId", tx.getId().toString()));
@@ -103,8 +101,7 @@ public class PushNotificationService {
             if (e.getMessagingErrorCode() == MessagingErrorCode.UNREGISTERED
                     || e.getMessagingErrorCode() == MessagingErrorCode.INVALID_ARGUMENT) {
 
-                // Token is dead (app uninstalled, token rotated, etc.) - stop
-                // trying to send to it.
+                // The token is no longer valid (app uninstalled, token rotated), so delete it.
                 removeDeadToken(deviceToken);
 
             } else {

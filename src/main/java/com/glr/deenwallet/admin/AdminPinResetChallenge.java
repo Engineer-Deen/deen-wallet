@@ -6,7 +6,10 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
-/** One admin "Forgot PIN" attempt: the emailed code, then (after it is verified) a one-time authorization. */
+/**
+ * One admin "Forgot PIN" attempt: the emailed code (stored only as a hash), then, once the code is verified,
+ * a one-time reset token (also stored as a hash) that allows setting a new PIN.
+ */
 @Entity
 @Table(name = "admin_pin_reset_challenges")
 @Getter

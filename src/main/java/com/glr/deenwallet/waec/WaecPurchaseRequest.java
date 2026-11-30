@@ -2,23 +2,18 @@ package com.glr.deenwallet.waec;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
+/** Request body for starting a WAEC pin purchase. */
 @Getter
 @Setter
 public class WaecPurchaseRequest {
 
-    @NotBlank(message = "Source provider is required")
-    @Pattern(regexp = "m17|m18", message = "Only Orange Money or Africell is supported as the funding provider")
+    /** Not sent by the app: the server sets these (the paying number is only known once the code is paid). */
     private String sourceProviderId;
-
-    @NotBlank(message = "Source phone number is required")
-    @Pattern(regexp = "^\\+232\\d{8}$", message = "Phone must be in format +232XXXXXXXX")
     private String sourcePhone;
 
     @NotNull(message = "Choose how many pins you want to buy")

@@ -80,9 +80,7 @@ public class KycService {
         this.adminAlerts = adminAlerts;
     }
 
-    // =====================================================================
-    // CUSTOMER
-    // =====================================================================
+    // Customer operations.
 
     @Transactional(readOnly = true)
     public KycDtos.StatusResponse status(UUID userId) {
@@ -160,7 +158,7 @@ public class KycService {
         documents.save(new KycDocument(s.getId(), kind, contentTypeOf(image), image.length, sealed));
 
         List<KycDocumentKind> have = documents.kindsFor(s.getId());
-        // the row we just saved is not visible to the query until flush; make sure it is counted
+        // The document just saved may not be visible to the query before flush, so add it to the set explicitly.
         Set<KycDocumentKind> haveSet = new HashSet<>(have);
         haveSet.add(kind);
         return new KycDtos.UploadResponse(kind.name(), names(haveSet), names(requiredKinds(s.getDocumentType())),
@@ -190,7 +188,7 @@ public class KycService {
         submissions.save(s);
         audit.save(new KycAudit(s.getId(), userId, "SUBMITTED", userId, null,
                 s.getDocumentType().name() + " ending " + s.getDocumentLast4()));
-        // tell every admin there is a new submission to review (after the save is final; a problem here never blocks the customer)
+        // Alert all admins after the commit. A failure here never blocks the customer.
         runAfterCommit(() -> {
             User submitter = users.findById(userId).orElse(null);
             String who = submitter == null || submitter.getFullName() == null || submitter.getFullName().isBlank() ? "A customer" : submitter.getFullName().trim();
@@ -211,9 +209,7 @@ public class KycService {
         return buildStatus(userId);
     }
 
-    // =====================================================================
-    // ADMIN
-    // =====================================================================
+    // Admin review operations.
 
     @Transactional(readOnly = true)
     public KycDtos.AdminSummary summary() {
@@ -310,7 +306,7 @@ public class KycService {
         log.info("Admin {} approved KYC {} for user {}", admin.getEmail(), s.getId(), s.getUserId());
 
         String msg = "Your identity is verified. Your daily transaction limit is now SLE "
-                + KycLimitService.sle(limits.verifiedDailyLimitMinor()) + " for all services except WAEC result pins.";
+                + KycLimitService.sle(limits.verifiedDailyLimitMinor()) + " for all services.";
         notifyUser(s.getUserId(), "KYC_APPROVED", "Identity verified", msg);
         emailUser(s.getUserId(), "APPROVED", null);
         return buildDetail(s, users.findById(s.getUserId()).orElse(null));
@@ -362,9 +358,7 @@ public class KycService {
         return buildDetail(s, users.findById(s.getUserId()).orElse(null));
     }
 
-    // =====================================================================
-    // helpers
-    // =====================================================================
+    // Internal helpers.
 
     private record Details(KycDocumentType type, String fullName, String number, LocalDate dateOfBirth, LocalDate expiry,
                             String nationality, String addressLine, String city, String postalCode) { }

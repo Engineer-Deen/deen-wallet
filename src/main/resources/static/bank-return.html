@@ -39,5 +39,10 @@ small{display:block;margin-top:14px;color:var(--ink2);font-size:13px}
   }
 })();
 </script>
+<script>
+(function () {
+  try { if (window.parent && window.parent !== window) window.parent.postMessage({ dwCheckout: 'return', cancel: (location.search || '').indexOf('cancel=1') !== -1 }, location.origin); } catch (e) { }
+})();
+</script>
 </body>
 </html>

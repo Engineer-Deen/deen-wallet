@@ -14,6 +14,8 @@ public record PaymentLinkPayment(
         long amountMinor,
         String payerProviderId,
         String payerPhone,
-        String payerName
+        String payerName,
+        /** True when the link pays into the owner's DeenWallet balance instead of an outside account. */
+        boolean wallet
 ) {
 }

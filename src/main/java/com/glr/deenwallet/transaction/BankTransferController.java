@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
+/** Customer endpoints for sending money to a bank account: bank list, account name check and the transfer itself. */
 @RestController
 @RequestMapping("/api/bank-transfers")
 @RequiredArgsConstructor

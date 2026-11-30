@@ -36,8 +36,6 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    // ---- Authentication and account status ----
-
     @ExceptionHandler(AuthService.UserLoginRateLimitedException.class)
     public ResponseEntity<Map<String, String>> handle(
             AuthService.UserLoginRateLimitedException ex) {
@@ -112,7 +110,7 @@ public class GlobalExceptionHandler {
                 .body(body(ex.getMessage()));
     }
 
-    /** Allowed to be signed in, not allowed to do this one thing: never signs the admin out. */
+    /** The admin is signed in but may not do this one action. Returns 403 without ending the admin's session. */
     @ExceptionHandler(com.glr.deenwallet.admin.AdminAccessException.class)
     public ResponseEntity<Map<String, String>> handleAdminAccess(
             com.glr.deenwallet.admin.AdminAccessException ex) {
@@ -130,13 +128,10 @@ public class GlobalExceptionHandler {
                 .body(body(ex.getMessage()));
     }
 
-    // ---- Explicit HTTP status exceptions ----
-
     /**
-     * Preserve status codes deliberately thrown by controllers and services.
-     *
-     * For example, ResponseStatusException(HttpStatus.UNAUTHORIZED, ...)
-     * must return 401 rather than falling through to the generic 500 handler.
+     * Keeps the status code that a controller or service chose on purpose.
+     * For example, ResponseStatusException(HttpStatus.UNAUTHORIZED, ...) returns 401
+     * instead of falling through to the generic 500 handler.
      */
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> handleResponseStatusException(
@@ -149,8 +144,6 @@ public class GlobalExceptionHandler {
                 .headers(headers)
                 .body(body(ex.getReason()));
     }
-
-    // ---- Validation ----
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<Void> handle(NoResourceFoundException ex) {
@@ -182,8 +175,6 @@ public class GlobalExceptionHandler {
                 .body(body(ex.getMessage()));
     }
 
-    // ---- Generic application errors ----
-
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<Map<String, String>> handle(
             HttpRequestMethodNotSupportedException ex) {
@@ -212,15 +203,32 @@ public class GlobalExceptionHandler {
                 .body(body(ex.getMessage()));
     }
 
+    // Words that point at the payment provider. Customers never see a message that contains them.
+    private static final java.util.regex.Pattern PROVIDER_DETAIL =
+            java.util.regex.Pattern.compile("(?i)monime|pawa\\s*pay|payment provider|upstream|\\bstatus:|will retry");
+
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, String>> handle(
             IllegalStateException ex) {
 
+        String message = ex.getMessage();
+        if (message != null && !signedInAsAdmin() && PROVIDER_DETAIL.matcher(message).find()) {
+            log.warn("Provider detail kept from the customer: {}", message);
+            message = "We could not complete this right now. Please try again in a moment.";
+        }
         return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(body(ex.getMessage()));
+                .body(body(message));
     }
 
-    // ---- Client disconnects ----
+    /** Admins keep the full message because they need it to fix a payout or refund. */
+    private static boolean signedInAsAdmin() {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null) return false;
+        for (var a : auth.getAuthorities()) {
+            if ("ROLE_ADMIN".equals(a.getAuthority()) || "ROLE_SUPER_ADMIN".equals(a.getAuthority())) return true;
+        }
+        return false;
+    }
 
     @ExceptionHandler(ClientAbortException.class)
     public void handleClientAbort(ClientAbortException ex) {
@@ -243,16 +251,16 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // ---- Upstream service errors ----
-
     @ExceptionHandler(RestClientResponseException.class)
     public ResponseEntity<Map<String, String>> handleUpstream(
             RestClientResponseException ex) {
 
+        // The provider's answer is only written to the server log (cut short), never sent to the customer.
+        String answer = ex.getResponseBodyAsString();
         log.error(
                 "Upstream call failed: status={} body={}",
                 ex.getStatusCode(),
-                ex.getResponseBodyAsString()
+                answer != null && answer.length() > 500 ? answer.substring(0, 500) + "..." : answer
         );
 
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
@@ -273,8 +281,6 @@ public class GlobalExceptionHandler {
                 ));
     }
 
-    // ---- Final fallback ----
-
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, String>> handle(Exception ex) {
 
@@ -283,8 +289,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(body("Something went wrong. Please try again."));
     }
-
-    // ---- JSON response helper ----
 
     private Map<String, String> body(String message) {
 

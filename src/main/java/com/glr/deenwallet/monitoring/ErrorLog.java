@@ -5,6 +5,7 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/** A client-side or API error reported by the user or admin app, stored for admin review. */
 @Entity
 @Table(name = "error_logs")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
@@ -17,7 +18,7 @@ public class ErrorLog {
     private String url;
     /** Which frontend sent this: "user" (auth/index/transactions.html) or "admin" (admin.html). */
     @Column(name="source_app", nullable=false) @Builder.Default private String sourceApp = "user";
-    /** The actual API path that failed (e.g. "/api/transactions"), distinct from `url` (the page). */
+    /** The API path that failed (for example "/api/transactions"), as opposed to `url`, which is the page. */
     @Column(name="endpoint_path") private String endpointPath;
     @Column(name="http_method") private String httpMethod;
     @Column(name="user_agent") private String userAgent;

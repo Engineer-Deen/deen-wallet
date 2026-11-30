@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
+/** Request to save a bank account as a recipient. The verification token comes from the earlier bank account check. */
 @Getter
 @Setter
 public class SaveBankRecipientRequest {

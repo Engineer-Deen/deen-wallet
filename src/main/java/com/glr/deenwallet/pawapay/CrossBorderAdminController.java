@@ -1,6 +1,7 @@
 package com.glr.deenwallet.pawapay;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.glr.deenwallet.admin.AdminSections;
 import com.glr.deenwallet.user.User;
 import com.glr.deenwallet.user.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -16,8 +17,9 @@ import java.util.*;
 import java.util.regex.Pattern;
 
 /**
- * Super admin: switch "Send abroad" on/off, set the rate / fees / limits of every route, and watch the transfers.
- * (/api/admin/** is already limited to ADMIN / SUPER_ADMIN; changing prices is limited to SUPER_ADMIN here.)
+ * Admin "Send abroad" section: the on/off switch, the rate and fees of every route, and the list of transfers.
+ * /api/admin/** is already limited to ADMIN / SUPER_ADMIN. Here, an admin needs the Send abroad section, and only a
+ * super admin may change the switch, rates and fees.
  */
 @RestController
 @RequestMapping("/api/admin/cross-border")
@@ -36,6 +38,7 @@ public class CrossBorderAdminController {
     private final PawaPayClient client;
     private final UserRepository users;
     private final CrossBorderAvailability availability;
+    private final CrossBorderCapacity capacity;
 
     @GetMapping("/overview")
     public ResponseEntity<?> overview() {
@@ -58,7 +61,32 @@ public class CrossBorderAdminController {
         List<Map<String, Object>> ts = new ArrayList<>();
         for (CrossBorderTransfer t : transfers.findAllByOrderByCreatedAtDesc(PageRequest.of(0, 40))) ts.add(transferView(t));
         m.put("transfers", ts);
+        m.put("walletFunded", walletFunded());
+        m.put("pawapayBalances", capacity.view());
         return ResponseEntity.ok(m);
+    }
+
+    /**
+     * Transfers paid from DeenWallet balances: that money is in the Monime wallet account, not in pawaPay, so the admin must keep
+     * the pawaPay balance of each destination currency funded. Returns, per currency, what was sent in the last 24 hours and 7 days.
+     */
+    private List<Map<String, Object>> walletFunded() {
+        List<CrossBorderStatus> counted = List.of(CrossBorderStatus.COLLECTED, CrossBorderStatus.REMITTING, CrossBorderStatus.COMPLETED, CrossBorderStatus.REVIEW);
+        Map<String, Map<String, Object>> byCurrency = new TreeMap<>();
+        Object[][] windows = {{"24h", Instant.now().minusSeconds(24 * 3600L)}, {"7d", Instant.now().minusSeconds(7 * 24 * 3600L)}};
+        for (Object[] w : windows) {
+            for (Object[] r : transfers.walletFundedSince((Instant) w[1], counted)) {
+                Map<String, Object> o = byCurrency.computeIfAbsent(String.valueOf(r[0]), k -> {
+                    Map<String, Object> n = new LinkedHashMap<>();
+                    n.put("currency", k);
+                    return n;
+                });
+                o.put("count" + w[0], ((Number) r[1]).longValue());
+                o.put("paidSle" + w[0], new BigDecimal(String.valueOf(r[2])));
+                o.put("sent" + w[0], new BigDecimal(String.valueOf(r[3])));
+            }
+        }
+        return new ArrayList<>(byCurrency.values());
     }
 
     /** Find transfers by transaction ID (XB-...), the full id, recipient name or number, or the customer's Orange number. */
@@ -84,7 +112,7 @@ public class CrossBorderAdminController {
 
     @PostMapping("/switch")
     public ResponseEntity<?> toggle(@RequestBody SwitchRequest r) {
-        superAdmin();
+        onlySuperAdmin();
         if (r.on() && !props.enabled()) {
             return ResponseEntity.badRequest().body(Map.of("message", "pawaPay is not switched on in the server settings (PAWAPAY_ENABLED)."));
         }
@@ -94,11 +122,12 @@ public class CrossBorderAdminController {
 
     public record CorridorRequest(Long id, String country, String countryName, String dialCode, String provider, String providerName,
                                   String currency, Integer receiveDecimals, BigDecimal rate, BigDecimal feePercent, BigDecimal feeFlat,
-                                  BigDecimal minSend, BigDecimal maxSend, Boolean enabled, Integer sortOrder) { }
+                                  Boolean enabled, Integer sortOrder) { }
 
+    /** Creates a route, or updates it when an id is given. Checks every field and rejects a duplicate country and provider. */
     @PostMapping("/corridors")
     public ResponseEntity<?> save(@RequestBody CorridorRequest r) {
-        User me = superAdmin();
+        User me = onlySuperAdmin();
         try {
             String country = up(r.country());
             String provider = up(r.provider());
@@ -116,9 +145,6 @@ public class CrossBorderAdminController {
             require(pct.signum() >= 0 && pct.compareTo(BigDecimal.valueOf(30)) <= 0, "The percentage fee must be between 0 and 30.");
             BigDecimal flat = r.feeFlat() == null ? BigDecimal.ZERO : r.feeFlat();
             require(flat.signum() >= 0 && flat.scale() <= 2 && flat.compareTo(BigDecimal.valueOf(100000)) <= 0, "The flat fee is not valid.");
-            BigDecimal min = r.minSend() == null ? BigDecimal.TEN : r.minSend();
-            BigDecimal max = r.maxSend() == null ? BigDecimal.valueOf(5000) : r.maxSend();
-            require(min.signum() > 0 && min.scale() <= 2 && max.scale() <= 2 && max.compareTo(min) >= 0, "Check the minimum and maximum amounts.");
             boolean enabled = Boolean.TRUE.equals(r.enabled());
             require(!enabled || rate.signum() > 0, "Set an exchange rate before turning this route on.");
 
@@ -135,8 +161,6 @@ public class CrossBorderAdminController {
             c.setRate(rate);
             c.setFeePercent(pct);
             c.setFeeFlat(flat);
-            c.setMinSend(min);
-            c.setMaxSend(max);
             c.setEnabled(enabled);
             c.setSortOrder(r.sortOrder() == null ? 0 : r.sortOrder());
             c.setUpdatedAt(Instant.now());
@@ -149,15 +173,15 @@ public class CrossBorderAdminController {
 
     @DeleteMapping("/corridors/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id) {
-        superAdmin();
+        onlySuperAdmin();
         corridors.deleteById(id);
         return ResponseEntity.ok(Map.of("deleted", true));
     }
 
-    /** Routes pawaPay says are open for this account (best effort - you can always type a route by hand). */
+    /** Routes pawaPay says are open for this account. Best effort: a route can also be typed in by hand. */
     @GetMapping("/catalog")
     public ResponseEntity<?> catalog() {
-        superAdmin();
+        onlySuperAdmin();
         if (!props.enabled()) return ResponseEntity.badRequest().body(Map.of("message", "pawaPay is not switched on in the server settings."));
         try {
             PawaPayResponse r = client.activeConfiguration("REMITTANCE");   // only what pawaPay really lets us send to
@@ -192,6 +216,7 @@ public class CrossBorderAdminController {
         }
     }
 
+    /** Asks pawaPay for the current status of one transfer and moves it forward if possible. */
     @PostMapping("/transfers/{id}/check")
     public ResponseEntity<?> check(@PathVariable UUID id) {
         superAdmin();
@@ -203,7 +228,7 @@ public class CrossBorderAdminController {
         }
     }
 
-    // ------------------------------------------------------------------ views
+    // Response maps for the admin page.
     private static Map<String, Object> corridorView(CrossBorderCorridor c) {
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("id", c.getId());
@@ -217,8 +242,6 @@ public class CrossBorderAdminController {
         o.put("rate", c.getRate().stripTrailingZeros().toPlainString());
         o.put("feePercent", c.getFeePercent().stripTrailingZeros().toPlainString());
         o.put("feeFlat", c.getFeeFlat());
-        o.put("minSend", c.getMinSend());
-        o.put("maxSend", c.getMaxSend());
         o.put("enabled", c.isEnabled());
         o.put("sortOrder", c.getSortOrder());
         o.put("updatedAt", c.getUpdatedAt());
@@ -238,11 +261,25 @@ public class CrossBorderAdminController {
         return m;
     }
 
+    /** Same checks as superAdmin(), and additionally the role must be SUPER_ADMIN. */
+    private User onlySuperAdmin() {
+        User u = superAdmin();
+        if (!"SUPER_ADMIN".equals(u.getRole())) throw new SecurityException("Only a super admin can change the switch, rates and fees.");
+        return u;
+    }
+
+    /** The signed-in admin or super admin; an admin must not have been denied the Send abroad section. */
     private User superAdmin() {
         Authentication a = SecurityContextHolder.getContext().getAuthentication();
         if (a == null || !a.isAuthenticated()) throw new SecurityException("Not authenticated");
         User u = users.findById(UUID.fromString((String) a.getPrincipal())).orElseThrow(() -> new SecurityException("User not found"));
-        if (!"SUPER_ADMIN".equals(u.getRole()) || !u.isActive()) throw new SecurityException("Only a super admin can do this.");
+        // A super admin always; an admin only when a super admin has not denied them Send Abroad.
+        // AdminSectionAccessFilter also blocks such requests; this check repeats it.
+        boolean staff = "SUPER_ADMIN".equals(u.getRole()) || "ADMIN".equals(u.getRole());
+        if (!staff || !u.isActive()) throw new SecurityException("Send Abroad is only available to admins.");
+        if ("ADMIN".equals(u.getRole()) && AdminSections.parse(u.getDeniedSections()).contains("send-abroad")) {
+            throw new SecurityException("You do not have access to Send Abroad. Ask the super admin to give you access.");
+        }
         return u;
     }
 

@@ -27,6 +27,7 @@ public class AccountDeletionService {
     @PersistenceContext
     private EntityManager em;
 
+    /** Tables with a user_id column whose rows for the account are deleted outright. */
     private static final String[] OWNED_BY_USER_ID = {
             "refresh_tokens", "device_tokens", "notifications", "password_reset_tokens",
             "biometric_credentials", "biometric_challenges", "pin_reset_challenges", "saved_recipients", "user_photos"
@@ -53,6 +54,10 @@ public class AccountDeletionService {
         return null;
     }
 
+    /**
+     * Anonymises the account in one transaction. The row stays (transactions point to it) with role DELETED.
+     * Does nothing if already deleted. Refuses the main super admin and any account that blocker() reports.
+     */
     @Transactional
     public void delete(UUID id) {
         User u = users.findById(id).orElseThrow(() -> new IllegalArgumentException("Account not found"));
@@ -74,6 +79,7 @@ public class AccountDeletionService {
             em.createNativeQuery("DELETE FROM email_otps WHERE email = :e").setParameter("e", oldEmail).executeUpdate();
         }
 
+        // Unique placeholders keep the unique phone and email columns valid and free the real values for reuse.
         String tag = id.toString().replace("-", "").substring(0, 12);
         u.setFullName("Deleted account");
         u.setUsername("deleted_" + tag);

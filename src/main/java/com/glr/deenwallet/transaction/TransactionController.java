@@ -10,6 +10,10 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Customer endpoints for starting a transfer, listing and reading one's own transactions,
+ * and previewing the fee. The user is always taken from the authenticated token.
+ */
 @RestController
 @RequestMapping("/api/transactions")
 @RequiredArgsConstructor
@@ -24,7 +28,6 @@ public class TransactionController {
         return ResponseEntity.ok(transactionService.initiate(currentUserId(), request, idempotencyKey));
     }
 
-    // ✅ FIXED: Return TransactionResponse (which includes transactionCode)
     @GetMapping
     public ResponseEntity<List<TransactionResponse>> list() {
         List<Transaction> transactions = transactionService.listForUser(currentUserId());
@@ -34,7 +37,6 @@ public class TransactionController {
         return ResponseEntity.ok(responses);
     }
 
-    // ✅ FIXED: Return TransactionResponse (which includes transactionCode)
     @GetMapping("/{id}")
     public ResponseEntity<TransactionResponse> get(@PathVariable UUID id) {
         Transaction transaction = transactionService.getForUser(currentUserId(), id);
@@ -42,13 +44,10 @@ public class TransactionController {
     }
 
     /**
-     * Lets the frontend show amount / fee / debited total live as the
-     * user types an amount, before they commit to actually initiating
-     * a transfer. Purely a local calculation — reuses the same
-     * ConversionFee.calculate() the real transaction creation path
-     * uses, so the numbers shown here always match what
-     * POST /api/transactions will actually charge. No Monime call, no
-     * persistence.
+     * Shows amount, fee and total charged while the customer types, before a transfer
+     * is started. The amount is in SLE (major units). It uses the same
+     * ConversionFee.calculate() as the real transfer, so the numbers match what
+     * POST /api/transactions charges. No Monime call and nothing is saved.
      */
     @GetMapping("/preview-fee")
     public ResponseEntity<FeePreviewResponse> previewFee(@RequestParam BigDecimal amount) {
@@ -67,6 +66,7 @@ public class TransactionController {
         ));
     }
 
+    /** Converts minor units (100 = SLE 1.00) to a decimal amount. */
     private BigDecimal toDecimal(long minorUnits) {
         return BigDecimal.valueOf(minorUnits).movePointLeft(2);
     }

@@ -6,9 +6,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/** Transaction details shown to support staff in the admin app. Amounts are in major units (SLE), converted from minor units. */
 public record SupportTransactionView(
         UUID transactionId,
-        String transactionCode,  // ✅ ADDED
+        String transactionCode,
         String status,
         BigDecimal amount,
         BigDecimal feeCharged,
@@ -35,7 +36,7 @@ public record SupportTransactionView(
     public static SupportTransactionView from(Transaction t, String accountHolderEmail, String accountNumber) {
         return new SupportTransactionView(
                 t.getId(),
-                t.getTransactionCode(),  // ✅ ADDED
+                t.getTransactionCode(),
                 t.getStatus().name(),
                 toDecimal(t.getAmountValue()),
                 toDecimal(t.getFeeValue()),
@@ -61,6 +62,7 @@ public record SupportTransactionView(
         );
     }
 
+    /** Converts minor units to a decimal amount (100 becomes 1.00). */
     private static BigDecimal toDecimal(Long minorUnits) {
         return minorUnits == null ? null : BigDecimal.valueOf(minorUnits).movePointLeft(2);
     }

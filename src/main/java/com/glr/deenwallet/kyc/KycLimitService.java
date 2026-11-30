@@ -18,14 +18,14 @@ import java.util.UUID;
 /**
  * Daily conversion limits that depend on the customer's identity verification.
  *
- *  One general daily transaction limit that all services share (mobile money, bank transfer, send abroad, crypto):
- *  - Not ID-verified:   SLE 1,000 / day in total.
- *  - ID-verified (KYC): SLE 200,000 / day in total.
- *  - WAEC result pins:  never limited here (verified or not).
+ * One general daily transaction limit is shared by all services (mobile money, bank transfer, send abroad, crypto):
+ * - Not ID-verified: SLE 1,000 per day in total.
+ * - ID-verified (KYC): SLE 200,000 per day in total.
+ * - WAEC result pins: never limited here, verified or not.
  *
- * "Day" is the calendar day in Freetown (UTC+0), so it resets at midnight and is easy to explain.
+ * A "day" is the calendar day in Freetown (UTC+0), so the limit resets at midnight.
  * Cancelled, failed and refunded transfers do not use up the limit. All amounts are minor units (SLE x 100).
- * The limits can be changed with the env variables below without touching the code.
+ * The limits can be changed with the environment variables below without changing code.
  */
 @Service
 public class KycLimitService {
@@ -68,11 +68,12 @@ public class KycLimitService {
 
     /**
      * Throws KycLimitExceededException (HTTP 400 with a clear message) if this conversion would take the
-     * customer over today's general limit. Call it inside the same per-user lock that creates the transaction.
+     * customer over today's general limit. It is meant to run inside the same per-user lock that creates the transaction.
      */
     public void enforce(UUID userId, TransactionServiceType type, long minorUnits) {
-        if (type != TransactionServiceType.MOBILE_MONEY && type != TransactionServiceType.BANK_TRANSFER) {
-            return; // WAEC pins: allowed whether verified or not
+        if (type != TransactionServiceType.MOBILE_MONEY && type != TransactionServiceType.BANK_TRANSFER
+                && type != TransactionServiceType.WALLET_RECEIVE) {
+            return; // WAEC pins are allowed whether verified or not.
         }
         enforceGeneral(userId, minorUnits);
     }
@@ -119,7 +120,8 @@ public class KycLimitService {
     private long usedToday(UUID userId) {
         Instant since = startOfToday();
         long used = transactions.sumKycCountedAmountSince(userId, TransactionServiceType.MOBILE_MONEY, since)
-                + transactions.sumKycCountedAmountSince(userId, TransactionServiceType.BANK_TRANSFER, since);
+                + transactions.sumKycCountedAmountSince(userId, TransactionServiceType.BANK_TRANSFER, since)
+                + transactions.sumKycCountedAmountSince(userId, TransactionServiceType.WALLET_RECEIVE, since);
         java.sql.Timestamp ts = java.sql.Timestamp.from(since);
         used += scalar("SELECT CAST(COALESCE(SUM(ROUND(send_amount * 100)), 0) AS BIGINT) FROM cross_border_transfers "
                 + "WHERE user_id = :u AND created_at >= :s AND status NOT IN ('FAILED','REFUNDED','REFUNDING')", userId, ts);

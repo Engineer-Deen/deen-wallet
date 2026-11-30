@@ -39,18 +39,24 @@ public class SecurityEventService {
         record(ip, kind, method, path, status, userAgent, null);
     }
 
+    /** Queues an event for the next flush. Text is shortened to fit the table columns. */
     public void record(String ip, String kind, String method, String path, int status, String userAgent, String detail) {
-        if (queued.get() >= QUEUE_LIMIT) return; // under a huge attack we keep the server healthy instead of storing every hit
+        if (queued.get() >= QUEUE_LIMIT) return; // Under a heavy attack, drop events rather than store every hit.
         queue.add(new Pending(cut(ip, 64), kind, cut(method, 10), cut(path, 200), status, cut(userAgent, 160), cut(detail, 120)));
         queued.incrementAndGet();
     }
 
+    /** Shortens the text and replaces NUL characters, which Postgres text columns reject. */
     private static String cut(String s, int n) {
         if (s == null) return null;
         s = s.replace('\u0000', ' ');
         return s.length() <= n ? s : s.substring(0, n);
     }
 
+    /**
+     * Writes queued events to the database every 5 seconds, up to 600 per run.
+     * At most 30 events per IP address and kind are stored per run, so one noisy address cannot fill the table.
+     */
     @Scheduled(fixedDelay = 5000, initialDelay = 15000)
     @Transactional
     public void flush() {
@@ -75,6 +81,7 @@ public class SecurityEventService {
         }
     }
 
+    /** Deletes events older than 14 days, every night at 03:20. */
     @Scheduled(cron = "0 20 3 * * *")
     @Transactional
     public void cleanup() {
@@ -82,6 +89,7 @@ public class SecurityEventService {
         if (n > 0) log.info("Removed {} old security events", n);
     }
 
+    /** Converts the date types a native query may return to an ISO-8601 string. */
     static String iso(Object o) {
         if (o == null) return null;
         if (o instanceof Instant i) return i.toString();
@@ -126,6 +134,7 @@ public class SecurityEventService {
                 long logins = kinds.getOrDefault("LOGIN_FAILED", 0L) + kinds.getOrDefault("PIN_FAILED", 0L) + kinds.getOrDefault("LOGIN_UNKNOWN", 0L)
                         + kinds.getOrDefault("HUMAN_FAILED", 0L) + kinds.getOrDefault("REJECTED", 0L);
                 long sqli = kinds.getOrDefault("SQLI", 0L);
+                // Risk level shown in the admin Metrics tab, from the number of events and the kinds seen.
                 String level = (n >= 100 || scans >= 10 || logins >= 15 || sqli >= 3) ? "high" : (n >= 20 || scans >= 3 || logins >= 6 || sqli >= 1) ? "medium" : "low";
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("ip", ip);

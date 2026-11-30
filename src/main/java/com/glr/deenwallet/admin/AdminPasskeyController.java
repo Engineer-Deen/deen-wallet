@@ -50,13 +50,13 @@ public class AdminPasskeyController {
         return ResponseEntity.noContent().build();
     }
 
-    /** The app is locked: step 1, a one-time challenge for the signed-in admin's own passkeys. */
+    /** Unlock, first call: issues a one-time challenge for the signed-in admin's own passkeys when the app is locked. */
     @PostMapping("/unlock/options")
     public ResponseEntity<Map<String, Object>> unlockOptions() {
         return ResponseEntity.ok(service.unlockOptions(me()));
     }
 
-    /** Step 2: the signed answer. Success = 204; the page then closes the lock screen. */
+    /** Unlock, second call: checks the signed answer. Returns 204 on success, then the page closes the lock screen. */
     @PostMapping("/unlock/verify")
     public ResponseEntity<Void> unlockVerify(@Valid @RequestBody UnlockRequest r) {
         service.verifyUnlock(me(), r.challengeId, r.id, r.clientDataJSON, r.authenticatorData, r.signature);

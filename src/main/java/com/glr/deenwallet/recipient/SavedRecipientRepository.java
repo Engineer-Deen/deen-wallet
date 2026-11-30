@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Saved recipients of a customer, for Send Money and the service withdrawals. */
 public interface SavedRecipientRepository extends JpaRepository<SavedRecipient, UUID> {
 
     /** Send Money recipients (and saved bank accounts): the ones with no purpose. */
@@ -32,8 +33,8 @@ public interface SavedRecipientRepository extends JpaRepository<SavedRecipient, 
             UUID userId, String bankProviderId, String bankAccountNumber);
 
     /**
-     * Checks if a recipient has any associated transactions.
-     * This is used to prevent deletion of recipients with transaction history.
+     * True if any transaction refers to this recipient.
+     * Used to block deleting a recipient that has transaction history.
      */
     @Query("SELECT COUNT(t) > 0 FROM Transaction t WHERE t.recipientId = :recipientId")
     boolean hasTransactions(@Param("recipientId") UUID recipientId);

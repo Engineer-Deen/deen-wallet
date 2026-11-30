@@ -28,6 +28,7 @@ public class WaecPricing {
 
     public record Quote(int quantity, long unitPriceMinor, long amountMinor, long feeMinor, long totalMinor) {}
 
+    /** Pins allowed per purchase: the configured value, kept between 1 and 20. */
     public int maxQuantity() {
         return Math.max(1, Math.min(configuredMaxQuantity, 20));
     }
@@ -42,6 +43,13 @@ public class WaecPricing {
         return quantity;
     }
 
+    /** A pin bought from the DeenWallet balance costs the pin price only: no service charge. */
+    public Quote walletQuote(int quantity) {
+        long amount = Math.multiplyExact(unitPriceMinor, (long) quantity);
+        return new Quote(quantity, unitPriceMinor, amount, 0L, amount);
+    }
+
+    /** Quote for a card or mobile-money payment: pin price plus the service charge, rounded half up to a whole minor unit. */
     public Quote quote(int quantity) {
         long amount = Math.multiplyExact(unitPriceMinor, (long) quantity);
         long fee = BigDecimal.valueOf(amount).multiply(feeRate).setScale(0, RoundingMode.HALF_UP).longValueExact();

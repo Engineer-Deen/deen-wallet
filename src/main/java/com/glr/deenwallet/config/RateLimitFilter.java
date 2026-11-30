@@ -22,14 +22,18 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * Public/authentication endpoints are limited per client IP.
  * Money and lookup endpoints are limited per authenticated user.
- * The Monime webhook remains exempt.
+ * Provider webhooks (/api/v1/webhooks/) are exempt.
  *
- * For multiple application instances, use a shared limiter such as Redis.
- * Ensure the reverse proxy and forwarded-client-IP configuration are trusted.
+ * With more than one application instance, each instance counts separately, so a
+ * shared limiter such as Redis would be needed. The client IP comes from
+ * getRemoteAddr(), so the reverse proxy and forwarded-header settings must be
+ * configured to report the real client address.
+ * RateLimitFilter adds stricter per-endpoint rules on top of ApiRateLimitFilter.
  */
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
 
+    /** One limit: max requests per window (in seconds) for requests whose path starts with prefix, counted per IP or per user. */
     private record Rule(
             String id,
             String method,
@@ -71,7 +75,17 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("verifyacc", "GET", "/api/bank-transfers/verify-account", 20, 60, true),
             new Rule("cryptopay", "POST", "/api/crypto/orders", 6, 60, true),
             new Rule("cryptoquote", "GET", "/api/crypto/quote", 30, 60, true),
-            new Rule("fee", "GET", "/api/transactions/preview-fee", 60, 60, true)
+            new Rule("fee", "GET", "/api/transactions/preview-fee", 60, 60, true),
+
+            // Wallet money, payment links and transfers abroad
+            new Rule("wlpay", "POST", "/api/my-wallet/pay", 6, 60, true),
+            new Rule("wltopup", "POST", "/api/my-wallet/topup", 6, 60, true),
+            new Rule("wlresume", "GET", "/api/my-wallet/topup", 20, 60, true),
+            new Rule("wlfee", "GET", "/api/my-wallet/fee", 60, 60, true),
+            new Rule("wlhist", "GET", "/api/my-wallet/history", 60, 60, true),
+            new Rule("xbwrite", "POST", "/api/cross-border", 20, 60, true),
+            new Rule("plcreate", "POST", "/api/payment-requests", 10, 60, true),
+            new Rule("plstart", "POST", "/api/public/pay", 20, 60, false)
     );
 
     private static final int GLOBAL_MAX_PER_MIN = 300;
@@ -150,16 +164,15 @@ public class RateLimitFilter extends OncePerRequestFilter {
         chain.doFilter(req, res);
     }
 
-    /*
-     * Match an exact route prefix or a child path, avoiding accidental
-     * matches such as /api/transactionsXYZ.
-     */
+    /** Matches the exact route or a child path, but not look-alikes such as /api/transactionsXYZ. */
     private boolean matchesPath(String path, String prefix) {
         return path.equals(prefix) || path.startsWith(prefix + "/");
     }
 
     /**
      * Returns 0 when allowed; otherwise seconds until retry is permitted.
+     * When the key map is full and cleanup frees no space, a new key is refused with a
+     * 60 second retry.
      * Per-key map computation keeps concurrent requests for one key atomic
      * without serializing all API requests behind a single global lock.
      */
@@ -220,10 +233,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
         response.getWriter().write(
-                "{\"message\":\"Too many requests. Please slow down and try again shortly.\"}"
+                "{\"message\":\"Too many requests. Please wait and try again.\"}"
         );
     }
 
+    /** Drops finished windows so the key map cannot grow without limit. */
     private void removeExpiredWindows(long now) {
         windows.forEach((key, observed) -> windows.computeIfPresent(key, (ignored, current) -> {
             long start = current.start;
@@ -235,7 +249,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }));
     }
 
-    /** Remove expired counters; active counters are never globally cleared. */
+    /** Removes expired windows every five minutes; active windows are kept. */
     @Scheduled(fixedDelay = 300_000)
     public void cleanup() {
         removeExpiredWindows(System.currentTimeMillis());

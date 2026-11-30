@@ -15,7 +15,7 @@ import java.time.Duration;
 import java.util.UUID;
 
 /**
- * pawaPay Merchant API v2. Every "initiate" call carries an id WE created and saved first (depositId, remittanceId,
+ * Client for the pawaPay Merchant API v2. Every "initiate" call carries an id we created and saved first (depositId, remittanceId,
  * refundId), so repeating a call is always safe (pawaPay answers DUPLICATE_IGNORED).
  *
  * A normal answer comes back as a PawaPayResponse (HTTP 200 can still say REJECTED - always read status()).
@@ -44,7 +44,7 @@ public class PawaPayClient {
                 .build();
     }
 
-    // ------------------------------------------------------------------ toolkit
+    // Configuration and status
     public PawaPayResponse activeConfiguration() { return get("/v2/active-conf"); }
 
     /** Only the routes pawaPay really offers us for one operation: DEPOSIT, REMITTANCE, PAYOUT or REFUND. */
@@ -53,9 +53,11 @@ public class PawaPayClient {
     /** Live status (OPERATIONAL, DELAYED, CLOSED) of every provider we can use, per operation. */
     public PawaPayResponse availability() { return get("/v2/availability"); }
 
+    /** Pre-funded pawaPay wallet balance per country and currency. */
     public PawaPayResponse walletBalances() { return get("/v2/wallet-balances"); }
 
-    // ------------------------------------------------------------------ deposits (collect from the sender)
+    // Deposits: collect money from the sender
+    /** Amounts are decimal text in the major unit of the currency (not minor units). */
     public PawaPayResponse initiateDeposit(UUID depositId, String provider, String msisdn, String amount, String currency,
                                            String clientReferenceId, String customerMessage) {
         ObjectNode b = mapper.createObjectNode();
@@ -74,16 +76,17 @@ public class PawaPayClient {
 
     public PawaPayResponse checkDeposit(UUID depositId) { return get("/v2/deposits/" + depositId); }
 
-    // ------------------------------------------------------------------ remittances (send to the recipient abroad)
+    // Remittances: send money to the recipient abroad
     /** body = the full request (built by CrossBorderTransferService). */
     public PawaPayResponse initiateRemittance(ObjectNode body) { return post("/v2/remittances", body); }
 
     public PawaPayResponse checkRemittance(UUID remittanceId) { return get("/v2/remittances/" + remittanceId); }
 
-    // ------------------------------------------------------------------ payouts (local, not cross-border)
+    // Payouts: local, not cross-border
+    /** Only used to check the status of a payout; payouts are not started from this client. */
     public PawaPayResponse checkPayout(UUID payoutId) { return get("/v2/payouts/" + payoutId); }
 
-    // ------------------------------------------------------------------ refunds (give a collected deposit back)
+    // Refunds: give a collected deposit back
     public PawaPayResponse initiateRefund(UUID refundId, UUID depositId, String amount, String currency) {
         ObjectNode b = mapper.createObjectNode();
         b.put("refundId", refundId.toString());
@@ -95,14 +98,14 @@ public class PawaPayClient {
 
     public PawaPayResponse checkRefund(UUID refundId) { return get("/v2/refunds/" + refundId); }
 
-    // ------------------------------------------------------------------ plumbing
+    // HTTP helpers
     private PawaPayResponse get(String path) {
         return call(() -> http.get().uri(path).retrieve().onStatus(s -> true, (rq, rs) -> { }).toEntity(String.class), "GET " + path);
     }
 
     private PawaPayResponse post(String path, Object body) {
-        // Sent as ready-made JSON text: this Spring Boot's own JSON converter does not understand these (Jackson 2) objects and sent an
-        // empty body, which is why pawaPay answered "required parameter 'depositId' is missing".
+        // The body is serialised here with Jackson 2 and sent as text. Spring's own JSON converter does not
+        // handle these Jackson 2 objects and would send an empty body.
         final String json;
         try {
             json = mapper.writeValueAsString(body);

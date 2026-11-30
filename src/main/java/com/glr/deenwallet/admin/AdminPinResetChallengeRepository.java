@@ -12,12 +12,14 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Storage for admin PIN reset requests: an emailed code first, then a one-time reset token. */
 public interface AdminPinResetChallengeRepository extends JpaRepository<AdminPinResetChallenge, UUID> {
 
     /** Row-locked so two parallel code attempts cannot both pass the attempt counter. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<AdminPinResetChallenge> findTopByAdminIdAndOtpUsedFalseOrderByCreatedAtDesc(UUID adminId);
 
+    /** Row-locked so a reset token can be used only once. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<AdminPinResetChallenge> findByResetTokenHashAndResetTokenUsedAtIsNull(String resetTokenHash);
 
@@ -28,6 +30,7 @@ public interface AdminPinResetChallengeRepository extends JpaRepository<AdminPin
             + "WHERE c.adminId = :adminId AND c.resetTokenUsedAt IS NULL")
     int invalidateActive(@Param("adminId") UUID adminId, @Param("now") Instant now);
 
+    /** Removes old requests during clean-up. */
     @Transactional
     @Modifying
     @Query("DELETE FROM AdminPinResetChallenge c WHERE c.createdAt < :cutoff")

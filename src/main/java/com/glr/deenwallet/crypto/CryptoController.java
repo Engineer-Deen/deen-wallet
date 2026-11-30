@@ -21,9 +21,36 @@ import java.util.UUID;
 public class CryptoController {
 
     private final CryptoOrderService service;
+    private final CryptoWithdrawService withdrawals;
 
-    public CryptoController(CryptoOrderService service) {
+    public CryptoController(CryptoOrderService service, CryptoWithdrawService withdrawals) {
         this.service = service;
+        this.withdrawals = withdrawals;
+    }
+
+    @GetMapping("/withdrawals/config")
+    public ResponseEntity<Map<String, Object>> withdrawConfig() {
+        return ResponseEntity.ok(withdrawals.config(me()));
+    }
+
+    @GetMapping("/withdrawals/quote")
+    public ResponseEntity<Map<String, Object>> withdrawQuote(@RequestParam BigDecimal amount, @RequestParam(required = false) String asset) {
+        return ResponseEntity.ok(withdrawals.quote(amount, asset));
+    }
+
+    @PostMapping("/withdrawals")
+    public ResponseEntity<Map<String, Object>> withdraw(@RequestBody CryptoWithdrawService.CreateRequest body) {
+        return ResponseEntity.ok(withdrawals.create(me(), body));
+    }
+
+    @GetMapping("/withdrawals")
+    public ResponseEntity<List<Map<String, Object>>> withdrawHistory() {
+        return ResponseEntity.ok(withdrawals.history(me()));
+    }
+
+    @GetMapping("/withdrawals/{id}")
+    public ResponseEntity<Map<String, Object>> withdrawStatus(@PathVariable UUID id) {
+        return ResponseEntity.ok(withdrawals.status(me(), id));
     }
 
     @GetMapping("/config")
@@ -32,8 +59,8 @@ public class CryptoController {
     }
 
     @GetMapping("/quote")
-    public ResponseEntity<Map<String, Object>> quote(@RequestParam BigDecimal amount) {
-        return ResponseEntity.ok(service.quote(me(), amount));
+    public ResponseEntity<Map<String, Object>> quote(@RequestParam BigDecimal amount, @RequestParam(required = false) String asset) {
+        return ResponseEntity.ok(service.quote(me(), amount, asset));
     }
 
     @PostMapping("/orders")
@@ -51,6 +78,7 @@ public class CryptoController {
         return ResponseEntity.ok(service.status(me(), id));
     }
 
+    /** The customer id from the authenticated token. */
     private UUID me() {
         String userId = (String) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         return UUID.fromString(userId);

@@ -41,9 +41,8 @@ import java.util.regex.Pattern;
  * (see TransactionService.initiateForPaymentLink), so the existing safety checks, payout handling, refunds and
  * admin tools all apply to it.
  *
- * Settings in the env file (optional): APP_PAYLINK_GUEST_MAX_MINOR (largest single payment, default SLE 2,000.00),
- * APP_PAYLINK_GUEST_DAILY_MINOR (most one payer phone can pay in 24 hours, default SLE 5,000.00),
- * APP_PUBLIC_BASE_URL (default https://api.deenwallapp.com).
+ * Payment limits follow the link owner's KYC limit. Optional env settings: PAY_LINK_BASE_URL, USSD_DIAL_CODE,
+ * CARD_PAYMENTS_ENABLED. Amounts are in minor units (100 = SLE 1.00).
  */
 @Service
 public class PaymentRequestService {
@@ -51,6 +50,8 @@ public class PaymentRequestService {
     private static final Logger log = LoggerFactory.getLogger(PaymentRequestService.class);
     private static final Pattern PHONE = Pattern.compile("^\\+232\\d{8}$");
     private static final Pattern MOMO_PROVIDER = Pattern.compile("^m1[78]$");
+    /** How a guest pays: "momo" (any Orange Money / Africell Money number) or "card". m17 / m18 are what older cached pages still send. */
+    private static final Pattern PAY_METHOD = Pattern.compile("^(momo|m1[78])$");
     private static final String SLUG_CHARS = "abcdefghjkmnpqrstuvwxyz23456789";
     private static final int MAX_ACTIVE_LINKS = 20;
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -77,11 +78,10 @@ public class PaymentRequestService {
     private final MoneySafetyService safety;
     private final TransactionTemplate tx;
     private final com.glr.deenwallet.kyc.KycLimitService kyc;
+    private final com.glr.deenwallet.userwallet.UserWalletService userWallet;
 
     @PersistenceContext
     private EntityManager em;
-
-    // Payment link limits follow the link owner's KYC limit (see ownerDailyLimit).
 
     /** Shareable links look like https://pay.deenwallapp.com/76dk5jzy (PAY_LINK_BASE_URL). Old /p/ links on the app address keep working. */
     @Value("${PAY_LINK_BASE_URL:https://pay.deenwallapp.com}")
@@ -95,8 +95,10 @@ public class PaymentRequestService {
 
     public PaymentRequestService(TransactionService transactions, UserRepository users, BankTransferService banks,
                                  MonimeClient monime, MoneySafetyService safety, TransactionTemplate tx,
-                                 com.glr.deenwallet.kyc.KycLimitService kyc) {
+                                 com.glr.deenwallet.kyc.KycLimitService kyc,
+                                 com.glr.deenwallet.userwallet.UserWalletService userWallet) {
         this.kyc = kyc;
+        this.userWallet = userWallet;
         this.transactions = transactions;
         this.users = users;
         this.banks = banks;
@@ -105,7 +107,6 @@ public class PaymentRequestService {
         this.tx = tx;
     }
 
-    // ------------------------------------------------------------------ owner: create / list / detail / close
 
     public Map<String, Object> create(UUID ownerId, CreateRequest r) {
         safety.requireOpenForCustomers();
@@ -129,10 +130,12 @@ public class PaymentRequestService {
         if (days != 0 && days != 1 && days != 7 && days != 30) throw new IllegalArgumentException("Choose how long the link should stay open.");
         boolean reusable = Boolean.TRUE.equals(r.getReusable());
 
-        long active = count("SELECT COUNT(*) FROM payment_requests r WHERE r.owner_user_id = :o AND " + EFFECTIVE_STATUS + " = 'ACTIVE'", "o", ownerId);
+        long active = count("SELECT COUNT(*) FROM payment_requests r WHERE r.owner_user_id = :o AND ((r.dest_type = 'WALLET') = :w) AND "
+                + EFFECTIVE_STATUS + " = 'ACTIVE'", "o", ownerId, "w", "WALLET".equalsIgnoreCase(r.getDestType()));
         if (active >= MAX_ACTIVE_LINKS) throw new IllegalStateException("You have " + MAX_ACTIVE_LINKS + " active payment links. Close one you no longer need first.");
 
         boolean bank = "BANK".equalsIgnoreCase(r.getDestType());
+        boolean toWallet = "WALLET".equalsIgnoreCase(r.getDestType());
         if (amountMinor != null) {
             long cap = ownerDailyLimit(ownerId, bank);
             if (amountMinor > cap) {
@@ -144,7 +147,17 @@ public class PaymentRequestService {
         String destAccount;
         String holder;
         String bankName = null;
-        if (bank) {
+        if (toWallet) {
+            // Paid straight into the owner's DeenWallet balance. Same rule as the wallet itself: verified (KYC) customers only.
+            if (!userWallet.canSpend()) throw new IllegalStateException("Getting paid into your DeenWallet balance is not available right now.");
+            if (!kyc.isVerified(ownerId)) {
+                throw new IllegalStateException("Your DeenWallet is only for users who have completed KYC identity verification. Verify your identity first.");
+            }
+            destProvider = "WALLET";
+            destAccount = "WALLET";
+            holder = clean(owner.getFullName(), 200);
+            if (holder.isEmpty()) throw new IllegalStateException("Your account name is missing. Please contact support.");
+        } else if (bank) {
             BankAccountVerificationResponse v = banks.consumeVerification(ownerId, r.getVerificationToken(), r.getBankProviderId(), r.getAccountNumber());
             destProvider = v.providerId();
             destAccount = v.accountNumber();
@@ -187,7 +200,7 @@ public class PaymentRequestService {
                             + "dest_account, dest_holder_name, dest_bank_name, status, expires_at, short_code) "
                             + "VALUES (:id, :o, :s, :t, " + noteSql + ", " + amountSql + ", :ru, :dt, :dp, :da, :dh, " + bankSql + ", 'ACTIVE', " + expiresSql + ", :sc)");
             q.setParameter("id", id).setParameter("o", ownerId).setParameter("s", slug).setParameter("sc", fShort).setParameter("t", fTitle)
-                    .setParameter("ru", fReusable).setParameter("dt", bank ? "BANK" : "MOMO").setParameter("dp", fDestProvider)
+                    .setParameter("ru", fReusable).setParameter("dt", bank ? "BANK" : toWallet ? "WALLET" : "MOMO").setParameter("dp", fDestProvider)
                     .setParameter("da", fDestAccount).setParameter("dh", fHolder);
             if (fAmount != null) q.setParameter("a", fAmount);
             if (fNote != null) q.setParameter("n", fNote);
@@ -198,11 +211,13 @@ public class PaymentRequestService {
         return ownerView(loadOne("r.id = :v", id, ownerId));
     }
 
-    public List<Map<String, Object>> list(UUID ownerId) {
+    /** The owner's links. Links that pay into the DeenWallet balance (wallet = true) and the Services links are two separate lists. */
+    public List<Map<String, Object>> list(UUID ownerId, boolean wallet) {
         List<Map<String, Object>> out = new ArrayList<>();
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery("SELECT " + COLUMNS + " FROM payment_requests r WHERE r.owner_user_id = :o "
-                + "ORDER BY r.created_at DESC LIMIT 50").setParameter("o", ownerId).getResultList();
+                + "AND ((r.dest_type = 'WALLET') = :w) ORDER BY r.created_at DESC LIMIT 50")
+                .setParameter("o", ownerId).setParameter("w", wallet).getResultList();
         for (Object[] row : rows) out.add(ownerView(row));
         return out;
     }
@@ -225,7 +240,7 @@ public class PaymentRequestService {
             m.put("amountMinor", ((Number) x[2]).longValue());
             m.put("state", ownerState(String.valueOf(x[3])));
             m.put("payerName", x[4]);
-            m.put("payerPhone", maskPhone(String.valueOf(x[5])));
+            m.put("payerPhone", TransactionService.isPayerUnknown(String.valueOf(x[5])) ? null : maskPhone(String.valueOf(x[5])));
             m.put("createdAt", ((Number) x[6]).longValue());
             payments.add(m);
         }
@@ -241,7 +256,6 @@ public class PaymentRequestService {
         return ownerView(loadOne("r.id = :v", id, ownerId));
     }
 
-    // ------------------------------------------------------------------ public: view / pay / status
 
     public Map<String, Object> publicView(String slug) {
         Object[] row = loadBySlug(slug);
@@ -252,7 +266,7 @@ public class PaymentRequestService {
         m.put("note", row[4]);
         m.put("status", status);
         m.put("payeeName", row[10]);
-        m.put("payeeAccount", "BANK".equals(row[7]) ? maskAccount(String.valueOf(row[9])) : maskPhone(String.valueOf(row[9])));
+        m.put("payeeAccount", "BANK".equals(row[7]) ? maskAccount(String.valueOf(row[9])) : "WALLET".equals(row[7]) ? "" : maskPhone(String.valueOf(row[9])));
         m.put("payeeBank", row[11]);
         m.put("payeeType", row[7]);
         m.put("payeePhoto", ownerPhoto(row[1]));
@@ -264,10 +278,13 @@ public class PaymentRequestService {
         m.put("ussdDialFull", dialFull(row.length > 18 ? row[18] : null));
         if (row[5] != null) {
             long amount = ((Number) row[5]).longValue();
-            ConversionFee fee = ConversionFee.calculate(amount);
+            ConversionFee fee = ConversionFee.linkMobile(amount, "WALLET".equals(row[7]));   // USSD / mobile money: 2%
+            ConversionFee cardFee = ConversionFee.calculate(amount);                          // card: 3%
             m.put("amountMinor", amount);
             m.put("feeMinor", fee.feeValue());
             m.put("totalMinor", fee.totalChargedValue());
+            m.put("cardFeeMinor", cardFee.feeValue());
+            m.put("cardTotalMinor", cardFee.totalChargedValue());
         } else {
             m.put("amountMinor", null);
         }
@@ -306,8 +323,13 @@ public class PaymentRequestService {
         if (minor > cap) throw new IllegalArgumentException("The most you can pay on this payment link is SLE " + money(cap) + ".");
 
         String providerId = b.getProviderId() == null ? "" : b.getProviderId().trim();
-        String phone = b.getPhone() == null ? "" : b.getPhone().trim();
         final boolean card = "card".equals(providerId);
+        // Nobody is asked for a number: the code can be dialled from any Orange Money or Africell Money number and the provider asks for it.
+        // `phone` is only the key of this guest's browser (it keeps a repeat tap and two different guests apart); the real number is saved
+        // when the provider reports the payment.
+        String phone = TransactionService.payerKey(ip, b.getDeviceKey());
+        final boolean toWallet = "WALLET".equals(row[7]);
+        if (toWallet && (!userWallet.canSpend() || !kyc.isVerified(ownerId))) throw new IllegalStateException("This payment link cannot take payments right now.");
         if (card) {
             if (!cardEnabled) throw new IllegalStateException("Card payments are coming soon. Please pay with Orange Money or Africell Money.");
             if (!kyc.isVerified(ownerId)) {
@@ -315,8 +337,7 @@ public class PaymentRequestService {
             }
             phone = TransactionService.CARD_MARKER;
         } else {
-            if (!MOMO_PROVIDER.matcher(providerId).matches()) throw new IllegalArgumentException("Choose Orange Money, Africell Money or card.");
-            if (!PHONE.matcher(phone).matches()) throw new IllegalArgumentException("Enter your number as +232XXXXXXXX.");
+            if (!PAY_METHOD.matcher(providerId).matches()) throw new IllegalArgumentException("Choose mobile money or card.");
         }
         String payerName = clean(b.getPayerName(), 40);
 
@@ -330,7 +351,7 @@ public class PaymentRequestService {
         boolean bank = "BANK".equals(row[7]);
         PaymentLinkPayment linkPayment = new PaymentLinkPayment(
                 ownerId, requestId, bank, String.valueOf(row[8]), String.valueOf(row[9]), String.valueOf(row[10]),
-                row[11] == null ? null : String.valueOf(row[11]), minor, providerId, phone, payerName.isEmpty() ? null : payerName);
+                row[11] == null ? null : String.valueOf(row[11]), minor, card ? providerId : TransactionService.PAYER_UNKNOWN_PROVIDER, phone, payerName.isEmpty() ? null : payerName, toWallet);
         Transaction t;
         String redirectUrl = null;
         if (card) {
@@ -362,12 +383,13 @@ public class PaymentRequestService {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery(
                 "SELECT t.status, t.transaction_code, t.amount_value, t.total_charged_value, CAST(EXTRACT(EPOCH FROM t.created_at) * 1000 AS bigint), "
-                        + "CAST(EXTRACT(EPOCH FROM t.updated_at) * 1000 AS bigint), r.dest_holder_name "
+                        + "CAST(EXTRACT(EPOCH FROM t.updated_at) * 1000 AS bigint), r.dest_holder_name, r.dest_type "
                         + "FROM transactions t JOIN payment_requests r ON r.id = t.payment_request_id "
                         + "WHERE t.id = :id AND r.slug = :s").setParameter("id", paymentId).setParameter("s", slug == null ? "" : slug).getResultList();
         if (rows.isEmpty()) throw new IllegalArgumentException("Payment not found.");
         Object[] x = rows.get(0);
         transactions.nudgeLinkPayment(paymentId);
+        final boolean toWallet = "WALLET".equals(String.valueOf(x[7]));
         String s = String.valueOf(x[0]);
         String phase;
         String message;
@@ -383,7 +405,7 @@ public class PaymentRequestService {
                 break;
             case "COMPLETED":
                 phase = "done";
-                message = "Done. The money has been sent.";
+                message = toWallet ? "Done. The money was added to their DeenWallet balance." : "Done. The money has been sent.";
                 break;
             case "PAYOUT_FAILED":
                 phase = "delayed";
@@ -411,7 +433,6 @@ public class PaymentRequestService {
         return m;
     }
 
-    // ------------------------------------------------------------------ helpers
 
     /** The code a payer dials for the USSD flow, e.g. *715*1234#. Set USSD_DIAL_CODE in the env file; empty hides the USSD hints. */
     @Value("${USSD_DIAL_CODE:}")
@@ -435,7 +456,7 @@ public class PaymentRequestService {
         m.put("reusable", row[6]);
         m.put("destType", row[7]);
         m.put("destProviderId", row[8]);
-        m.put("destAccount", "BANK".equals(row[7]) ? maskAccount(String.valueOf(row[9])) : maskPhone(String.valueOf(row[9])));
+        m.put("destAccount", "BANK".equals(row[7]) ? maskAccount(String.valueOf(row[9])) : "WALLET".equals(row[7]) ? "DeenWallet balance" : maskPhone(String.valueOf(row[9])));
         m.put("destHolderName", row[10]);
         m.put("destBankName", row[11]);
         m.put("status", row[12]);
@@ -566,7 +587,6 @@ public class PaymentRequestService {
         return "•••• " + acct.substring(acct.length() - 4);
     }
 
-    // ------------------------------------------------------------------ request bodies
 
     public static class CreateRequest {
         private String title;
@@ -607,14 +627,17 @@ public class PaymentRequestService {
 
     public static class StartRequest {
         private String providerId;
-        private String phone;
+        private String deviceKey;
         private BigDecimal amount;
         private String payerName;
 
         public String getProviderId() { return providerId; }
         public void setProviderId(String v) { this.providerId = v; }
-        public String getPhone() { return phone; }
-        public void setPhone(String v) { this.phone = v; }
+        public String getDeviceKey() { return deviceKey; }
+        public void setDeviceKey(String v) {
+            String c = v == null ? "" : v.replaceAll("[^A-Za-z0-9_-]", "");
+            this.deviceKey = c.length() > 40 ? c.substring(0, 40) : c;
+        }
         public BigDecimal getAmount() { return amount; }
         public void setAmount(BigDecimal v) { this.amount = v; }
         public String getPayerName() { return payerName; }

@@ -37,6 +37,7 @@ public class WaecFulfillmentService {
     private final PushNotificationService pushNotificationService;
     private final AdminAlertService adminAlerts;
 
+    /** Locks the order row, so concurrent confirmations cannot sell the same pins twice. */
     @Transactional
     public Outcome fulfill(Transaction transaction) {
         WaecOrder order = orderRepository.findByTransactionIdForUpdate(transaction.getId())
@@ -92,6 +93,7 @@ public class WaecFulfillmentService {
         return Outcome.FULFILLED;
     }
 
+    /** Builds the in-app message with the pins. Amounts are converted from minor units to SLE. */
     static String buildNotificationMessage(WaecOrder order, List<WaecPinService.PinView> pins) {
         StringBuilder sb = new StringBuilder();
         sb.append("WAEC payment successful. Trans. ID: ").append(order.getTransactionCode()).append('\n');

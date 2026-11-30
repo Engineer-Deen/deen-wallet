@@ -13,12 +13,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Database access for transactions. Amounts are in minor units (100 = SLE 1.00). The ForUpdate methods
+ * take a row lock, so callers must run inside a transaction.
+ */
 public interface TransactionRepository extends JpaRepository<Transaction, UUID> {
     /** Newest-first, bounded. Uses idx_transactions_user_id_created_at (no sort, no DISTINCT). */
     @Query("SELECT t FROM Transaction t WHERE t.userId = :userId AND t.paymentRequestId IS NULL ORDER BY t.createdAt DESC")
     List<Transaction> findRecentByUserId(@Param("userId") UUID userId, Pageable pageable);
 
-    /** Unbounded - kept only for callers that truly need everything. Do not use on request paths. */
+    /** Unbounded. Only for callers that really need every row; not for request paths. */
     @Query("SELECT t FROM Transaction t WHERE t.userId = :userId ORDER BY t.createdAt DESC")
     List<Transaction> findByUserIdOrderByCreatedAtDesc(@Param("userId") UUID userId);
 
@@ -32,15 +36,17 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
             @Param("cutoff") Instant cutoff,
             Pageable pageable);
 
-    // Codes are stored upper-case. Upper-casing the PARAMETER (not the column) keeps the
-    // unique index usable; LOWER(column) forced a full table scan (126 ms at 200k rows).
+    // Codes are stored upper-case. Upper-casing the parameter (not the column) keeps the
+    // unique index usable; LOWER(column) forced a full table scan.
     @Query("SELECT t FROM Transaction t WHERE t.transactionCode = UPPER(:transactionCode)")
     Optional<Transaction> findByTransactionCodeIgnoreCase(@Param("transactionCode") String transactionCode);
 
+    /** Locks the row so webhook and polling updates for the same payment code cannot run together. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM Transaction t WHERE t.monimePaymentCodeId = :paymentCodeId")
     Optional<Transaction> findByMonimePaymentCodeIdForUpdate(@Param("paymentCodeId") String paymentCodeId);
 
+    /** Locks the row so webhook and polling updates for the same payout cannot run together. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM Transaction t WHERE t.monimePayoutId = :payoutId")
     Optional<Transaction> findByMonimePayoutIdForUpdate(@Param("payoutId") String payoutId);
@@ -99,10 +105,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
                                            @Param("serviceType") TransactionServiceType serviceType,
                                            @Param("destPhone") String destPhone, @Param("bankAcct") String bankAcct);
 
-    /** Admin list, bounded + paged. Pass PageRequest.of(page, size, Sort.by(DESC, "createdAt")). */
+    /** Admin list, paged. Pass PageRequest.of(page, size, Sort.by(DESC, "createdAt")). */
     List<Transaction> findAllBy(Pageable pageable);
 
-    /** Unbounded - do not use on request paths (kept for compatibility). */
+    /** Unbounded; not for request paths. */
     @Query("SELECT t FROM Transaction t ORDER BY t.createdAt DESC")
     List<Transaction> findAllByOrderByCreatedAtDesc();
 
@@ -116,9 +122,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
     List<Transaction> findByUserId(UUID userId);
 
     /**
-     * Candidates for archiving: finished (final-state) transactions older than the
-     * retention cutoff. Batched with Pageable so one run never locks/loads the whole
-     * table - see TransactionArchiveJob.
+     * Candidates for archiving: transactions in a final state older than the retention cutoff.
+     * Read in pages so one run never loads the whole table (see TransactionArchiveJob).
      */
     @Query("SELECT t FROM Transaction t WHERE t.status IN :finalStatuses AND t.createdAt < :cutoff ORDER BY t.createdAt")
     List<Transaction> findArchivable(

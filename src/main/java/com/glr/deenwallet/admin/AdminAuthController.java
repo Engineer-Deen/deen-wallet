@@ -24,6 +24,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Sign-in, access recovery and token refresh for admins and super admins.
+ * Login is protected by Turnstile and by a pause after repeated wrong passwords.
+ * A locked account can be restored by email code, saved passcode or passkey.
+ */
 @Slf4j
 @RestController
 @RequestMapping("/api/admin/auth")
@@ -54,13 +59,8 @@ public class AdminAuthController {
             throw new AdminLockedException(adminPauseMessage(paused));
         }
 
-        /*
-         USER and ADMIN/SUPER_ADMIN accounts may share the same email.
-         Therefore, admin authentication must explicitly search only
-         administrator roles.
-         SUPER_ADMIN is checked first so that an administrator email
-         cannot accidentally resolve to a normal USER account.
-         */
+        // A customer account and an admin account may share one email, so only admin roles are
+        // searched. SUPER_ADMIN is tried first, then ADMIN.
         User u = findAdminByEmailOrNull(email);
         if (u == null) {
             com.glr.deenwallet.monitoring.SecurityTag.tag("LOGIN_UNKNOWN", email);
@@ -111,6 +111,7 @@ public class AdminAuthController {
         return ResponseEntity.ok(issue(u));
     }
 
+    /** First recovery method: an email code. The reply is the same whether or not the email belongs to an admin. */
     @PostMapping("/recovery/send-otp")
     public ResponseEntity<RecoveryResponse> sendRecoveryOtp(
             @Valid @RequestBody RecoveryRequest r
@@ -130,6 +131,7 @@ public class AdminAuthController {
         );
     }
 
+    /** Checks the emailed code and, if valid, clears all lockouts and recovery flags and signs the admin in. */
     @PostMapping("/recovery/verify-otp")
     public ResponseEntity<AdminLoginResponse> verifyRecoveryOtp(
             @Valid @RequestBody RecoveryOtpRequest r
@@ -161,7 +163,7 @@ public class AdminAuthController {
         return ResponseEntity.ok(issue(user));
     }
 
-    /** Second recovery method: one of the admin's saved passcodes (works even when email is down). */
+    /** Second recovery method: one of the admin's saved passcodes. Works even when email is down. */
     @PostMapping("/recovery/verify-passcode")
     public ResponseEntity<AdminLoginResponse> verifyRecoveryPasscode(
             @Valid @RequestBody RecoveryPasscodeRequest r
@@ -189,7 +191,7 @@ public class AdminAuthController {
         return ResponseEntity.ok(issue(user));
     }
 
-    /** Third recovery method: a passkey (the phone's screen lock). Step 1: a one-time challenge. */
+    /** Third recovery method: a passkey (the phone's screen lock). Step 1: returns a one-time challenge. */
     @PostMapping("/recovery/passkey-options")
     public ResponseEntity<Map<String, Object>> passkeyOptions(@RequestBody(required = false) PasskeyOptionsRequest r) {
         User user = null;
@@ -199,7 +201,7 @@ public class AdminAuthController {
         return ResponseEntity.ok(passkeys.loginOptions(user));
     }
 
-    /** Step 2: the signed answer. A valid signature restores access exactly like the email code does. */
+    /** Step 2: the signed answer. A valid signature restores access in the same way as the email code. */
     @PostMapping("/recovery/verify-passkey")
     public ResponseEntity<AdminLoginResponse> verifyRecoveryPasskey(
             @Valid @RequestBody PasskeyVerifyRequest r
@@ -225,6 +227,7 @@ public class AdminAuthController {
         return ResponseEntity.ok(issue(user));
     }
 
+    /** Exchanges a valid refresh token for a new token pair. The old refresh token is revoked (single use). */
     @Transactional
     @PostMapping("/refresh")
     public ResponseEntity<AdminLoginResponse> refresh(
@@ -382,6 +385,7 @@ public class AdminAuthController {
     ) {}
 
 
+    // Tracks failed sign-ins per email and per IP address, and decides when sign-in is paused.
     private final AdminLoginGuard adminGuard = new AdminLoginGuard();
 
     private static String adminPauseMessage(Instant until) {
@@ -405,6 +409,7 @@ public class AdminAuthController {
         return new AdminPasswordException("Invalid admin credentials");
     }
 
+    // Lazily created hash used only to keep unknown-email logins as slow as real ones.
     private volatile String dummyHash;
 
     /** Spends the same time a real password check would, so the reply time does not give an unknown email away. */
@@ -421,6 +426,7 @@ public class AdminAuthController {
         }
     }
 
+    /** Like findAdminByEmailOrNull, but throws when no admin has this email. */
     private User findAdminByEmail(String email) {
         return repo.findByEmailAndRole(email, "SUPER_ADMIN")
                 .or(() -> repo.findByEmailAndRole(email, "ADMIN"))
@@ -441,6 +447,7 @@ public class AdminAuthController {
                 || "SUPER_ADMIN".equals(u.getRole());
     }
 
+    /** Creates an access token and a refresh token, and stores the refresh token so it can be revoked. */
     private AdminLoginResponse issue(User u) {
         String role = u.getRole();
 

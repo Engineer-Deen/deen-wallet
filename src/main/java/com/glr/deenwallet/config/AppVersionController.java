@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Map;
 
+/** Public endpoint that reports the running release id and build commit, so the apps and operators can tell which build is live. */
 @RestController
 @RequestMapping("/api/app")
 @RequiredArgsConstructor
@@ -30,8 +31,8 @@ public class AppVersionController {
                 .cacheControl(CacheControl.noStore())
                 .body(Map.of(
                         "releaseId", releaseId,
-                        // Set at CI build time from the git commit that produced this jar.
-                        // "unknown" means this jar was built locally, not by the pipeline.
+                        // Written at build time from the git commit of this jar.
+                        // "unknown" means the file is missing, for example a local build.
                         "buildCommit", buildCommit
                 ));
     }

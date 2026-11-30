@@ -53,6 +53,10 @@ public class UsageService {
         if (ram > ramPeak) ramPeak = ram;
     }
 
+    /**
+     * Runs every minute. Adds the network bytes used since the last run to this month's row, and keeps the highest
+     * disk use and the highest CPU and RAM peaks seen. Month is in UTC.
+     */
     @Scheduled(fixedDelay = 60_000, initialDelay = 20_000)
     @Transactional
     public void collect() {
@@ -69,7 +73,7 @@ public class UsageService {
         }
         long dRx = 0, dTx = 0;
         if (any) {
-            if (prevRx >= 0 && rx >= prevRx && tx >= prevTx) { dRx = rx - prevRx; dTx = tx - prevTx; } // after a reboot the counters restart: skip that one step
+            if (prevRx >= 0 && rx >= prevRx && tx >= prevTx) { dRx = rx - prevRx; dTx = tx - prevTx; } // counters restart after a reboot: skip that one step
             prevRx = rx; prevTx = tx;
         }
         File root = new File("/");
@@ -86,12 +90,14 @@ public class UsageService {
                 .setParameter(6, Math.round(ram * 10) / 10.0).setParameter(7, Math.round(cpu * 10) / 10.0).executeUpdate();
     }
 
+    /** Estimated cost in USD for one month: only usage above the free outbound and storage allowance is charged. */
     private double cost(long tx, long diskUsed) {
         double outGb = tx / 1_073_741_824.0, diskGb = diskUsed / 1_073_741_824.0;
         double c = Math.max(0, outGb - freeOutboundGb) * priceOutbound + Math.max(0, diskGb - freeStorageGb) * priceStorage;
         return Math.round(c * 100) / 100.0;
     }
 
+    /** Plan, allowances and the last 12 months of usage for the admin Usage page. available is false if the table cannot be read. */
     @SuppressWarnings("unchecked")
     @Transactional(readOnly = true)
     public Map<String, Object> overview() {

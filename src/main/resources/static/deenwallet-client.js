@@ -47,9 +47,7 @@ const DEENWALLET_CONFIG = {
   APP_UPDATE_CHECK_INTERVAL_MS: 300000,
 };
 
-// ==============================================================
 // CRASH REPORTING (auth.html, index.html, transactions.html)
-// ==============================================================
 // So a real customer complaint ("the app crashed when I tried to send
 // money") can actually be traced afterwards. Reports go to the public
 // POST /api/errors endpoint - it works whether or not the person is
@@ -124,9 +122,7 @@ window.addEventListener('unhandledrejection', function (event) {
   };
 })();
 
-// ==============================================================
 // TOKEN MANAGEMENT
-// ==============================================================
 
 function setTokens(accessToken, refreshToken) {
   localStorage.setItem('deenwallet_access_token', accessToken);
@@ -153,9 +149,7 @@ function clearTokens() {
   } catch (_) { /* ignore */ }
 }
 
-// ==============================================================
 // APP ACTIVITY + PIN LOCK TRACKING (shared by every page)
-// ==============================================================
 // The PIN is asked when the app was left for DEENWALLET_PIN_GRACE_MS or longer, or when a lock
 // is still pending (it survives a page reload / the app being closed while locked).
 // Everything is stored in localStorage so every phone behaves the same, even when Android
@@ -282,9 +276,7 @@ function appReturned() {
 })();
 
 
-// ==============================================================
 // ANDROID BIOMETRIC LOGIN
-// ==============================================================
 function getBiometricPlugin() {
   return window.Capacitor && window.Capacitor.Plugins
       ? window.Capacitor.Plugins.DeenWalletBiometric
@@ -507,9 +499,7 @@ async function disableBiometricLogin() {
 }
 
 
-// ==============================================================
 // IN-APP NOTIFICATION POPUP (with sound and vibration)
-// ==============================================================
 // Shown whenever a notification arrives while the person is using the app.
 // (When the app is closed or in the background the phone or browser shows
 // its own notification instead.)
@@ -666,9 +656,7 @@ function handleForegroundPush(payload) {
   window.dispatchEvent(new CustomEvent('deenwallet:notification', { detail: { data: data } }));
 }
 
-// ==============================================================
 // ANDROID FIREBASE CLOUD MESSAGING (FCM)
-// ==============================================================
 // Registers the authenticated Android device token with the backend.
 // This is intentionally a no-op in the normal web browser.
 const DEENWALLET_FCM_TOKEN_STORAGE_KEY = 'deenwallet_fcm_token';
@@ -851,9 +839,7 @@ if (getAccessToken()) {
   console.log('[DeenWallet Transfer FCM] initialization not started because no access token is present.');
 }
 
-// ==============================================================
 // WEB FIREBASE CLOUD MESSAGING (FCM)
-// ==============================================================
 async function initializeDeenWalletWebPushNotifications() {
   // Never run this inside the native Android/iOS app.
   if (window.Capacitor?.isNativePlatform?.()) {
@@ -1027,6 +1013,13 @@ function providerName(providerId) {
 }
 
 function onlyDigits(value) { return value.replace(/[^\d]/g, ''); }
+// A mobile number typed after the fixed +232: digits only, a leading 0 and a pasted 232 are dropped, at most 8 digits are kept.
+// So 76123456, 076123456 and +23276123456 all give 76123456.
+function cleanLocalPhone(value) {
+  let d = String(value || '').replace(/\D/g, '');
+  if (d.length > 8 && d.indexOf('232') === 0) d = d.slice(3);
+  return d.replace(/^0+/, '').slice(0, 8);
+}
 function toE164SL(localDigits) { return '+232' + localDigits; }
 function formatMoney(value) { return Number(value).toFixed(2); }
 function show(el) { if (el) el.classList.remove('hidden'); }
@@ -1048,9 +1041,7 @@ function formatDateTime(isoString) {
   }
 }
 
-// ==============================================================
 // JWT HELPERS
-// ==============================================================
 
 function decodeJwtPayload(token) {
   try {
@@ -1068,9 +1059,7 @@ function isTokenExpired(token) {
   return Date.now() >= payload.exp * 1000;
 }
 
-// ==============================================================
 // REFRESH TOKEN FUNCTION
-// ==============================================================
 
 function tokenExpiresWithin(token, seconds) {
   const payload = decodeJwtPayload(token);
@@ -1142,9 +1131,7 @@ async function refreshAccessToken() {
   return refreshPromise;
 }
 
-// ==============================================================
 // ENHANCED API CLIENT – NO FORCED REDIRECT
-// ==============================================================
 
 // A random id this app creates once for itself. The server uses it to tell "this device" apart in Trusted Devices
 // and to replace an older login of the same device. It is not a secret and identifies nothing about the person.
@@ -1324,9 +1311,7 @@ async function apiRequest(path, { method = 'GET', params, body, headers: extraHe
   }
 }
 
-// ==============================================================
 // FAST REQUESTS: keep the login fresh and the connection open
-// ==============================================================
 let lastConnectionWarmAt = 0;
 
 // Opens (or reuses) the network connection to the server ahead of time, so the next real request does not
@@ -1360,9 +1345,7 @@ setInterval(function () {
   }
 }, 45000);
 
-// ==============================================================
 // OTHER PUBLIC FUNCTIONS
-// ==============================================================
 
 function requireAuth() {
   const token = getAccessToken();
@@ -1473,9 +1456,7 @@ function statusLabel(status) {
 
 const AWAITING_PAYMENT_ASSUMED_TTL_MINUTES = 10;
 
-// ==============================================================
 // SEND MONEY ABROAD transfers, shown in Recent activity and Transaction history next to every other transaction.
-// ==============================================================
 const XB_STATUS_MAP = {
   CREATED: ['AWAITING_PAYMENT', 'Waiting for payment'],
   COLLECTING: ['AWAITING_PAYMENT', 'Waiting for payment'],
@@ -1551,9 +1532,7 @@ function maskEmail(email) {
   return visible + '***@' + domain;
 }
 
-// ==============================================================
 // PROVIDER DETECTION
-// ==============================================================
 const QMONEY_PREFIXES = ['31', '32', '34', '35'];
 
 async function detectProviderAndName(localPhone) {
@@ -1606,9 +1585,7 @@ async function previewFee(amount) {
   }
 }
 
-// ==============================================================
 // WAEC RESULT PIN
-// ==============================================================
 async function previewWaecQuote(quantity) {
   try {
     const data = await apiRequest('/api/waec/quote', { params: { quantity } });
@@ -1633,9 +1610,7 @@ async function fetchWaecPurchase(transactionId) {
   return apiRequest('/api/waec/purchases/' + encodeURIComponent(transactionId));
 }
 
-// ==============================================================
 // PASSWORD STRENGTH
-// ==============================================================
 function checkPasswordStrength(password) {
   const criteria = {
     length: password.length >= 8,
@@ -1666,9 +1641,7 @@ function getSessionRemainingSeconds(inactivityTimeoutMs = 300000) {
   return Math.floor(remaining);
 }
 
-// ==============================================================
 // ADMIN / LOCK FUNCTIONS (but these are user‑facing helpers)
-// ==============================================================
 
 function getDefaultPrefixes() {
   return {
@@ -1779,9 +1752,7 @@ async function updateProviderPrefixes(prefixes) {
 
 function getSupportToken() { return null; }
 
-// ==============================================================
 // PROVIDER PREFIX CACHING
-// ==============================================================
 let providerPrefixes = null;
 let prefixLoadAttempted = false;
 
@@ -1818,9 +1789,7 @@ async function detectProviderFromPrefix(phoneNumber) {
 }
 
 
-// ==============================================================
 // AUTOMATIC RELEASE UPDATE MONITOR
-// ==============================================================
 (function startDeenWalletUpdateMonitor() {
   let currentRelease = sessionStorage.getItem('deenwallet_release_id') || null;
   let updateInProgress = false;
@@ -1862,9 +1831,7 @@ async function detectProviderFromPrefix(phoneNumber) {
   setInterval(checkRelease, DEENWALLET_CONFIG.APP_UPDATE_CHECK_INTERVAL_MS);
 })();
 
-// ==============================================================
 // ANDROID BACK BUTTON (Capacitor only - no-ops on plain web)
-// ==============================================================
 // Without this, Android's hardware/gesture back button always closes the
 // whole app immediately, even when the user is deep in a screen like
 // Profile or Transactions. This makes it behave like the app's own back
@@ -1900,9 +1867,7 @@ async function detectProviderFromPrefix(phoneNumber) {
   });
 })();
 
-// ==============================================================
 // NETWORK STATUS (shared across every page that loads this file)
-// ==============================================================
 // A fetch() call that never reaches a server (no internet, DNS failure,
 // airplane mode, etc.) throws a plain Error/TypeError with NO .status
 // property at all - unlike every error apiRequest() constructs from an
@@ -1978,9 +1943,7 @@ function isNetworkError(error) {
   document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(ping, 1500); });
 })();
 
-// ==============================================================
 // PULL TO REFRESH
-// ==============================================================
 // Chrome-style: pull down from the very top and a round spinner follows your finger. Release past the mark and
 // it spins while the page's own refresh (window.dwOnPullToRefresh) runs. It never fires on its own and ignores
 // any drag that starts on a screen or list that is scrolled down. A page can hide it with window.dwPtrAllowed.

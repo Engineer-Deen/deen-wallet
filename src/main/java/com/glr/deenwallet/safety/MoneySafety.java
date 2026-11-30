@@ -6,7 +6,7 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
-/** The single row that says whether money movement is frozen. */
+/** The single row that says whether money movement is frozen, with the reason and who last changed it. */
 @Entity
 @Table(name = "money_safety")
 @Getter

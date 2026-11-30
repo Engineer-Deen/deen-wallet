@@ -18,21 +18,17 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 /**
- * Moves old, finished transactions out of the hot `transactions` table into
- * `transactions_archive`. This is what makes a user's transaction history "not stay
- * forever" without ever deleting the underlying financial record - the row still
- * exists, just not in the table every login/history/dashboard query scans.
+ * Nightly job that moves old, finished transactions (completed, failed or canceled) from the
+ * `transactions` table into `transactions_archive`. Customer history and dashboard queries then
+ * scan a smaller table, while the financial record is kept.
  *
- * WHY NOT DELETE OUTRIGHT: financial transaction records are typically subject to
- * multi-year retention requirements (AML/audit) in most jurisdictions, Sierra Leone
- * included. Confirm the exact required retention period with your compliance/legal
- * advisor before ever adding code that permanently deletes rows from the archive.
- * This job never does that - it only moves rows, never destroys them.
+ * Rows are moved, never deleted, because transaction records normally have a legal retention
+ * period (AML and audit). Confirm the required period with compliance before adding any code
+ * that permanently deletes archived rows.
  *
- * Tunable via .env, no code change needed:
- *   TRANSACTION_ARCHIVE_AFTER_DAYS (default 180 = ~6 months)   how old + finished
- *     before a transaction leaves the hot table and a user's visible history.
- *   TRANSACTION_ARCHIVE_ENABLED (default true)                 kill switch.
+ * Settings (environment variables, no code change needed):
+ *   TRANSACTION_ARCHIVE_AFTER_DAYS (default 180): minimum age of a finished transaction before it is archived.
+ *   TRANSACTION_ARCHIVE_ENABLED (default true): set to false to switch the job off.
  */
 @Slf4j
 @Component
@@ -54,6 +50,7 @@ public class TransactionArchiveJob {
     @Value("${app.transaction-archive.enabled:true}")
     private boolean enabled;
 
+    /** Runs daily at 03:15 server time and archives in batches, stopping when a batch is not full. */
     @Scheduled(cron = "0 15 3 * * *")
     public void archiveOldTransactions() {
         if (!enabled) {
@@ -74,7 +71,7 @@ public class TransactionArchiveJob {
                 totalArchived, archiveAfterDays);
     }
 
-    /** One small transaction per batch, so this never holds a long lock over thousands of rows at once. */
+    /** Archives one batch in its own database transaction, so locks are never held over thousands of rows at once. */
     private int archiveOneBatch(Instant cutoff) {
         return transactionTemplate.execute(status -> {
             List<Transaction> batch = transactionRepository.findArchivable(

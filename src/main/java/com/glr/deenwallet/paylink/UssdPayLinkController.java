@@ -54,14 +54,17 @@ public class UssdPayLinkController {
     private static final Logger log = LoggerFactory.getLogger(UssdPayLinkController.class);
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final SecureRandom RANDOM = new SecureRandom();
+    /** Rate-limit window: 10 minutes. */
     private static final long WINDOW_MS = 600_000L;
 
     private final PaymentRequestService service;
     private final UssdWalletFlow walletFlow;
     private final boolean walletEnabled;
     private final List<PrivateKey> keys = new ArrayList<>();
+    // Per-subscriber attempt times for the rate limits. The maps are in memory only and are cleared when they grow too large.
     private final Map<String, Deque<Long>> lookups = new ConcurrentHashMap<>();
     private final Map<String, Deque<Long>> starts = new ConcurrentHashMap<>();
+    // Reply already sent for a USSD session, as {timestamp, reply}. A repeated request from Monime gets the same reply, so no second payment is started.
     private final Map<String, Object[]> done = new ConcurrentHashMap<>();
 
     public UssdPayLinkController(PaymentRequestService service, UssdWalletFlow walletFlow,
@@ -95,6 +98,7 @@ public class UssdPayLinkController {
         return exchange(body, walletFlow::process);
     }
 
+    /** Decrypts Monime's request, runs the flow, and returns the encrypted reply. Flow errors become a USSD stop message. */
     private ResponseEntity<String> exchange(Map<String, String> body, Function<JsonNode, Map<String, Object>> flowFn) {
         if (keys.isEmpty()) return ResponseEntity.notFound().build();
         byte[] aesKey;
@@ -125,6 +129,7 @@ public class UssdPayLinkController {
         }
     }
 
+    /** Menu logic for the payment-link flow. Each USSD page of the Monime flow arrives here and is answered with navigate or stop. */
     private Map<String, Object> process(JsonNode p) {
         String page = text(p.path("currentPage"));
         JsonNode flow = p.path("flowData");
@@ -176,14 +181,12 @@ public class UssdPayLinkController {
                 return again;
             }
             if (!"true".equalsIgnoreCase(text(flow.path("confirm")))) return stop("Cancelled. Nothing was charged.");
-            String phone = phone(text(p.path("exportedData").path("phone")));
-            if (phone == null) return stop("We need your phone number to start the payment. Dial again and choose 1 (Yes) when asked to share it.");
             String provider = provider(text(flow.path("pick_provider")));
             if (provider == null) return stop("Please dial again and choose Orange Money or Africell Money.");
             limit(starts, subscriber, 6, "Too many payment attempts. Please wait a few minutes and try again.");
             PaymentRequestService.StartRequest r = new PaymentRequestService.StartRequest();
             r.setProviderId(provider);
-            r.setPhone(phone);
+            r.setDeviceKey(subscriber);
             String amt = latest(flow, "amount_retry", "ask_amount");
             if (!amt.isEmpty()) {
                 try { r.setAmount(BigDecimal.valueOf(amountMinor(amt), 2)); } catch (IllegalArgumentException ignored) { }
@@ -194,10 +197,7 @@ public class UssdPayLinkController {
             Map<String, Object> out = code == null || String.valueOf(code).isBlank()
                     ? stop("Payment started. Please open the DeenWallet Transfer link to finish. Ref " + res.get("reference"))
                     : stop("Dial " + code + " within 10 minutes to pay SLE " + money(total) + " to " + clip(String.valueOf(res.get("payeeName")), 24) + ". Ref " + res.get("reference"));
-            if (!session.isEmpty()) {
-                if (done.size() > 2000) done.clear();
-                done.put(session, new Object[]{System.currentTimeMillis(), out});
-            }
+            if (!session.isEmpty()) remember(session, out);
             return out;
         }
         return stop("Sorry, this option is not available.");
@@ -211,15 +211,13 @@ public class UssdPayLinkController {
             @SuppressWarnings("unchecked") Map<String, Object> again = (Map<String, Object>) prev[1];
             return again;
         }
-        String phone = phone(text(p.path("exportedData").path("phone")));
-        if (phone == null) return stop("Cancelled. We need your phone number to start the payment. Nothing was charged.");
         String provider = provider(text(p.path("global").path("networkProviderName")));
         if (provider == null) provider = provider(text(flow.path("pick_provider")));
         if (provider == null) return stop("We could not tell your mobile money network. Please try again.");
         limit(starts, subscriber, 6, "Too many payment attempts. Please wait a few minutes and try again.");
         PaymentRequestService.StartRequest r = new PaymentRequestService.StartRequest();
         r.setProviderId(provider);
-        r.setPhone(phone);
+        r.setDeviceKey(subscriber);
         String amt = latest(flow, "amount_retry", "ask_amount");
         if (!amt.isEmpty()) {
             try { r.setAmount(BigDecimal.valueOf(amountMinor(amt), 2)); } catch (IllegalArgumentException ignored) { }
@@ -236,10 +234,7 @@ public class UssdPayLinkController {
         data.put("ref", String.valueOf(res.get("reference")));
         data.put("payee", clip(String.valueOf(res.get("payeeName")), 24));
         Map<String, Object> out = navigate("pay", data);
-        if (!session.isEmpty()) {
-            if (done.size() > 2000) done.clear();
-            done.put(session, new Object[]{System.currentTimeMillis(), out});
-        }
+        if (!session.isEmpty()) remember(session, out);
         return out;
     }
 
@@ -261,6 +256,7 @@ public class UssdPayLinkController {
         return r.isEmpty() ? text(flow.path(firstPage)) : r;
     }
 
+    /** Parses an amount in SLE and returns it in minor units. Allows 1.00 up to 100,000,000 with at most 2 decimals. */
     private static long amountMinor(String raw) {
         BigDecimal a;
         try { a = new BigDecimal(raw.replace(",", "").trim()); } catch (Exception e) { a = null; }
@@ -271,7 +267,7 @@ public class UssdPayLinkController {
     }
 
     private static String summary(String payee, long minor, boolean compact) {
-        ConversionFee fee = ConversionFee.calculate(minor);
+        ConversionFee fee = ConversionFee.linkMobile(minor, false);
         if (compact) return "Pay " + clip(payee, 20) + "\nSLE " + money(minor) + " + fee " + money(fee.feeValue()) + " = SLE " + money(fee.totalChargedValue());
         return "Pay " + clip(payee, 24) + "\nSLE " + money(minor) + " + fee SLE " + money(fee.feeValue()) + "\nTotal SLE " + money(fee.totalChargedValue());
     }
@@ -282,11 +278,13 @@ public class UssdPayLinkController {
 
     private static String text(JsonNode n) { return n == null || n.isMissingNode() || n.isNull() ? "" : n.asText("").trim(); }
 
-    static String phone(String raw) {
-        String d = raw == null ? "" : raw.replaceAll("\\D", "");
-        if (d.length() == 11 && d.startsWith("232")) return "+" + d;
-        if (d.length() == 8) return "+232" + d;
-        return null;
+    /** Maps a menu choice or network name to the provider id (m17 Orange Money, m18 Africell Money), or null. */
+    /** Keeps the reply for a session. Only replies older than 15 minutes are dropped, so a repeated request never starts a second payment. */
+    private void remember(String session, Map<String, Object> reply) {
+        long now = System.currentTimeMillis();
+        if (done.size() > 2000) done.values().removeIf(v -> now - (Long) v[0] > 15 * 60 * 1000L);
+        if (done.size() > 50000) done.clear();   // last resort against a flood of sessions
+        done.put(session, new Object[]{now, reply});
     }
 
     static String provider(String v) {
@@ -296,6 +294,7 @@ public class UssdPayLinkController {
         return null;
     }
 
+    /** Allows at most max calls per subscriber in the window; otherwise throws TooManyRequestsException. */
     private static void limit(Map<String, Deque<Long>> map, String who, int max, String message) {
         long now = System.currentTimeMillis();
         if (map.size() > 20000) map.clear();
@@ -322,6 +321,7 @@ public class UssdPayLinkController {
         return m;
     }
 
+    /** Decrypts the AES key with each configured private key in turn, so an old and a new key both work during rotation. */
     private byte[] unwrap(byte[] encKey) throws Exception {
         Exception last = null;
         for (PrivateKey k : keys) {
@@ -334,6 +334,7 @@ public class UssdPayLinkController {
         throw last == null ? new IllegalStateException("no key") : last;
     }
 
+    /** AES-GCM decrypt. The first byte of the data is the IV length, then the IV, then the cipher text. */
     static byte[] decrypt(byte[] data, byte[] aesKey) throws Exception {
         int ivLen = data[0] & 0xFF;
         byte[] iv = Arrays.copyOfRange(data, 1, 1 + ivLen);
@@ -343,6 +344,7 @@ public class UssdPayLinkController {
         return c.doFinal(ct);
     }
 
+    /** AES-GCM encrypt with a fresh 12-byte IV, in the same layout that decrypt reads, as Base64. */
     static String encrypt(String json, byte[] aesKey) throws Exception {
         byte[] iv = new byte[12];
         RANDOM.nextBytes(iv);

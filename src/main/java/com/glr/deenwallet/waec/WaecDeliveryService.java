@@ -29,6 +29,7 @@ public class WaecDeliveryService {
     private final TransactionTemplate transactionTemplate;
     private final AdminAlertService adminAlerts;
 
+    /** Sends the pins in the background so the purchase request does not wait for the mail server. */
     @Async("emailTaskExecutor")
     public void deliverAsync(UUID orderId) {
         try {
@@ -68,6 +69,7 @@ public class WaecDeliveryService {
             if (!ok) error = "The email could not be sent.";
         }
 
+        // The send happens outside any transaction. The result is then recorded in a short transaction of its own.
         final boolean sent = ok;
         final int[] attempts = new int[1];
         final String failure = error;

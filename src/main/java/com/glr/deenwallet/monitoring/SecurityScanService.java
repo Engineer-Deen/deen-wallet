@@ -283,7 +283,6 @@ public class SecurityScanService {
         return switch (level) { case "bad" -> 0; case "warn" -> 1; case "info" -> 2; default -> 3; };
     }
 
-    // ---- SSH log ----
     private static final Pattern FAILED = Pattern.compile("Failed password for (?:invalid user )?(\\S+) from (\\S+) port");
     private static final Pattern ACCEPTED = Pattern.compile("Accepted (\\S+) for (\\S+) from (\\S+) port");
 

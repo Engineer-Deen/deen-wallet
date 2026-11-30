@@ -103,6 +103,7 @@ public class DeviceSessionService {
         }
     }
 
+    /** True while a removed session is still remembered, so its access tokens are refused straight away. */
     public boolean isEnded(String sessionId) {
         if (sessionId == null || endedSessions.isEmpty()) return false;
         Long until = endedSessions.get(sessionId);

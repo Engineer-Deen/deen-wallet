@@ -3,11 +3,9 @@ package com.glr.deenwallet.transaction;
 import java.math.BigDecimal;
 
 /**
- * Public-safe fee preview shape — mirrors what TransactionResponse
- * exposes (amount, fee, totalCharged) but before any transaction is
- * actually created. Never exposes the internal three-way fee
- * breakdown (monimeDepositFeeValue / deenWalletFeeValue /
- * monimeWithdrawalFeeValue), same as TransactionResponse.
+ * Fee preview shown to the customer before a transfer. Amounts are in SLE (major units).
+ * Like TransactionResponse, it does not expose the internal fee breakdown
+ * (Monime deposit fee, DeenWallet fee, Monime withdrawal fee).
  */
 public record FeePreviewResponse(
         BigDecimal amount,

@@ -122,8 +122,7 @@ public class WalletService {
         this.emails = emails;
     }
 
-    // ------------------------------------------------------------------ views
-
+    // Views
     public record Summary(String role, boolean superAdmin, boolean configured, String error,
                           Long monimeAvailable, long heldForAdmins, long pendingOut, Long withdrawable,
                           long myBalance, long myPending, String currency,
@@ -146,8 +145,7 @@ public class WalletService {
 
     public record Lookup(boolean ok, String holderName, String message) { }
 
-    // ------------------------------------------------------------------ summary
-
+    // Summary
     public Summary summary(User me) {
         boolean isSuper = isSuper(me);
         boolean configured = monimeApi.configured();
@@ -193,8 +191,7 @@ public class WalletService {
                 waecConfigured, waecAvailable, waecError, waecWithdrawable);
     }
 
-    // ------------------------------------------------------------------ live Monime lists (super admin)
-
+    // Live Monime lists (super admin)
     /** waec = false: the main account; true: the separate WAEC pin account. */
     public TxPage transactions(String type, String after, boolean waec) {
         return transactions(type, after, 20, waec);
@@ -569,8 +566,7 @@ public class WalletService {
         return s == null || s.isBlank() ? null : s;
     }
 
-    // ------------------------------------------------------------------ activity, admins, options, lookup
-
+    // Activity, admins, options, lookup
     @SuppressWarnings("unchecked")
     public List<Activity> activity(User me) {
         boolean isSuper = isSuper(me);
@@ -654,8 +650,7 @@ public class WalletService {
         }
     }
 
-    // ------------------------------------------------------------------ number detection and saved accounts
-
+    // Number detection and saved accounts
     public record Detect(boolean ok, String providerId, String providerName, String holderName, String message) { }
 
     public record Saved(String id, String method, String providerId, String providerName, String destination, String holderName) { }
@@ -753,8 +748,7 @@ public class WalletService {
         });
     }
 
-    // ------------------------------------------------------------------ transfer (super admin -> admin wallet)
-
+    // Transfer (super admin -> admin wallet)
     public Summary transfer(User me, UUID adminId, BigDecimal amount, String note, String pin) {
         requireSuper(me);
         safety.requireOpenForAdmins();
@@ -799,8 +793,7 @@ public class WalletService {
         return summary(me);
     }
 
-    // ------------------------------------------------------------------ move money between the main and WAEC accounts (super admin)
-
+    // Move money between the main and WAEC accounts (super admin)
     private static String accountName(String key) {
         return "WAEC".equals(key) ? "WAEC pin account" : "main account";
     }
@@ -968,8 +961,7 @@ public class WalletService {
         return out;
     }
 
-    // ------------------------------------------------------------------ withdraw (both roles)
-
+    // Withdraw (both roles)
     public Summary withdraw(User me, String method, String providerId, String destination, BigDecimal amount, String pin,
                             boolean saveAccount, String account) {
         if (!isSuper(me) && !"ADMIN".equals(me.getRole())) throw new IllegalArgumentException("Only admins can use the wallet.");
@@ -1233,8 +1225,7 @@ public class WalletService {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
-    // ------------------------------------------------------------------ destination checks
-
+    // Destination checks
     private record Dest(String method, String providerId, String destination, String holder, String providerName) {
         String label() {
             return ("momo".equals(method) ? MOMO_PROVIDERS.getOrDefault(providerId, "Mobile money") : "Bank") + " " + destination;
@@ -1272,8 +1263,7 @@ public class WalletService {
         throw new IllegalArgumentException("Choose mobile money or bank.");
     }
 
-    // ------------------------------------------------------------------ PIN, roles, money helpers
-
+    // PIN, roles, money helpers
     /** USSD: the PIN can only be tried while it is not disabled (two wrong tries disable it until the admin logs in again). */
     public void verifyPinForUssd(User me, String pin) {
         assertPinUsableForUssd(me);
@@ -1344,8 +1334,7 @@ public class WalletService {
         return CURRENCY + " " + BigDecimal.valueOf(minor).movePointLeft(2).setScale(2, RoundingMode.UNNECESSARY).toPlainString();
     }
 
-    // ------------------------------------------------------------------ small SQL helpers
-
+    // Small SQL helpers
     private void lockPlatform() {
         // CAST: the function returns "void", which Hibernate cannot read as a result column.
         em.createNativeQuery("SELECT CAST(pg_advisory_xact_lock(:k) AS text)").setParameter("k", ADVISORY_LOCK).getSingleResult();

@@ -15,7 +15,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.UUID;
 
-/** Audit tab. /api/admin/** is already limited to ADMIN / SUPER_ADMIN; the role is checked again here. */
+/** Read-only audit log for the admin app. /api/admin/** is already limited to admins; only the super admin may read the log, and that is checked again here. */
 @RestController
 @RequestMapping("/api/admin/audit")
 public class AuditController {
@@ -28,7 +28,10 @@ public class AuditController {
         this.users = users;
     }
 
-    /** category: USERS, KYC, WAEC, ADMINS, WALLET, MESSAGING, PAYOUTS, SECURITY, SYSTEM. before: "at" of the last row you have. */
+    /**
+     * Lists audit entries, newest first. category is one of USERS, KYC, WAEC, ADMINS, WALLET, MESSAGING, PAYOUTS,
+     * SECURITY, SYSTEM. before is the "at" time (ISO-8601) of the last row already loaded, used as a paging cursor.
+     */
     @GetMapping
     public ResponseEntity<List<AuditService.Entry>> list(@RequestParam(required = false) String category,
                                                          @RequestParam(required = false) String q,

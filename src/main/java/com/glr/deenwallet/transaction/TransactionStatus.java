@@ -1,5 +1,6 @@
 package com.glr.deenwallet.transaction;
 
+/** Life cycle states of a transaction, from awaiting payment through payout, failure and refund. */
 public enum TransactionStatus {
     AWAITING_PAYMENT, PAID_IN, PAYING_OUT, COMPLETED, FAILED, CANCELED,
     /** Customer paid, payout failed. Waits for an admin to RESEND or REFUND (Failed Payouts section). */

@@ -5,7 +5,6 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
@@ -13,6 +12,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+/** Request body for sending money from a mobile money number to a bank account. The amount is an SLE decimal, not minor units. */
 @Getter
 @Setter
 public class BankTransferRequest {
@@ -22,12 +22,8 @@ public class BankTransferRequest {
     @Digits(integer = 12, fraction = 2, message = "Amount must have at most 2 decimal places")
     private BigDecimal amount;
 
-    @NotBlank(message = "Source provider is required")
-    @Pattern(regexp = "m17|m18", message = "Only Orange Money or Africell is supported as the funding provider")
+    /** Not sent by the app: the server sets these (the paying number is only known once the code is paid). */
     private String sourceProviderId;
-
-    @NotBlank(message = "Source phone number is required")
-    @Pattern(regexp = "^\\+232\\d{8}$", message = "Phone must be in format +232XXXXXXXX")
     private String sourcePhone;
 
     @NotBlank(message = "Bank provider is required")

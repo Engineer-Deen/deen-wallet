@@ -278,6 +278,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
 
     /**
      * Attempts to consume one request from a rate-limit bucket.
+     * When the number of tracked buckets is at its maximum, a new key is not
+     * stored and the request is refused.
      */
     private boolean allow(
             String key,
@@ -406,9 +408,9 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Server reachability check and "is there a new release / Android update" check.
-     * They return a few bytes and are called every 30 s - 5 min by every open app (every 5 s by the
-     * admin panel).
+     * Server reachability check and the "new release / Android update" check.
+     * They return a few bytes and are called every 30 seconds to 5 minutes by every open app
+     * (every 5 seconds by the admin panel), so they are not rate limited.
      */
     private boolean isLightweightPublic(
             HttpServletRequest request
@@ -436,10 +438,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Sends HTTP 429 Too Many Requests.
-     *
-     * 429 is used directly rather than relying on a servlet constant,
-     * avoiding compatibility problems with servlet API versions.
+     * Sends HTTP 429 Too Many Requests with a fixed 60 second Retry-After.
      */
     private void reject(
             HttpServletResponse response,

@@ -11,6 +11,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
+/**
+ * Support tools for admins: look up a transaction by ID or transaction code, and lock or
+ * unlock a customer account. Every call requires an ADMIN or SUPER_ADMIN user; a super admin
+ * cannot be locked.
+ */
 @Slf4j @RestController @RequestMapping("/api/support") @RequiredArgsConstructor
 public class SupportController {
     private final TransactionRepository transactionRepository; private final UserRepository userRepository;

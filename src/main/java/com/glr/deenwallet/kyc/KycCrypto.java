@@ -19,11 +19,12 @@ import java.util.HexFormat;
  * Encrypts identity photos and document numbers at rest (AES-256-GCM) and makes keyed hashes
  * (HMAC-SHA256) used only to detect a document being reused on another account.
  *
- * Key: KYC_ENCRYPTION_KEY (base64, 32 bytes). If that is not set, a separate KYC key is DERIVED from
- * WAEC_PIN_ENCRYPTION_KEY, so the feature works with the key already in your env file. Without either
- * key the service refuses to store anything: it never falls back to plain text.
+ * Root key: KYC_ENCRYPTION_KEY (base64, 32 bytes). If it is not set, the root key is taken from the
+ * WAEC encryption key (app.waec.encryption-key) instead. Without either key the service refuses to
+ * store anything and never falls back to plain text.
  *
- * Both sub-keys are derived with HMAC (one per purpose) so the AES key and the hash key differ.
+ * The AES key and the hash key are derived from the root key with HMAC, one per purpose, so they differ.
+ * If key setup fails, only identity verification is disabled; payments are not affected.
  */
 @Component
 public class KycCrypto {
@@ -73,6 +74,7 @@ public class KycCrypto {
         }
     }
 
+    /** True when a valid key was loaded and KYC uploads can be stored. */
     public boolean isConfigured() {
         return aesKey != null;
     }
@@ -106,6 +108,7 @@ public class KycCrypto {
         }
     }
 
+    /** Reverses {@link #encrypt}. The same {@code context} must be given or decryption fails. */
     public byte[] decrypt(byte[] stored, String context) {
         requireConfigured();
         try {
@@ -118,6 +121,7 @@ public class KycCrypto {
         }
     }
 
+    /** Text version of {@link #encrypt}; the result is base64, suitable for a text column. */
     public String encryptText(String plain, String context) {
         return Base64.getEncoder().encodeToString(encrypt(plain.getBytes(StandardCharsets.UTF_8), context));
     }
@@ -126,7 +130,10 @@ public class KycCrypto {
         return new String(decrypt(Base64.getDecoder().decode(stored), context), StandardCharsets.UTF_8);
     }
 
-    /** Keyed hash of an already-normalised value. */
+    /**
+     * Keyed hash (hex) of an already-normalised document number. Used only to detect the same document
+     * on another account, so the caller must normalise the value the same way every time.
+     */
     public String hash(String normalizedValue) {
         requireConfigured();
         try {

@@ -10,6 +10,7 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/** An in-app notification for one user (customer or admin). Optionally linked to a transaction. */
 @Entity
 @Table(name = "notifications")
 @Getter

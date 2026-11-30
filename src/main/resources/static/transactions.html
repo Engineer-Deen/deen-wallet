@@ -60,7 +60,6 @@
       }
     }
 
-    /* ============================================================ */
     /* DESKTOP / WEB. Same fix as index.html - nothing below 769px
        changes for the app or the Android webview. */
     @media (min-width: 769px) {
@@ -287,7 +286,7 @@
       display: none !important;
     }
 
-    /* ---------- Receipt detail screen ---------- */
+    /* Receipt detail screen */
     .receipt-page {
       flex: 1;
       min-height: 0;
@@ -461,7 +460,7 @@
       .scroll { padding-left:10px; padding-right:10px; }
     }
 
-    /* ===== WAEC Result Pin receipt ===== */
+    /* WAEC Result Pin receipt */
     .waec-extra { border-top: 1px solid var(--border); }
     #receipt-recipient-phone { word-break: break-all; overflow-wrap: anywhere; text-align: right; }
     .receipt-title, .receipt-txn-id { overflow-wrap: anywhere; word-break: break-word; }
@@ -482,7 +481,7 @@
 
 <div id="app">
 
-  <!-- ===================== LIST SCREEN ===================== -->
+  <!-- LIST SCREEN -->
   <div class="screen active" id="screen-list">
     <div class="top-nav">
       <button class="back-btn" onclick="window.location.href='index.html'">&#8592;</button>
@@ -506,7 +505,7 @@
     <div id="list" class="list hidden"></div>
   </div>
 
-  <!-- ===================== RECEIPT DETAIL SCREEN ===================== -->
+  <!-- RECEIPT DETAIL SCREEN -->
   <div class="screen" id="screen-receipt">
     <div class="receipt-page">
       <button class="receipt-back" id="receipt-back-btn">&#8592;</button>
@@ -583,7 +582,7 @@
 
 <script>window.DEENWALLET_REDIRECT_WHEN_LOCKED = true;</script>
 <script src="config.js"></script>
-<script src="deenwallet-client.js?v=xb1"></script>
+<script src="deenwallet-client.js?v=xb2"></script>
 <script>
   (function () {
     if (!requireAuth()) return;
@@ -688,9 +687,7 @@
       }
     }
 
-    // ==============================================================
-    // ✅ RENDER LIST - SHOW TRANSACTION CODE
-    // ==============================================================
+    // Render the transaction list; each row shows the transaction code.
     function renderList(all) {
       lastTransactions = all;
       const q = (searchEl.value || '').trim().toLowerCase().replace(/\s+/g, '');
@@ -704,7 +701,7 @@
       }
       transactions.forEach((txn) => {
         const status = effectiveStatus(txn);
-        // ✅ Use transaction code if available
+        // Prefer the transaction code; fall back to the internal id.
         var txnDisplay = txn.transactionCode || txn.id;
 
         const card = document.createElement('div');
@@ -721,6 +718,7 @@
                         ? (txn.bankAccountHolderName || txn.destinationHolderName || 'Bank Transfer')
                         : (txn.destinationHolderName || txn.destinationPhone || 'Transfer');
         if (txn.serviceType === 'CROSS_BORDER') name.textContent = 'Send abroad: ' + (txn.destinationHolderName || 'Recipient');
+        if (txn.serviceType === 'WALLET_RECEIVE') name.textContent = 'Payment link: added to DeenWallet';
         if (txn.withdrawalFrom) {
           name.textContent = (txn.withdrawalFrom === 'BANK' ? 'Bank withdrawal: ' : 'Card withdrawal: ') + name.textContent;
         }
@@ -733,7 +731,6 @@
         const meta = document.createElement('div');
         meta.className = 'txn-meta';
 
-        // ✅ Show transaction code
         const codeSpan = document.createElement('span');
         codeSpan.className = 'txn-code';
         codeSpan.textContent = txnDisplay;
@@ -755,9 +752,7 @@
       });
     }
 
-    // ==============================================================
     // RECEIPT DETAIL
-    // ==============================================================
     async function openReceipt(id, cachedTransaction = null) {
       screenList.classList.remove('active');
       screenReceipt.classList.add('active');
@@ -791,12 +786,10 @@
       }
     }
 
-    // ==============================================================
-    // ✅ RENDER RECEIPT - SHOW TRANSACTION CODE
-    // ==============================================================
+    // Render the receipt; it shows the transaction code as the transaction ID.
     function renderReceipt(txn) {
       const status = effectiveStatus(txn);
-      // ✅ Use transaction code if available
+      // Prefer the transaction code; fall back to the internal id.
       var txnDisplay = txn.transactionCode || txn.id;
 
       const waec = txn.serviceType === 'WAEC_RESULT_PIN';
@@ -827,7 +820,6 @@
       receiptIcon.textContent = iconInfo.icon;
       receiptIcon.className = 'receipt-icon ' + iconInfo.cls;
 
-      // ✅ Show transaction code
       receiptTxnId.textContent = 'Transaction ID: ' + txnDisplay;
       receiptAmount.textContent = txn.amount !== null ? formatMoney(txn.amount) + ' SLE' : '—';
       receiptTotal.textContent = txn.totalCharged !== null ? formatMoney(txn.totalCharged) + ' SLE' : '—';
@@ -866,15 +858,11 @@
       }
     }
 
-    // ==============================================================
     // WAEC RESULT PIN receipt: number of pins, email it went to, delivery state and the pin(s),
     // the same details the customer gets by email. Fetched from the buyer's own order.
-    // ==============================================================
     let waecDetailsToken = 0;
 
-    // ==============================================================
     // SEND MONEY ABROAD receipt
-    // ==============================================================
     function renderCrossBorderReceipt(txn) {
       const x = txn.xb || {};
       const titles = {

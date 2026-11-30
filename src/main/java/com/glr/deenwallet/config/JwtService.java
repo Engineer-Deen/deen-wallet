@@ -11,6 +11,10 @@ import java.util.Date;
 import java.util.UUID;
 import java.util.function.Function;
 
+/**
+ * Creates and reads the signed JWTs used by the app: access, refresh and the short-lived Admin APK download token.
+ * Lifetimes come from app.jwt.* settings. The signing secret must be at least 64 characters.
+ */
 @Service
 public class JwtService {
     @Value("${app.jwt.secret}") private String secret;
@@ -50,6 +54,7 @@ public class JwtService {
         return create(userId, type, role, ttl, null);
     }
 
+    /** ttl is in milliseconds. The sid claim is added only when a session id is given. */
     private String create(String userId, String type, String role, long ttl, String sessionId) {
         Date now = new Date();
         JwtBuilder builder = Jwts.builder().id(UUID.randomUUID().toString()).claim("type", type).claim("role", role);
@@ -65,6 +70,7 @@ public class JwtService {
     public Date extractExpiration(String token) { return extractClaim(token, Claims::getExpiration); }
     public <T> T extractClaim(String token, Function<Claims, T> resolver) { return resolver.apply(parse(token)); }
     private Claims parse(String token) { return Jwts.parser().verifyWith(key()).build().parseSignedClaims(token).getPayload(); }
+    /** The is*Token checks return false for any bad signature, wrong type or expired token. */
     public boolean isValid(String token) { try { parse(token); return !extractExpiration(token).before(new Date()); } catch (Exception e) { return false; } }
     public boolean isAccessToken(String token) { try { return "access".equals(parse(token).get("type", String.class)) && !extractExpiration(token).before(new Date()); } catch (Exception e) { return false; } }
     public boolean isRefreshToken(String token) { try { return "refresh".equals(parse(token).get("type", String.class)) && !extractExpiration(token).before(new Date()); } catch (Exception e) { return false; } }

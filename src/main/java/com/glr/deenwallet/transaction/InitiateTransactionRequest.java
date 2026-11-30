@@ -12,26 +12,21 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+/** Request body to start a transfer between two mobile-money numbers. Amount is in major units (SLE) with up to 2 decimals. */
 @Getter
 @Setter
 public class InitiateTransactionRequest {
 
-    // NOTE: 50,000.00 is a placeholder ceiling - there was previously no
-    // upper bound at all on a single transfer. Replace this with your
-    // actual per-transaction / AML compliance limit before launch, and
-    // consider adding a rolling daily/weekly velocity limit per user on
-    // top of this (this class only enforces a single-transaction cap).
+    // Only the minimum and decimal places are checked here. Any per-transaction or
+    // daily limit is enforced elsewhere.
     @NotNull(message = "Amount is required")
     @DecimalMin(value = "1.00", message = "Amount must be at least 1.00")
     @Digits(integer = 12, fraction = 2, message = "Amount must have at most 2 decimal places")
     private BigDecimal amount;
 
-    @NotBlank(message = "Source provider is required")
-    @Pattern(regexp = "m17|m18", message = "Only Orange Money or Africell is supported as the funding provider")
+    /** Not sent by the app: the server sets these (the paying number is only known once the code is paid). */
     private String sourceProviderId;
 
-    @NotBlank(message = "Source phone number is required")
-    @Pattern(regexp = "^\\+232\\d{8}$", message = "Phone must be in format +232XXXXXXXX")
     private String sourcePhone;
 
     @NotBlank(message = "Destination provider is required")
@@ -44,8 +39,8 @@ public class InitiateTransactionRequest {
 
     /**
      * Optional. If the destination was picked from a saved recipient,
-     * the transaction links back to it for display purposes ("sent to
-     * Mum" instead of a bare number).
+     * the transaction links back to it so the app can show the recipient's
+     * name instead of a bare number.
      */
     private UUID recipientId;
 }

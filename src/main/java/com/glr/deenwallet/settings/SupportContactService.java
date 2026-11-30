@@ -19,6 +19,7 @@ public class SupportContactService {
     @Value("${app.support.whatsapp:+23280613600}")
     private String defaultNumber;
 
+    /** The number shown to customers for support. */
     @Transactional(readOnly = true)
     public String getWhatsapp() {
         return settings.findById(KEY).map(AppSetting::getValue).filter(v -> !v.isBlank()).orElse(defaultNumber);

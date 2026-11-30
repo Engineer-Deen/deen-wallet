@@ -20,6 +20,11 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Bank transfer helper: lists Sierra Leone banks from Monime (cached) and verifies a bank account holder name
+ * before a transfer. A successful verification gives the app a short-lived, single-use ticket that is
+ * checked again when the customer confirms the transfer.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -30,7 +35,9 @@ public class BankTransferService {
 
     private final MonimeClient monimeClient;
 
+    // Bank list cache, refreshed after BANK_CACHE_TTL.
     private volatile BankCache cache;
+    // One-time verification tickets by token. Held in memory only, so they are lost on restart.
     private final Map<String, VerificationTicket> verificationTickets = new ConcurrentHashMap<>();
     private static final Duration VERIFICATION_TICKET_TTL = Duration.ofMinutes(5);
 
@@ -50,12 +57,16 @@ public class BankTransferService {
                 .map(bank -> new BankOptionResponse(
                         bank.providerId(),
                         bank.name(),
-                        true,                          // available banks always get the name lookup
-                        canReceiveTransfers(bank),     // active AND canPayTo -> selectable, else "Unavailable"
+                        true,                          // every listed bank gets the name lookup
+                        canReceiveTransfers(bank),     // active and canPayTo: selectable, otherwise shown as unavailable
                         BankLogos.findLogoUrl(bank.name())))
                 .toList();
     }
 
+    /**
+     * Looks up the account holder name and returns a single-use ticket token for confirming the transfer.
+     * The ticket is tied to this customer, bank and account number and expires after 5 minutes.
+     */
     public BankAccountVerificationResponse verifyAccount(UUID userId, String providerId, String accountNumber) {
         String normalizedProvider = normalizeProvider(providerId);
         String normalizedAccount = normalizeAccountNumber(accountNumber);
@@ -105,9 +116,9 @@ public class BankTransferService {
      * waiting on a slow bank. A slow or failing bank is reported as "unavailable, check
      * back later".
      *
-     * Only 400/404/422 mean "this account number is not valid for this bank". Anything
-     * else (401/403 bad credentials, 429 rate limit, 5xx, timeouts) is OUR or Monime's
-     * problem and must not be reported to the customer as a wrong account number.
+     * Only 400, 404 and 422 mean the account number is not valid for this bank. Anything
+     * else (401/403 bad credentials, 429 rate limit, 5xx, timeouts) is a problem on our side or
+     * at Monime and must not be reported to the customer as a wrong account number.
      */
     private ProviderKycResult lookupKyc(String providerId, String bankName, String accountNumber) {
         try {
@@ -124,19 +135,24 @@ public class BankTransferService {
                     providerId, status);
             throw new BankKycUnavailableException(unavailableMessage(bankName), ex);
         } catch (RestClientResponseException | ResourceAccessException ex) {
-            // 5xx from Monime (e.g. upstream_timeout) or our short timeout expiring.
+            // 5xx from Monime (for example upstream_timeout) or our short timeout expiring.
             log.warn("Monime bank KYC unavailable for provider={} ({})",
                     providerId, ex.getMessage());
             throw new BankKycUnavailableException(unavailableMessage(bankName), ex);
         }
     }
 
+    /** Removes expired tickets and cached holder names so the maps do not grow without limit. */
     private void purgeExpiredTickets() {
         Instant now = Instant.now();
         verificationTickets.values().removeIf(t -> t.expiresAt().isBefore(now));
         verifiedHolders.values().removeIf(h -> h.expiresAt().isBefore(now));
     }
 
+    /**
+     * Checks and uses up a verification ticket when the customer confirms a transfer. The ticket is removed
+     * on first use, so it cannot be replayed, and must match the same customer, bank and account number.
+     */
     public BankAccountVerificationResponse consumeVerification(UUID userId, String token, String providerId, String accountNumber) {
         if (token == null || token.isBlank()) {
             throw new IllegalArgumentException("Bank account verification is required.");
@@ -167,7 +183,7 @@ public class BankTransferService {
         );
     }
 
-    /** Any bank Monime lists. Used by the name lookup, so every bank is checked the same way. */
+    /** Any bank Monime lists, whether or not it is currently available. */
     public BankResult findListedBank(String providerId) {
         String normalized = normalizeProvider(providerId);
         return getCachedBanks().stream()
@@ -177,9 +193,9 @@ public class BankTransferService {
     }
 
     /**
-     * The bank, only if Monime reports it as active AND able to receive payouts. Used by the
-     * name lookup and when a transfer is confirmed, so a bank shown as "Unavailable" in the
-     * picker is also refused here, with the friendly "check back later" message.
+     * The bank, only if Monime reports it as active and able to receive payouts. Used by the
+     * name lookup and when a transfer is confirmed, so a bank shown as unavailable in the
+     * picker is also refused here, with the "check back later" message.
      */
     public BankResult findAvailableBank(String providerId) {
         BankResult bank = findListedBank(providerId);
@@ -194,6 +210,7 @@ public class BankTransferService {
         return who + " is currently unavailable. Please check back later or choose a different bank.";
     }
 
+    /** Trims the account number and checks it is digits only and not too long. */
     public static String normalizeAccountNumber(String accountNumber) {
         String normalized = BankAccountFormat.normalize(accountNumber);
         if (!BankAccountFormat.isDigitsOnly(normalized) || normalized.length() > BankAccountFormat.MAX_DIGITS) {
@@ -211,7 +228,7 @@ public class BankTransferService {
         return providerId.trim();
     }
 
-    /** Available = Monime says the bank is active AND canPayTo. Name lookup support is not required. */
+    /** A bank can receive transfers when Monime says it is active and canPayTo. Name lookup support is not required. */
     private boolean canReceiveTransfers(BankResult bank) {
         return bank != null
                 && bank.status() != null && bank.status().active()
@@ -220,6 +237,7 @@ public class BankTransferService {
                 && bank.featureSet().payout().canPayTo();
     }
 
+    /** True when Monime supports account name lookup for this bank. Only used for logging. */
     private boolean canVerify(BankResult bank) {
         return bank != null
                 && bank.featureSet() != null
@@ -227,6 +245,7 @@ public class BankTransferService {
                 && bank.featureSet().kycVerification().canVerifyAccount();
     }
 
+    /** Returns the cached Sierra Leone bank list, reloading all pages from Monime when the cache is stale. */
     private List<BankResult> getCachedBanks() {
         BankCache current = cache;
         if (current != null && current.isFresh()) {
@@ -250,8 +269,8 @@ public class BankTransferService {
                 after = page.pagination() == null ? null : page.pagination().next();
             } while (after != null && !after.isBlank());
 
-            // Keep EVERY Sierra Leone bank Monime lists. Availability is decided per bank
-            // (canReceiveTransfers is checked later, when the customer confirms a transfer).
+            // Keep every Sierra Leone bank Monime lists. Availability is decided per bank:
+            // canReceiveTransfers is checked later, when the customer confirms a transfer.
             List<BankResult> available = loaded.stream()
                     .filter(bank -> SIERRA_LEONE.equalsIgnoreCase(bank.country()))
                     .sorted(Comparator.comparing(BankResult::name, String.CASE_INSENSITIVE_ORDER))

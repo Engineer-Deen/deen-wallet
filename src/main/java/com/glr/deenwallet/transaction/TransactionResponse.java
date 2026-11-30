@@ -4,9 +4,12 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * A transaction as the apps see it. Amounts are decimals in SLE (the stored minor units divided by 100).
+ */
 public record TransactionResponse(
         UUID id,
-        String transactionCode,  // ✅ ADDED - Human-readable code (DW-YYYYMMDD-XXXXX)
+        String transactionCode,  // human-readable code, e.g. DW-YYYYMMDD-XXXXX
         String status,
         BigDecimal amount,
         BigDecimal fee,
@@ -31,7 +34,7 @@ public record TransactionResponse(
                 : TransactionService.CARD_IN_MARKER.equals(t.getSourcePhone()) ? "CARD" : null;
         return new TransactionResponse(
                 t.getId(),
-                t.getTransactionCode(),  // ✅ ADDED
+                t.getTransactionCode(),
                 t.getStatus().name(),
                 toDecimal(t.getAmountValue()),
                 toDecimal(t.getFeeValue()),

@@ -6,6 +6,10 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * A one-time password reset link. Only a hash of the token is stored, never the token itself.
+ * A token is valid until it expires or is used.
+ */
 @Entity
 @Table(
         name = "password_reset_tokens",

@@ -39,7 +39,7 @@ public class ServerMetricsService {
     private volatile double cpuPercent = 0;
     private volatile double rxRate = 0, txRate = 0;
 
-    // ---- request statistics (last 10 minutes, one bucket per minute) ----
+    // Request statistics: the last 10 minutes, one bucket per minute.
     private static final class Bucket {
         long minute, count, c4, c5, totalMs, maxMs;
         String slowPath = "";
@@ -78,7 +78,6 @@ public class ServerMetricsService {
         return m;
     }
 
-    // ---- 5-second sampler ----
     @Scheduled(fixedRate = 5000, initialDelay = 2000)
     public void sample() {
         try {
@@ -168,7 +167,6 @@ public class ServerMetricsService {
         prevRx = rx; prevTx = tx; prevNetAt = now;
     }
 
-    // ---- snapshot parts ----
     public Map<String, Object> server() {
         Map<String, Object> s = new LinkedHashMap<>();
         int cores = Runtime.getRuntime().availableProcessors();
@@ -252,7 +250,6 @@ public class ServerMetricsService {
         return a;
     }
 
-    // ---- helpers ----
     static List<String> readLines(String file, int max) {
         List<String> out = new ArrayList<>();
         try {

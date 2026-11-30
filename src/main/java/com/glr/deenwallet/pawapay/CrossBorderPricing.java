@@ -11,7 +11,7 @@ import java.time.Instant;
 
 /**
  * Prices a transfer from the admin's corridor settings. Every amount a customer sees AND every amount sent to pawaPay is
- * calculated here on the server - the app only displays it.
+ * calculated here on the server; the app only displays it. Amounts are in SLE with 2 decimals.
  *
  *   fee      = amount x fee% + flat fee            (rounded to 0.01 SLE)
  *   customer pays   = amount + fee                 (collected from the customer's Orange Money)
@@ -26,6 +26,7 @@ public class CrossBorderPricing {
     private final AppSettingRepository settings;
     private final PawaPayProperties props;
 
+    /** Result of pricing: what the customer pays (total) and what the recipient receives, in the corridor currency. */
     public record Quote(BigDecimal amount, BigDecimal fee, BigDecimal total, BigDecimal rate, BigDecimal receiveAmount, String receiveCurrency) { }
 
     /** The customer service is available only when pawaPay is configured on the server AND the admin switched it on. */
@@ -51,7 +52,7 @@ public class CrossBorderPricing {
         if (amount == null || amount.signum() <= 0 || amount.scale() > 2) {
             throw new IllegalArgumentException("Enter a valid amount (up to 2 decimals).");
         }
-        // No separate minimum / maximum any more: the customer's daily transaction limit (KYC) is the limit.
+        // There is no per-corridor minimum or maximum check here; the customer's daily transaction limit (KYC) applies.
         BigDecimal fee = amount.multiply(c.getFeePercent()).divide(BigDecimal.valueOf(100), 8, RoundingMode.HALF_UP)
                 .add(c.getFeeFlat()).setScale(2, RoundingMode.HALF_UP);
         BigDecimal receive = amount.multiply(c.getRate()).setScale(c.getReceiveDecimals(), RoundingMode.DOWN);

@@ -26,10 +26,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
 /**
- * "Send to a crypto wallet": the customer pays with Orange Money / Africell Money and HoneyCoin sends USDT to the wallet
+ * "Send to a crypto wallet": the customer pays with Orange Money / Africell Money and HoneyCoin sends USDT or USDC to the wallet
  * address they give. DeenWallet never holds the money or the crypto: HoneyCoin charges the customer's phone directly.
  * Everything is OFF until CRYPTO_ENABLED=true. Limits (env): CRYPTO_MIN_MINOR, CRYPTO_MAX_MINOR, CRYPTO_DAILY_LIMIT_MINOR,
  * CRYPTO_REQUIRE_KYC (default true: only ID-verified customers).
@@ -52,6 +54,21 @@ public class CryptoOrderService {
         CHAINS.put("ARB", "Arbitrum One");
         CHAINS.put("OPTIMISM", "Optimism");
     }
+    /** The coins a customer can receive. */
+    private static final Map<String, String> ASSETS = new LinkedHashMap<>();
+    static {
+        ASSETS.put("USDT", "Tether");
+        ASSETS.put("USDC", "USD Coin");
+    }
+
+    /**
+     * The networks a coin can be sent on. HoneyCoin lists the same six networks for USDT and USDC but does not say which coin is on
+     * which; if it ever refuses a pair, take that network out here and the app stops offering it for that coin.
+     */
+    private static Map<String, String> chainsFor(String asset) {
+        return CHAINS;
+    }
+
     private static final Map<String, String> OPERATORS = new LinkedHashMap<>();
     static {
         OPERATORS.put("orange", "Orange Money");
@@ -69,6 +86,7 @@ public class CryptoOrderService {
     private final TransactionTemplate tx;
     private final NotificationService notifications;
     private final PushNotificationService push;
+    private final CryptoWithdrawService withdrawals;
 
     @PersistenceContext
     private EntityManager em;
@@ -88,10 +106,16 @@ public class CryptoOrderService {
 
     private final Map<UUID, Object> userLocks = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastChecked = new ConcurrentHashMap<>();
+    /** Webhooks are answered at once and checked with the provider here, so HoneyCoin's 15 second limit is never hit and no retry is needed. */
+    private final ExecutorService hooks = Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(r, "honeycoin-webhook");
+        t.setDaemon(true);
+        return t;
+    });
 
     public CryptoOrderService(HoneyCoinClient honey, KycLimitService kyc, UserRepository users,
                               MoneySafetyService safety, TransactionTemplate tx, NotificationService notifications,
-                              PushNotificationService push) {
+                              PushNotificationService push, CryptoWithdrawService withdrawals) {
         this.honey = honey;
         this.kyc = kyc;
         this.users = users;
@@ -99,16 +123,22 @@ public class CryptoOrderService {
         this.tx = tx;
         this.notifications = notifications;
         this.push = push;
+        this.withdrawals = withdrawals;
     }
 
-    // ------------------------------------------------------------------ requests
 
     public static class CreateRequest {
         private BigDecimal amount;
         private String operator;
+        private String asset;
+        private String phone;
         private String chain;
         private String address;
 
+        public String getPhone() { return phone; }
+        public void setPhone(String v) { this.phone = v; }
+        public String getAsset() { return asset; }
+        public void setAsset(String v) { this.asset = v; }
         public BigDecimal getAmount() { return amount; }
         public void setAmount(BigDecimal v) { this.amount = v; }
         public String getOperator() { return operator; }
@@ -119,7 +149,6 @@ public class CryptoOrderService {
         public void setAddress(String v) { this.address = v; }
     }
 
-    // ------------------------------------------------------------------ customer side
 
     /** What the screen needs: is it on, who may use it, the limits, the networks and the customer's own number. */
     public Map<String, Object> config(UUID userId) {
@@ -129,29 +158,21 @@ public class CryptoOrderService {
         boolean verified = kyc.isVerified(userId);
         m.put("needsVerification", requireKyc && !verified);
         m.put("minMinor", minMinor);
-        m.put("maxMinor", maxMinor);
-        m.put("dailyLimitMinor", dailyMinor);
-        m.put("dailyLeftMinor", Math.max(0, dailyMinor - usedLast24h(userId)));
-        m.put("asset", "USDT");
-        List<Map<String, String>> chains = new ArrayList<>();
-        for (Map.Entry<String, String> e : CHAINS.entrySet()) chains.add(Map.of("id", e.getKey(), "name", e.getValue()));
-        m.put("chains", chains);
-        List<Map<String, String>> ops = new ArrayList<>();
-        for (Map.Entry<String, String> e : OPERATORS.entrySet()) ops.add(Map.of("id", e.getKey(), "name", e.getValue()));
-        m.put("operators", ops);
-        User u = users.findById(userId).orElse(null);
-        m.put("phone", u == null ? null : maskPhone(u.getPhone()));
+        m.put("dailyLeftMinor", kyc.snapshot(userId).mobileMoney().remainingMinor());   // the customer's KYC daily limit is the only limit
+        m.put("assets", assetList());
+        m.put("operators", operatorList());
         return m;
     }
 
     /** Indicative price only. The final amount is set by HoneyCoin when the payment is made. */
-    public Map<String, Object> quote(UUID userId, BigDecimal amount) {
+    public Map<String, Object> quote(UUID userId, BigDecimal amount, String assetId) {
         requireEnabled();
         long minor = toMinor(amount);
+        String asset = parseAsset(assetId);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("amountMinor", minor);
-        m.put("asset", "USDT");
-        Double rate = honey.fxRate("USDT");
+        m.put("asset", asset);
+        Double rate = honey.fxRate(asset);
         Double est = null;
         if (rate != null) {
             double sle = minor / 100.0;
@@ -160,6 +181,34 @@ public class CryptoOrderService {
         m.put("estimatedCrypto", est == null ? null : Math.floor(est * 100) / 100.0);
         m.put("note", "About this much. HoneyCoin's rate and fee at the time of payment decide the final amount.");
         return m;
+    }
+
+    /** Shared with the withdraw service so both screens offer the same coins, networks and operators. */
+    static List<Map<String, Object>> assetList() {
+        List<Map<String, Object>> assets = new ArrayList<>();
+        for (Map.Entry<String, String> a : ASSETS.entrySet()) {
+            List<Map<String, String>> chains = new ArrayList<>();
+            for (Map.Entry<String, String> e : chainsFor(a.getKey()).entrySet()) chains.add(Map.of("id", e.getKey(), "name", e.getValue()));
+            assets.add(Map.of("id", a.getKey(), "name", a.getValue(), "chains", chains));
+        }
+        return assets;
+    }
+
+    static List<Map<String, String>> operatorList() {
+        List<Map<String, String>> ops = new ArrayList<>();
+        for (Map.Entry<String, String> e : OPERATORS.entrySet()) ops.add(Map.of("id", e.getKey(), "name", e.getValue()));
+        return ops;
+    }
+
+    static java.util.Set<String> chainIds() { return CHAINS.keySet(); }
+    static java.util.Set<String> operatorIds() { return OPERATORS.keySet(); }
+    static String chainName(String id) { return CHAINS.getOrDefault(id, id); }
+    static String operatorName(String id) { return OPERATORS.getOrDefault(id, id); }
+
+    static String parseAsset(String raw) {
+        String asset = raw == null || raw.isBlank() ? "USDT" : raw.trim().toUpperCase();
+        if (!ASSETS.containsKey(asset)) throw new IllegalArgumentException("Choose USDT or USDC.");
+        return asset;
     }
 
     public Map<String, Object> create(UUID userId, CreateRequest b) {
@@ -175,17 +224,22 @@ public class CryptoOrderService {
         long minor = toMinor(b.getAmount());
         String operator = b.getOperator() == null ? "" : b.getOperator().trim().toLowerCase();
         if (!OPERATORS.containsKey(operator)) throw new IllegalArgumentException("Choose Orange Money or Africell Money.");
+        final String asset = parseAsset(b.getAsset());
         String chain = b.getChain() == null ? "" : b.getChain().trim().toUpperCase();
-        if (!CHAINS.containsKey(chain)) throw new IllegalArgumentException("Choose the network your wallet uses.");
+        if (!chainsFor(asset).containsKey(chain)) throw new IllegalArgumentException("Choose the network your wallet uses for " + asset + ".");
         String address = b.getAddress() == null ? "" : b.getAddress().trim();
         if (!EVM_ADDRESS.matcher(address).matches() || address.matches("^0x0{40}$")) {
             throw new IllegalArgumentException("That wallet address is not valid for this network. Copy it again from your wallet.");
         }
-        String digits = u.getPhone() == null ? "" : u.getPhone().replaceAll("\\D", "");
+        // The money is taken from the number the customer types (Orange Money or Africell Money); an older page that sends none uses the
+        // registered number. Either way the owner of that phone must approve the charge on it.
+        String typed = (b.getPhone() == null || b.getPhone().isBlank() ? (u.getPhone() == null ? "" : u.getPhone()) : b.getPhone()).replaceAll("\\D", "");
+        if (typed.length() == 8) typed = "232" + typed;
+        else if (typed.length() == 9 && typed.startsWith("0")) typed = "232" + typed.substring(1);
+        final String digits = typed;
         if (!digits.startsWith("232") || digits.length() != 11) {
-            throw new IllegalStateException("Your registered phone number must be a Sierra Leone number to pay this way.");
+            throw new IllegalArgumentException("Enter the Orange Money or Africell Money number the payment is taken from, like 76 123456.");
         }
-        // The customer confirms with their PIN in the app (like every transfer) and then must approve the charge on their own phone.
 
         final String reference;
         final UUID id = UUID.randomUUID();
@@ -194,22 +248,18 @@ public class CryptoOrderService {
                     + "AND created_at > now() - interval '6 hours'", "u", userId);
             if (open >= 2) throw new IllegalStateException("You already have crypto payments waiting. Approve or wait for them to finish first.");
             kyc.enforceGeneral(userId, minor);
-            if (usedLast24h(userId) + minor > dailyMinor) {
-                throw new IllegalStateException("This is above your daily limit for crypto. You can send up to SLE "
-                        + money(Math.max(0, dailyMinor - usedLast24h(userId))) + " more today.");
-            }
             reference = newReference();
             tx.executeWithoutResult(st -> em.createNativeQuery(
                     "INSERT INTO crypto_orders (id, user_id, reference, amount_minor, operator, phone, asset, chain, address, status) "
-                            + "VALUES (:id, :u, :r, :a, :o, :p, 'USDT', :c, :ad, 'CREATED')")
+                            + "VALUES (:id, :u, :r, :a, :o, :p, :as, :c, :ad, 'CREATED')")
                     .setParameter("id", id).setParameter("u", userId).setParameter("r", reference).setParameter("a", minor)
-                    .setParameter("o", operator).setParameter("p", "+" + digits).setParameter("c", chain).setParameter("ad", address)
+                    .setParameter("o", operator).setParameter("p", "+" + digits).setParameter("as", asset).setParameter("c", chain).setParameter("ad", address)
                     .executeUpdate());
         }
 
         final String providerId;
         try {
-            providerId = honey.createOnramp(minor / 100.0, "USDT", chain, address, digits, operator, reference, u.getEmail());
+            providerId = honey.createOnramp(minor / 100.0, asset, chain, address, digits, operator, reference, u.getEmail());
         } catch (HoneyCoinClient.HoneyCoinException e) {
             if (e.definite()) {
                 setFailed(id, "The payment provider refused this payment.");
@@ -251,7 +301,6 @@ public class CryptoOrderService {
         return out;
     }
 
-    // ------------------------------------------------------------------ provider side
 
     /** The provider's webhook. Its "signature" header carries the shared secret. The webhook only triggers a check: success is never taken from it. */
     public void handleWebhook(String headerSecret, JsonNode body) {
@@ -259,8 +308,23 @@ public class CryptoOrderService {
                 || !MessageDigest.isEqual(webhookSecret.getBytes(StandardCharsets.UTF_8), headerSecret.getBytes(StandardCharsets.UTF_8))) {
             throw new SecurityException("Bad webhook secret");
         }
+        hooks.execute(() -> {
+            try {
+                processWebhook(body);
+            } catch (RuntimeException e) {
+                // The 2 minute background check settles the order anyway, so a failure here loses nothing.
+                log.warn("Could not process a HoneyCoin webhook: {}", e.toString());
+            }
+        });
+    }
+
+    /** Safe to run any number of times for the same event: the order is re-read from the provider and only a real change is recorded. */
+    private void processWebhook(JsonNode body) {
         String event = body.path("event").asText("");
-        if (!event.equals("onramp_created") && !event.equals("onramp_updated")) return;
+        if (!event.equals("onramp_created") && !event.equals("onramp_updated")) {
+            withdrawals.handleWebhook(body);   // "transaction_updated" for an off-ramp (Withdraw from crypto wallet)
+            return;
+        }
         JsonNode d = body.path("data");
         String ref = d.path("externalReference").asText("");
         String providerId = d.path("transactionId").asText("");
@@ -298,9 +362,10 @@ public class CryptoOrderService {
     private void apply(UUID id, HoneyCoinClient.ProviderTx t) {
         final String[] was = new String[1];
         final Object[][] info = new Object[1][];
+        final String[] stuck = new String[1];
         tx.executeWithoutResult(st -> {
             @SuppressWarnings("unchecked")
-            List<Object[]> rows = em.createNativeQuery("SELECT status, user_id, reference, amount_minor FROM crypto_orders WHERE id = :id FOR UPDATE")
+            List<Object[]> rows = em.createNativeQuery("SELECT status, user_id, reference, amount_minor, asset, (created_at < now() - interval '30 minutes') FROM crypto_orders WHERE id = :id FOR UPDATE")
                     .setParameter("id", id).getResultList();
             if (rows.isEmpty()) return;
             Object[] r = rows.get(0);
@@ -321,7 +386,14 @@ public class CryptoOrderService {
             } else if (t.state().equals("PENDING") && cur.equals("CREATED")) {
                 em.createNativeQuery("UPDATE crypto_orders SET status = 'PENDING', updated_at = now() WHERE id = :id").setParameter("id", id).executeUpdate();
             }
+            // The customer was charged but the crypto has not been sent after 30 minutes: an admin must follow it up with the provider.
+            if (t.state().equals("PENDING") && t.charged() && Boolean.TRUE.equals(r[5])) stuck[0] = String.valueOf(r[2]);
         });
+        if (stuck[0] != null) {
+            safety.alertOnce("cryptostuck:" + stuck[0], "CRYPTO_PAID_NOT_SENT", "Customer charged, crypto not sent yet",
+                    "Order " + stuck[0] + " was charged to the customer's mobile money but the crypto has not been sent after 30 minutes. "
+                            + "Open Crypto Orders, check it with the provider and contact HoneyCoin if it stays like this.");
+        }
         if (was[0] == null || info[0] == null) return;
         UUID userId = UUID.fromString(String.valueOf(info[0][1]));
         String ref = String.valueOf(info[0][2]);
@@ -331,7 +403,15 @@ public class CryptoOrderService {
                         "Order " + ref + " was marked failed but the provider says it was paid and the crypto was sent. It is now shown as completed.");
             }
             notifyUser(userId, ref, "CRYPTO_SENT", "Crypto sent",
-                    "Your crypto payment " + ref + " is complete" + (t.cryptoAmount() == null ? "." : ": " + t.cryptoAmount() + " USDT is on its way to your wallet."), id);
+                    "Your crypto payment " + ref + " is complete" + (t.cryptoAmount() == null ? "." : ": " + t.cryptoAmount() + " " + info[0][4] + " is on its way to your wallet."), id);
+        } else if (t.charged()) {
+            // The charge went through but the crypto could not be delivered: the customer must not be left guessing, and an admin must act.
+            safety.alertOnce("cryptocharged:" + ref, "CRYPTO_CHARGED_NOT_SENT", "Customer charged but crypto failed",
+                    "Order " + ref + " was charged to the customer's mobile money but the provider could not send the crypto. "
+                            + "Contact HoneyCoin to refund the charge or send the crypto, then tell the customer.");
+            notifyUser(userId, ref, "CRYPTO_FAILED", "Crypto payment needs attention",
+                    "Your payment " + ref + " was taken but the crypto could not be sent. We have been alerted and are sorting it out with our provider. "
+                            + "Your money is not lost. If you hear nothing soon, contact support with this reference.", id);
         } else {
             notifyUser(userId, ref, "CRYPTO_FAILED", "Crypto payment not completed",
                     "Your crypto payment " + ref + " was not completed. If money left your mobile money account, contact support with this reference.", id);
@@ -382,17 +462,15 @@ public class CryptoOrderService {
         }
     }
 
-    // ------------------------------------------------------------------ helpers
 
     private void requireEnabled() {
-        if (!enabled || !honey.configured()) throw new IllegalStateException("Sending to a crypto wallet is coming soon.");
+        if (!enabled || !honey.configured()) throw new IllegalStateException("Sending to a crypto wallet is not available right now. Please try again later.");
     }
 
     private long toMinor(BigDecimal a) {
         if (a == null || a.scale() > 2 || a.signum() <= 0) throw new IllegalArgumentException("Enter an amount in leones (up to 2 decimal places).");
         long minor = a.movePointRight(2).longValueExact();
         if (minor < minMinor) throw new IllegalArgumentException("The smallest amount is SLE " + money(minMinor) + ".");
-        if (minor > maxMinor) throw new IllegalArgumentException("The most you can send at once is SLE " + money(maxMinor) + ".");
         return minor;
     }
 
@@ -441,7 +519,7 @@ public class CryptoOrderService {
         switch (st) {
             case "SUCCESSFUL":
                 phase = "done";
-                message = "Done. Your USDT has been sent to your wallet.";
+                message = "Done. Your " + r[4] + " has been sent to your wallet.";
                 break;
             case "FAILED":
                 phase = "failed";
@@ -458,11 +536,6 @@ public class CryptoOrderService {
         m.put("createdAt", ((Number) r[11]).longValue());
         m.put("updatedAt", ((Number) r[12]).longValue());
         return m;
-    }
-
-    private static String maskPhone(String phone) {
-        if (phone == null || phone.length() < 7) return phone;
-        return phone.substring(0, 4) + " ••• ••" + phone.substring(phone.length() - 3);
     }
 
     private static String money(long minor) {

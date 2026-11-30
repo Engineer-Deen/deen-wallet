@@ -6,6 +6,11 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * A one-time random challenge the phone must sign with its biometric key, either
+ * to register a credential (REGISTRATION) or to log in (LOGIN). It expires
+ * quickly and is marked used as soon as it is consumed.
+ */
 @Entity
 @Table(name="biometric_challenges", indexes={
         @Index(name="idx_biometric_challenges_challenge", columnList="challenge"),

@@ -44,11 +44,6 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
 .inp{width:100%;height:52px;border:1.5px solid var(--line);border-radius:14px;padding:0 14px;background:#fff;font-size:17px;outline:none;transition:border-color .15s,box-shadow .15s}
 .inp:focus{border-color:var(--lagoon);box-shadow:0 0 0 4px rgba(28,122,145,.14)}
 .inp.err{border-color:var(--bad)}
-.phone{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
-.phone:focus-within{border-color:var(--lagoon);box-shadow:0 0 0 4px rgba(28,122,145,.14)}
-.phone.err{border-color:var(--bad)}
-.phone span{padding:0 4px 0 14px;font-weight:700;color:var(--ink2)}
-.phone input{flex:1;min-width:0;height:50px;border:0;outline:none;padding:0 14px 0 4px;font-size:17px;background:transparent;letter-spacing:.3px}
 .amt{position:relative}
 .amt span{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-weight:800;color:var(--ink2)}
 .amt .inp{padding-left:56px;font-size:20px;font-weight:700}
@@ -130,6 +125,14 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
 .rcpt div b{text-align:right;overflow-wrap:anywhere}
 .rcpt div.t{background:var(--mist);font-size:16px}
 .bad2{text-align:center;padding:4px 0}
+.ic{display:inline-block;width:1em;height:1em;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+.bad2 .ico{color:#B3402F}
+.ic-warn{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 8v5M12 16.2h.01'/%3E%3C/svg%3E")}
+.ic-lock{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='9' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E")}
+.ic-clock{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E")}
+.ic-undo{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7L4 12l5 5'/%3E%3Cpath d='M4 12h10a6 6 0 0 1 6 6v1'/%3E%3C/svg%3E")}
+.ic-block{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M5.6 5.6l12.8 12.8'/%3E%3C/svg%3E")}
+.ic-search{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E")}
 .bad2 .ico{width:64px;height:64px;margin:6px auto 10px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;background:#FDECEA}
 .bad2 h2{margin:0 0 6px;font-size:21px}
 .bad2 p{margin:0 auto 14px;max-width:320px;color:var(--ink2)}
@@ -153,7 +156,7 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
   <div id="loading" class="skel" aria-busy="true"></div>
 
   <!-- unavailable / error -->
-  <div id="gone" class="card hidden"><div class="bad2"><div class="ico" id="gone-ico">&#128683;</div><h2 id="gone-title">Link not available</h2><p id="gone-text"></p></div></div>
+  <div id="gone" class="card hidden"><div class="bad2"><div class="ico" id="gone-ico"><i class="ic ic-block" aria-hidden="true"></i></div><h2 id="gone-title">Link not available</h2><p id="gone-text"></p></div></div>
 
   <!-- main -->
   <div id="main" class="hidden">
@@ -173,22 +176,20 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
       <div id="form-err" class="msg hidden" role="alert"></div>
       <div class="field hidden" id="amt-field"><label class="l" for="amt">How much do you want to pay?</label><div class="amt"><span>SLE</span><input class="inp" id="amt" inputmode="decimal" autocomplete="off" placeholder="0.00" /></div></div>
       <div class="field"><label class="l">Pay with</label><div class="provs" id="provs">
-        <button type="button" class="prov" data-p="m17" aria-pressed="false"><img src="/assets/provider-logos/orange-money.png" alt="" /><b>Orange Money</b></button>
-        <button type="button" class="prov" data-p="m18" aria-pressed="false"><img src="/assets/provider-logos/africell.png" alt="" /><b>Africell Money</b></button>
+        <button type="button" class="prov wide" data-p="momo" aria-pressed="true"><img src="/assets/provider-logos/orange-money.png" alt="" /><img src="/assets/provider-logos/africell.png" alt="" style="margin-left:-14px" /><span class="pt"><b>Mobile money</b><small>Orange Money or Africell Money</small></span></button>
         <button type="button" class="prov wide soon" data-soon="1" aria-disabled="true"><span class="ic"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg></span><span class="pt"><b>Debit / credit card</b><small>Pay with your bank card</small></span><span class="tag">Coming soon</span></button></div>
         <p class="soonmsg hidden" id="card-soon">Card payments are coming soon. For now, please pay with Orange Money or Africell Money.</p></div>
-      <div class="field"><label class="l" for="phone">Your mobile money number</label><div class="phone" id="phone-box"><span>+232</span><input id="phone" inputmode="numeric" autocomplete="tel-national" placeholder="76 123 456" maxlength="14" /></div></div>
       <div class="field"><label class="l" for="pname">Your name <small style="font-weight:600;color:#7a8e95">(optional, so they know it was you)</small></label><input class="inp" id="pname" maxlength="40" autocomplete="name" placeholder="e.g. Aminata" /></div>
-      <div class="sum" id="sum"><div><span>Amount</span><b id="s-amt">—</b></div><div><span>Service fee (3%)</span><b id="s-fee">—</b></div><div class="t"><span>You pay</span><b id="s-total">—</b></div></div>
+      <div class="sum" id="sum"><div><span>Amount</span><b id="s-amt">—</b></div><div><span id="s-fee-l">Service fee (2%)</span><b id="s-fee">—</b></div><div class="t"><span>You pay</span><b id="s-total">—</b></div></div>
       <button class="btn" id="pay" type="button">Continue</button>
-      <p class="fine">You will get a one-time code to dial on your phone. Your mobile money PIN is only ever typed on your own phone.</p>
+      <p class="fine">You will get a one-time code to dial from any Orange Money or Africell Money number. Your mobile money PIN is only ever typed on your own phone.</p>
       <div class="ussdhint hidden" id="ussdhint"><b>No internet?</b> Dial <strong id="uh-dial"></strong> and enter link number <strong id="uh-num"></strong>.</div>
     </section>
 
     <!-- step 2: dial -->
     <section class="card hidden" id="step-dial">
       <div style="text-align:center"><span class="pill"><i></i>Waiting for your payment</span></div>
-      <div class="ussd"><div class="cd">Dial this code on <b id="d-phone"></b></div>
+      <div class="ussd"><div class="cd">Dial this code from any Orange Money or Africell Money number</div>
         <button class="code" id="code" type="button" aria-label="Copy the USSD code"></button>
         <div class="cd">Tap the code to copy it &middot; expires in <b id="cd">10:00</b></div></div>
       <a class="btn" id="dial" href="#">Dial now</a>
@@ -217,7 +218,7 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
     </section>
 
     <!-- other end states -->
-    <section class="card hidden" id="step-end"><div class="bad2"><div class="ico" id="end-ico">&#9888;&#65039;</div><h2 id="end-title"></h2><p id="end-text"></p><div class="rcpt" id="end-ref-box"><div><span>Reference</span><b id="end-ref"></b></div></div><button class="btn ghost" id="end-btn" type="button">Back</button></div></section>
+    <section class="card hidden" id="step-end"><div class="bad2"><div class="ico" id="end-ico"><i class="ic ic-warn" aria-hidden="true"></i></div><h2 id="end-title"></h2><p id="end-text"></p><div class="rcpt" id="end-ref-box"><div><span>Reference</span><b id="end-ref"></b></div></div><button class="btn ghost" id="end-btn" type="button">Back</button></div></section>
 
     <a class="cta" href="/welcome.html"><img src="/assets/icon-192.png" alt="" /><div><b>Send money the easy way</b><span>Move money between mobile money and banks with DeenWallet Transfer.</span></div><i>&rsaquo;</i></a>
   </div>
@@ -228,12 +229,13 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
   'use strict';
   var slug = (location.pathname.match(/^\/(?:p\/)?([A-Za-z0-9]{4,32})\/?$/) || [])[1] || new URLSearchParams(location.search).get('c') || '';
   var $ = function (id) { return document.getElementById(id); };
-  var view = null, pay = null, poll = null, tick = null, sendStart = 0, prefixes = null;
+  var view = null, pay = null, poll = null, tick = null, sendStart = 0;
 
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } return null; }
   function show(id) { ['step-form', 'step-dial', 'step-send', 'step-done', 'step-end'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); }); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   function fmt(minor) { return 'SLE ' + (Number(minor) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-  function feeOf(minor) { return 3 * Math.floor((minor + 50) / 100); }
+  /* USSD / mobile money: 2%. Card: 3%. (Each 1% is rounded the way the server does.) */
+  function feeOf(minor, card) { return (card ? 3 : 2) * Math.floor((minor + 50) / 100); }
   function esc(s) { return String(s == null ? '' : s); }
   function api(path, opts) {
     opts = opts || {};
@@ -242,11 +244,11 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
   }
   function initials(n) { var p = String(n || '').trim().split(/\s+/).filter(Boolean); if (!p.length) return 'D'; return (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase(); }
   function titleCase(n) { return String(n || '').toLowerCase().replace(/(^|\s|-)([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); }); }
-  function localDigits(v) { var d = String(v || '').replace(/\D/g, ''); if (d.indexOf('232') === 0 && d.length > 8) d = d.slice(3); if (d.charAt(0) === '0') d = d.slice(1); return d.slice(0, 8); }
-  function fullPhone() { var d = localDigits($('phone').value); return d.length === 8 ? '+232' + d : ''; }
+  /* a random id this browser keeps, so the server can tell two guests apart (it is not a phone number and holds nothing about you) */
+  function deviceKey() { var k = store('dwpay_dev'); if (!k) { k = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); store('dwpay_dev', k); } return k; }
   function selected() { var b = document.querySelector('.prov[aria-pressed=true]'); return b ? b.getAttribute('data-p') : ''; }
   function setProv(p) { document.querySelectorAll('.prov').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-p') === p ? 'true' : 'false'); }); syncCard(); }
-  /* card-pay: the card option is live only when the server says so (view.cardEnabled); choosing it hides the phone field */
+  /* card-pay: the card option is live only when the server says so (view.cardEnabled); choosing it changes the note below */
   function enableCard(v) {
     if (!v || !v.cardEnabled) return;
     if (v.cardOwnerVerified === false) {
@@ -260,7 +262,8 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
     var tg = cb.querySelector('.tag'); if (tg) tg.remove();
   }
   function syncCard() {
-    var c = selected() === 'card', ph = $('phone'), f = ph && ph.closest ? ph.closest('.field') : null; if (f) f.classList.toggle('hidden', c);
+    renderSum();
+    var c = selected() === 'card';
     var fn = document.querySelector('.fine'); if (!fn) return; if (!fn.getAttribute('data-def')) fn.setAttribute('data-def', fn.textContent);
     fn.textContent = c ? 'You will be taken to a secure card payment page to finish paying.' : fn.getAttribute('data-def');
   }
@@ -281,12 +284,15 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
   function formErr(t) { var e = $('form-err'); if (t) { e.textContent = t; e.classList.remove('hidden'); } else e.classList.add('hidden'); }
 
   function renderSum() {
-    var m = amountMinor();
-    if (m >= 100) { $('s-amt').textContent = fmt(m); $('s-fee').textContent = fmt(feeOf(m)); $('s-total').textContent = fmt(m + feeOf(m)); $('pay').textContent = 'Continue to pay ' + fmt(m + feeOf(m)); }
+    var m = amountMinor(), card = selected() === 'card', fe = feeOf(m, card);
+    $('s-fee-l').textContent = 'Service fee (' + (card ? '3' : '2') + '%)';
+    if (m >= 100) { $('s-amt').textContent = fmt(m); $('s-fee').textContent = fmt(fe); $('s-total').textContent = fmt(m + fe); $('pay').textContent = 'Continue to pay ' + fmt(m + fe); }
     else { $('s-amt').textContent = '—'; $('s-fee').textContent = '—'; $('s-total').textContent = '—'; $('pay').textContent = 'Continue'; }
   }
 
-  function gone(icon, title, text) { $('loading').classList.add('hidden'); $('main').classList.add('hidden'); $('gone').classList.remove('hidden'); $('gone-ico').textContent = icon; $('gone-title').textContent = title; $('gone-text').textContent = text; }
+  var ICO = { '\uD83D\uDD0D': 'search', '\uD83D\uDD12': 'lock', '\u23F3': 'clock', '\u21A9\uFE0F': 'undo', '\u26A0\uFE0F': 'warn', '\uD83D\uDEAB': 'block' };
+  function setIco(el, g) { var k = ICO[g]; if (k) el.innerHTML = '<i class="ic ic-' + k + '" aria-hidden="true"></i>'; else el.textContent = g; }
+  function gone(icon, title, text) { $('loading').classList.add('hidden'); $('main').classList.add('hidden'); $('gone').classList.remove('hidden'); setIco($('gone-ico'), icon); $('gone-title').textContent = title; $('gone-text').textContent = text; }
 
   function load() {
     if (!slug) { gone('🔍', 'Link not found', 'Check the link you were sent and try again.'); return; }
@@ -295,7 +301,7 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
       var name = titleCase(v.payeeName);
       $('payee').textContent = name; $('avatar').textContent = initials(name);
       if (v.payeePhoto && String(v.payeePhoto).indexOf('data:image/jpeg;base64,') === 0) { var av = $('avatar'); av.textContent = ''; av.style.background = '#fff url(' + v.payeePhoto + ') center/cover no-repeat'; }
-      $('payee-acct').textContent = (v.payeeType === 'BANK' ? (v.payeeBank || 'Bank') + ' ' : 'Mobile money ') + (v.payeeAccount || '');
+      $('payee-acct').textContent = v.payeeType === 'WALLET' ? 'DeenWallet account' : (v.payeeType === 'BANK' ? (v.payeeBank || 'Bank') + ' ' : 'Mobile money ') + (v.payeeAccount || '');
       $('title').textContent = v.title || 'Payment';
       if (v.note) { $('note').textContent = v.note; $('note').classList.remove('hidden'); }
       if (v.amountMinor != null) { $('amt-big').innerHTML = '<i>SLE</i>' + (v.amountMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -306,42 +312,34 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
       enableCard(v); if (cardReturn()) return;
       if (v.status !== 'ACTIVE') {
         var m = { PAID: ['This link has been paid', 'Thank you. This payment link has already been paid.'], EXPIRED: ['This link has expired', 'Ask the person to send you a new payment link.'], CLOSED: ['This link is closed', 'The person has stopped taking payments on this link.'] }[v.status] || ['Link not available', 'This link is not taking payments.'];
-        show('step-end'); $('end-ico').textContent = '🔒'; $('end-title').textContent = m[0]; $('end-text').textContent = m[1]; $('end-ref-box').classList.add('hidden'); $('end-btn').classList.add('hidden'); return;
+        show('step-end'); setIco($('end-ico'), '🔒'); $('end-title').textContent = m[0]; $('end-text').textContent = m[1]; $('end-ref-box').classList.add('hidden'); $('end-btn').classList.add('hidden'); return;
       }
       store('dwpay_phone', null); store('dwpay_name', null); store('dwpay_prov', null);   // older versions remembered these: forget them, the form always starts empty
       renderSum(); resume();
     }).catch(function (e) { gone('🔍', e.status === 429 ? 'Please wait a moment' : 'Link not available', e.message); });
-    api('/api/providers/prefixes').then(function (p) { prefixes = p; detect(); }).catch(function () { });
-  }
-
-  function detect() {
-    if (!prefixes) return; var d = localDigits($('phone').value); if (d.length < 2) return;
-    for (var len = 2; len >= 1; len--) { var pre = d.slice(0, len); for (var k in prefixes) { if (prefixes[k] && prefixes[k].indexOf(pre) >= 0 && (k === 'm17' || k === 'm18')) { setProv(k); return; } } }
   }
 
   document.querySelectorAll('.prov').forEach(function (b) { b.addEventListener('click', function () { if (b.getAttribute('data-soon')) { var cs = document.getElementById('card-soon'); if (cs) cs.classList.toggle('hidden'); return; } var cs2 = document.getElementById('card-soon'); if (cs2) cs2.classList.add('hidden'); setProv(b.getAttribute('data-p')); formErr(''); }); });
-  $('phone').addEventListener('input', function () { var d = localDigits(this.value); this.value = d.replace(/(\d{2})(\d{3})?(\d{0,3})/, function (m, a, b, c) { return [a, b, c].filter(Boolean).join(' '); }); $('phone-box').classList.remove('err'); detect(); formErr(''); });
   $('amt').addEventListener('input', function () { this.classList.remove('err'); renderSum(); formErr(''); });
 
   $('pay').addEventListener('click', function () {
-    formErr(''); var m = amountMinor(), p = selected(), ph = fullPhone();
+    formErr(''); var m = amountMinor(), p = selected();
     if (m < 100) { $('amt').classList.add('err'); formErr('Enter an amount of at least SLE 1.00.'); $('amt').focus(); return; }
     if (view && m > view.maxMinor) { formErr('The most you can pay on one link is ' + fmt(view.maxMinor) + '.'); return; }
     if (!p) { formErr('Choose how you want to pay.'); return; }
-    if (p !== 'card' && !ph) { $('phone-box').classList.add('err'); formErr('Enter your 8-digit mobile money number.'); $('phone').focus(); return; }
     var btn = $('pay'); btn.disabled = true; btn.textContent = 'Setting up your payment…';
-    // The number and name are deliberately not remembered: the form always starts empty.
-    var body = { providerId: p, phone: ph, payerName: $('pname').value.trim() };
+    // The name is deliberately not remembered: the form always starts empty.
+    var body = { providerId: p, deviceKey: deviceKey(), payerName: $('pname').value.trim() };
     if (view.amountMinor == null) body.amount = (m / 100).toFixed(2);
     api('/api/public/pay/' + encodeURIComponent(slug) + '/start', { method: 'POST', body: body }).then(function (r) {
       if (r.redirectUrl) { btn.textContent = 'Opening the card page…'; window.location.href = r.redirectUrl; return; }
-      pay = { id: r.paymentId, ussd: r.ussdCode, total: r.totalMinor, amount: r.amountMinor, fee: r.feeMinor, ref: r.reference, phone: ph, to: r.payeeName, exp: Date.now() + (r.expiresInSeconds || 600) * 1000 };
+      pay = { id: r.paymentId, ussd: r.ussdCode, total: r.totalMinor, amount: r.amountMinor, fee: r.feeMinor, ref: r.reference, to: r.payeeName, exp: Date.now() + (r.expiresInSeconds || 600) * 1000 };
       store('dwpay_' + slug, JSON.stringify(pay)); startDial();
     }).catch(function (e) { formErr(e.message); }).then(function () { btn.disabled = false; renderSum(); });
   });
 
   function startDial() {
-    show('step-dial'); $('d-phone').textContent = pay.phone.replace(/^\+232(\d{2})(\d{3})(\d{3})$/, '+232 $1 $2 $3');
+    show('step-dial');
     $('code').textContent = pay.ussd || ''; $('dial').setAttribute('href', 'tel:' + encodeURIComponent(pay.ussd || ''));
     if (tick) clearInterval(tick);
     var run = function () { var s = Math.max(0, Math.round((pay.exp - Date.now()) / 1000)); $('cd').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if (s <= 0) { $('cd').textContent = 'expired'; } };
@@ -379,7 +377,7 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
     $('r-ref').textContent = s.reference; $('r-time').textContent = new Date().toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     $('share').onclick = function () { shareReceipt({ name: name, amt: fmt(amt), fee: fmt(tot - amt), tot: fmt(tot), ref: s.reference, when: $('r-time').textContent }); };
   }
-  /* ---- receipt as a PDF that looks like the on-screen receipt ---- */
+  /* receipt as a PDF that looks like the on-screen receipt */
   function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   function fitText(g, t, max) { t = String(t || ''); if (g.measureText(t).width <= max) return t; while (t.length > 1 && g.measureText(t + '…').width > max) t = t.slice(0, -1); return t + '…'; }
   function loadImg(src) { return new Promise(function (res) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { res(null); }; i.src = src; }); }
@@ -457,10 +455,10 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
     setTimeout(function () { a.remove(); URL.revokeObjectURL(url); }, 4000);
   }
   function endView(ico, title, text, ref, retry) {
-    stop(); store('dwpay_' + slug, null); show('step-end'); $('end-ico').textContent = ico; $('end-title').textContent = title; $('end-text').textContent = text;
+    stop(); store('dwpay_' + slug, null); show('step-end'); setIco($('end-ico'), ico); $('end-title').textContent = title; $('end-text').textContent = text;
     $('end-ref-box').classList.toggle('hidden', !ref); $('end-ref').textContent = ref || ''; var b = $('end-btn'); b.classList.toggle('hidden', !retry); b.textContent = 'Try again'; b.onclick = function () { pay = null; sendStart = 0; show('step-form'); };
   }
-  $('again').addEventListener('click', function () { pay = null; sendStart = 0; $('share').textContent = 'Share receipt (PDF)'; $('phone').value = ''; $('pname').value = ''; if (view && view.amountMinor == null) $('amt').value = ''; setProv(''); formErr(''); renderSum(); show('step-form'); });
+  $('again').addEventListener('click', function () { pay = null; sendStart = 0; $('share').textContent = 'Share receipt (PDF)'; $('pname').value = ''; if (view && view.amountMinor == null) $('amt').value = ''; setProv('momo'); formErr(''); renderSum(); show('step-form'); });
 
   function resume() {
     var saved = store('dwpay_' + slug); if (!saved) return;

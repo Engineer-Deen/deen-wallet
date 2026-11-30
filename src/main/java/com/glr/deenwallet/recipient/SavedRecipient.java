@@ -10,6 +10,7 @@ import lombok.Setter;
 import java.time.Instant;
 import java.util.UUID;
 
+/** A recipient a customer saved for later transfers: a mobile money number or a bank account. */
 @Entity
 @Table(name = "saved_recipients")
 @Getter

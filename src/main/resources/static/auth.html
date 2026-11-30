@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <script>(function(){function f(){try{var h=Math.round(window.innerHeight);if(h>0)document.documentElement.style.setProperty("--app-h",h+"px");}catch(e){}}f();window.addEventListener("resize",f);window.addEventListener("orientationchange",function(){setTimeout(f,150);});if(window.visualViewport)window.visualViewport.addEventListener("resize",f);})();</script>
   <title>DeenWallet Transfer — Sign in</title>
-  <link rel="preload" as="image" href="deenwallet-logo-md.png?v=2" />
+  <link rel="preload" as="image" href="assets/brand-logos/deenwallet-logo-md.png?v=2" />
   <style>html.dw-auto .screen { display: none !important; } html.dw-auto #deenwallet-splash.hide { opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; }</style>
   <script>
     // Already signed in: go straight to the app, never show the welcome / login screens first.
@@ -92,7 +92,6 @@
       }
     }
 
-    /* ============================================================ */
     /* DESKTOP / WEB. This page was designed mobile-first (and is reused
        as-is inside the Android app's webview), so nothing below 769px
        changes at all. At real desktop widths, the flat gray canvas made
@@ -795,7 +794,7 @@
       .login-feature strong { font-size:9px; }
     }
 
-    /* ===================== DESIGN v3: Login + Sign up (dark rounded panel) ===================== */
+    /* DESIGN v3: Login + Sign up (dark rounded panel) */
     /* The dark look is only for Login and Sign up (body.auth-dark). The Welcome slides keep their original light colors. */
     html.auth-dark, body.auth-dark { background:#0b1c24 !important; }
     body.auth-dark { color:#fff; }
@@ -900,7 +899,7 @@
 <body class="auth-dark">
 <div id="deenwallet-splash" aria-label="DeenWallet Transfer loading">
   <div class="splash-brand">
-    <img class="splash-logo" src="deenwallet-logo-md.png?v=2" alt="DeenWallet Transfer" width="480" height="423" fetchpriority="high" onerror="this.onerror=null;this.src='deenwallet-logo.png'" />
+    <img class="splash-logo" src="assets/brand-logos/deenwallet-logo-md.png?v=2" alt="DeenWallet Transfer" width="480" height="423" fetchpriority="high" onerror="this.onerror=null;this.src='assets/brand-logos/deenwallet-logo.png'" />
     <div class="splash-tagline">Secure. Simple. Yours.</div>
     <div class="splash-loader" aria-hidden="true"></div>
   </div>
@@ -908,10 +907,10 @@
 
 <div id="app">
 
-  <!-- ===================== WELCOME (phone onboarding) ===================== -->
+  <!-- WELCOME (phone onboarding) -->
   <div class="screen" id="screen-welcome">
     <div class="login-brand-row welcome-top">
-      <img class="login-brand-logo" src="deenwallet-logo-sm.png?v=2" alt="" width="52" height="52" decoding="async" />
+      <img class="login-brand-logo" src="assets/brand-logos/deenwallet-logo-sm.png?v=2" alt="" width="52" height="52" decoding="async" />
       <div class="login-brand-name">Deen<span>Wallet</span> Transfer</div>
     </div>
 
@@ -973,7 +972,7 @@
     </div>
   </div>
 
-  <!-- ===================== REGISTER ===================== -->
+  <!-- REGISTER -->
   <div class="screen" id="screen-register">
     <div class="auth-hero">
       <button type="button" class="screen-back" id="register-back-btn" aria-label="Back to welcome">&#8592; Back</button>
@@ -999,7 +998,7 @@
           </div>
           <span>+232</span>
         </div>
-        <input id="reg-phone" type="tel" inputmode="numeric" maxlength="9" placeholder="80 613600" />
+        <input id="reg-phone" type="tel" inputmode="numeric" maxlength="14" placeholder="80 613600" />
       </div>
 
       <label for="reg-email">Email</label>
@@ -1055,6 +1054,8 @@
       <span>&#9888;</span><span id="register-error-text"></span>
     </div>
 
+    <div id="register-human" data-human-check></div>
+
     <button class="btn-primary" id="register-btn">Create account</button>
 
     <div class="switch-row">
@@ -1063,7 +1064,7 @@
     </div>
   </div>
 
-  <!-- ===================== CONFIRM EMAIL ===================== -->
+  <!-- CONFIRM EMAIL -->
   <div class="screen" id="screen-confirm">
     <div class="brand">DeenWallet Transfer</div>
     <h1 class="title">Verify your email</h1>
@@ -1106,12 +1107,12 @@
     </div>
   </div>
 
-  <!-- ===================== LOGIN ===================== -->
+  <!-- LOGIN -->
   <div class="screen active" id="screen-login">
     <div class="login-shell">
       <section class="login-visual" aria-label="DeenWallet Transfer introduction">
         <div class="login-brand-row">
-          <img class="login-brand-logo" src="deenwallet-logo-sm.png?v=2" alt="DeenWallet Transfer" width="52" height="52" decoding="async" />
+          <img class="login-brand-logo" src="assets/brand-logos/deenwallet-logo-sm.png?v=2" alt="DeenWallet Transfer" width="52" height="52" decoding="async" />
           <div class="login-brand-name">Deen<span>Wallet</span> Transfer</div>
         </div>
 
@@ -1172,7 +1173,7 @@
             <div id="login-error" class="inline-error hidden"><span>&#9888;</span><span id="login-error-text"></span></div>
             <div id="login-rate-status" class="field-note hidden" style="margin-top:8px;color:#B9770E;text-align:center;"></div>
             <div id="login-recovery" class="hidden" style="margin-top:10px;padding:12px;border:1px solid #E4ECEF;border-radius:12px;background:#F7FAFB;font-size:13px;line-height:1.5;">
-              <button type="button" id="login-verify-email" class="support-chip" style="width:100%;margin-bottom:8px;">✉ Verify / resend email code</button>
+              <button type="button" id="login-verify-email" class="support-chip" style="width:100%;margin-bottom:8px;">Verify or resend email code</button>
               <a id="login-support-whatsapp" class="support-chip whatsapp-chip" style="display:flex;text-align:center;text-decoration:none;justify-content:center;align-items:center;" target="_blank" rel="noopener">◉ Contact support on WhatsApp</a>
             </div>
 
@@ -1202,6 +1203,7 @@
             <h3>Reset your password</h3>
             <p>Enter your registered email and we will send a secure password reset link.</p>
             <input class="text-input" id="forgot-password-email" type="email" placeholder="Your email" autocomplete="email" />
+            <div id="forgot-human" data-human-check></div>
             <div id="forgot-password-message" class="field-note" style="margin-top:8px;"></div>
             <div class="recovery-actions">
               <button type="button" class="btn-primary" id="forgot-password-send" style="margin-top:12px;">Send recovery code</button>
@@ -1225,6 +1227,7 @@
 </div>
 
 <script src="config.js"></script>
+<script src="human-check.js"></script>
 <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-messaging-compat.js"></script>
 <script src="deenwallet-client.js"></script>
@@ -1232,9 +1235,7 @@
   (function () {
     const splash = document.getElementById('deenwallet-splash');
     window.setTimeout(function () { if (splash) splash.classList.add('hide'); }, 900);
-    // ==============================================================
-    // FIX: Wait for DOM to be ready
-    // ==============================================================
+    // Run the setup once the page markup has loaded.
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', init);
     } else {
@@ -1242,14 +1243,10 @@
     }
 
     function init() {
-      // -------------------------------------------------------------------
       // Config
-      // -------------------------------------------------------------------
       const AFTER_LOGIN_REDIRECT = 'index.html';
 
-      // -------------------------------------------------------------------
       // DOM Elements
-      // -------------------------------------------------------------------
       const registerBtn = document.getElementById('register-btn');
       const registerError = document.getElementById('register-error');
       const registerErrorText = document.getElementById('register-error-text');
@@ -1338,7 +1335,7 @@
           try {
             await apiRequest('/api/auth/forgot-password', {
               method: 'POST',
-              body: { email }
+              body: { email, turnstileToken: DWHuman.token('forgot-human') }
             });
 
             if (forgotPasswordMessage) {
@@ -1365,7 +1362,7 @@
           }
         });
       }
-      // ---- Biometric login: the person chooses WHICH account to sign in to ----
+      // Biometric login: the person chooses WHICH account to sign in to
       const biometricSection = document.getElementById('biometric-section');
       const biometricAccountsEl = document.getElementById('biometric-accounts');
       const biometricHintEl = document.getElementById('biometric-hint');
@@ -1474,9 +1471,7 @@
         alert(message);
       }
 
-      // ==============================================================
       // LOGIN BUTTON
-      // ==============================================================
       if (loginBtn) {
         loginBtn.addEventListener('click', function (e) {
           e.preventDefault();
@@ -1532,9 +1527,7 @@
         if (accountLockModal) accountLockModal.style.display = 'flex';
       }
 
-      // ==============================================================
       // LOGIN FUNCTION
-      // ==============================================================
       let loginRateTimer = null;
 
       function startLoginRateCountdown(retryAfterSeconds) {
@@ -1625,9 +1618,15 @@
                   || lower.includes('pin attempts');
           const accountLocked = lower.includes('account is locked') || lower.includes('account blocked');
           if (loginRecovery && (unverified || passwordLocked)) loginRecovery.classList.remove('hidden');
+          const accountPaused = lower.includes('login is temporarily paused') || lower.includes('too many incorrect login attempts') || lower.includes('login temporarily paused');
           if (passwordLocked) {
-            if (loginErrorText) loginErrorText.textContent = 'Your account is temporarily locked because of multiple incorrect password attempts. Please wait for the countdown to finish before trying again.';
-            showAccountLockModal('pause');
+            if (accountPaused) {
+              if (loginErrorText) loginErrorText.textContent = 'Your account is temporarily locked because of multiple incorrect password attempts. Please wait for the countdown to finish before trying again.';
+              showAccountLockModal('pause');
+            } else if (loginErrorText) {
+              // A device-level "slow down" (not an account lock): say so plainly.
+              loginErrorText.textContent = 'Too many attempts from this device. Please wait for the countdown to finish, then try again.';
+            }
           } else if (pinLocked || accountLocked) {
             showAccountLockModal();
           }
@@ -1645,22 +1644,16 @@
         }
       }
 
-      // ==============================================================
       // REGISTER – with phone sanitization
-      // ==============================================================
       if (registerBtn) {
         registerBtn.addEventListener('click', async function () {
           const fullName = regFullName ? regFullName.value.trim() : '';
           const username = regUsername ? regUsername.value.trim() : '';
-          let localPhone = regPhone ? onlyDigits(regPhone.value) : '';
+          const localPhone = regPhone ? cleanLocalPhone(regPhone.value) : '';
           const email = regEmail ? regEmail.value.trim() : '';
           const password = regPassword ? regPassword.value : '';
 
-          // ✅ SANITIZE PHONE: remove spaces, ensure +232
-          if (localPhone.startsWith('0')) {
-            localPhone = localPhone.substring(1);
-          }
-          let phone = '+232' + localPhone; // e.g., +23274132162
+          const phone = '+232' + localPhone; // e.g., +23274132162
 
           // Get PIN values
           const pin = document.getElementById('reg-pin') ? document.getElementById('reg-pin').value.trim() : '';
@@ -1714,10 +1707,11 @@
               body: {
                 fullName,
                 username,
-                phone: phone,      // ✅ sanitized phone
+                phone: phone,      // cleaned number
                 email,
                 password,
-                pin: pin
+                pin: pin,
+                turnstileToken: DWHuman.token('register-human')
               },
             });
 
@@ -1750,9 +1744,7 @@
         });
       }
 
-      // ==============================================================
       // CONFIRM EMAIL
-      // ==============================================================
       if (confirmBtn) {
         confirmBtn.addEventListener('click', async function () {
           let email = confirmEmailInput ? confirmEmailInput.value.trim() : '';
@@ -1789,9 +1781,7 @@
         });
       }
 
-      // ==============================================================
       // RESEND OTP
-      // ==============================================================
       if (resendBtn) {
         resendBtn.addEventListener('click', async function () {
           let email = confirmEmailInput ? confirmEmailInput.value.trim() : '';
@@ -1822,9 +1812,7 @@
         });
       }
 
-      // ==============================================================
       // OTP COOLDOWN — shared 60-second server cooldown
-      // ==============================================================
       let resendCooldownInterval = null;
       const OTP_COOLDOWN_SECONDS = 60;
 
@@ -1852,10 +1840,8 @@
       if (termsClose) termsClose.addEventListener('click', function(){ if (termsModal) { termsModal.classList.add('hidden'); termsModal.style.display='none'; } });
       if (termsModal) termsModal.addEventListener('click', function(e){ if (e.target === termsModal) { termsModal.classList.add('hidden'); termsModal.style.display='none'; } });
 
-      // ==============================================================
       // SCREEN SWITCHING
-      // ==============================================================
-      // ---- Welcome carousel state (declared before goToScreen is first used) ----
+      // Welcome carousel state (declared before goToScreen is first used)
       const welcomeTrack = document.getElementById('welcome-track');
       const welcomeDots = Array.from(document.querySelectorAll('.welcome-dot'));
       const phoneQuery = window.matchMedia('(max-width: 768px)');
@@ -1995,12 +1981,10 @@
         goToScreen('screen-register');
       });
 
-      // ==============================================================
       // PHONE INPUT – only digits
-      // ==============================================================
       if (regPhone) {
         regPhone.addEventListener('input', function (e) {
-          e.target.value = onlyDigits(e.target.value).slice(0, 9);
+          e.target.value = cleanLocalPhone(e.target.value);
         });
       }
 
@@ -2010,9 +1994,7 @@
         });
       }
 
-      // ==============================================================
       // PASSWORD STRENGTH
-      // ==============================================================
       if (regPassword) {
         const strengthBarFill = document.getElementById('strength-bar-fill');
         const critEls = {
@@ -2041,9 +2023,7 @@
         });
       }
 
-      // ==============================================================
       // CONFIRM FALLBACK
-      // ==============================================================
       function maybeShowConfirmFallback() {
         const knownEmail = confirmEmailInput ? confirmEmailInput.value.trim() : '';
         if (!knownEmail) {
@@ -2053,16 +2033,12 @@
       }
       maybeShowConfirmFallback();
 
-      // ==============================================================
       // CHECK IF ALREADY LOGGED IN
-      // ==============================================================
       if (localStorage.getItem(DEENWALLET_CONFIG.TOKEN_STORAGE_KEY)) {
         window.location.href = AFTER_LOGIN_REDIRECT;
       }
 
-      // ==============================================================
       // PASSWORD SHOW/HIDE TOGGLE
-      // ==============================================================
       document.querySelectorAll('.password-toggle-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
           const input = document.getElementById(btn.dataset.target);

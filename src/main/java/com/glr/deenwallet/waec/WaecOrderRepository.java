@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Queries for WAEC orders, including the admin purchase list and the email retry candidates. */
 public interface WaecOrderRepository extends JpaRepository<WaecOrder, UUID> {
 
     Optional<WaecOrder> findByTransactionId(UUID transactionId);

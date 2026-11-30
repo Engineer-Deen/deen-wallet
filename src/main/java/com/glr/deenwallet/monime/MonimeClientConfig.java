@@ -13,6 +13,10 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.UUID;
 
+/**
+ * Builds the RestClient used for all Monime API calls: base URL, credentials,
+ * timeouts, and an automatic Idempotency-Key on every POST that has none.
+ */
 @Slf4j
 @Configuration
 @RequiredArgsConstructor
@@ -20,19 +24,20 @@ public class MonimeClientConfig {
 
     private final MonimeProperties monimeProperties;
 
+    /** Logs only whether each credential is set, so a missing value is visible without exposing anything about it. */
     @PostConstruct
     public void logCredentialStatus() {
-        int accessTokenLength = monimeProperties.accessToken() != null ? monimeProperties.accessToken().length() : -1;
-        int spaceIdLength = monimeProperties.spaceId() != null ? monimeProperties.spaceId().length() : -1;
-        int webhookSecretLength = monimeProperties.webhookSecret() != null ? monimeProperties.webhookSecret().length() : -1;
-        log.info("Monime credentials loaded - accessToken length: {}, spaceId length: {}, webhookSecret length: {}",
-                accessTokenLength, spaceIdLength, webhookSecretLength);
+        boolean hasAccessToken = monimeProperties.accessToken() != null && !monimeProperties.accessToken().isBlank();
+        boolean hasSpaceId = monimeProperties.spaceId() != null && !monimeProperties.spaceId().isBlank();
+        boolean hasWebhookSecret = monimeProperties.webhookSecret() != null && !monimeProperties.webhookSecret().isBlank();
+        log.info("Monime credentials - accessToken set: {}, spaceId set: {}, webhookSecret set: {}",
+                hasAccessToken, hasSpaceId, hasWebhookSecret);
     }
 
     @Bean
     public RestClient monimeRestClient() {
-        // NO timeouts before: a slow/hung Monime call pinned a Tomcat thread AND a DB
-        // connection forever (initiate() holds one). 30 hung calls = whole app down.
+        // Timeouts are required: without them a hung Monime call would hold a Tomcat thread
+        // and a database connection (initiate() holds one) until the app runs out of both.
         HttpClient httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(3))
                 .build();

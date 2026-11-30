@@ -98,7 +98,7 @@ public class RecordRetentionJob {
                 cutoff));
     }
 
-    /** Repeats a small batched DELETE until nothing is left (or the nightly cap is reached). */
+    /** Repeats a small batched DELETE until nothing is left (or the nightly cap is reached). The SQL must use :cutoff and :n. */
     private int simple(String sql, Instant cutoff) {
         int total = 0;
         for (int i = 0; i < MAX_BATCHES; i++) {

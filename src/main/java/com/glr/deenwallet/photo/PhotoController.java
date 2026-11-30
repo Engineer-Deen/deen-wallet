@@ -29,7 +29,7 @@ public class PhotoController {
         private String image;
     }
 
-    // ---- the signed-in customer
+    // Signed-in customer
     @GetMapping("/api/users/me/photo")
     public ResponseEntity<Map<String, Object>> userGet() {
         return ResponseEntity.ok(photos.get(meId()));
@@ -46,7 +46,7 @@ public class PhotoController {
         return ResponseEntity.noContent().build();
     }
 
-    // ---- the signed-in admin
+    // Signed-in admin
     @GetMapping("/api/admin/me/photo")
     public ResponseEntity<Map<String, Object>> adminGet() {
         return ResponseEntity.ok(photos.get(meId()));
@@ -63,7 +63,7 @@ public class PhotoController {
         return ResponseEntity.noContent().build();
     }
 
-    // ---- admins viewing other accounts
+    // Admins viewing other accounts
     @GetMapping("/api/admin/photos/index")
     public ResponseEntity<Map<String, Object>> index() {
         Map<String, Object> out = new LinkedHashMap<>();

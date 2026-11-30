@@ -64,7 +64,6 @@ public class MailboxService {
         this.alerts = alerts;
     }
 
-    // ------------------------------------------------------------------ shapes
 
     public record Summary(boolean canSend, boolean canReceive, long unread, String lastPoll, String lastError, String supportEmail) { }
 
@@ -80,7 +79,6 @@ public class MailboxService {
     /** One email read from the inbox. */
     public record Incoming(long uid, String rfcId, String fromEmail, String fromName, String subject, Instant at, String text, int attachments) { }
 
-    // ------------------------------------------------------------------ settings / state
 
     public boolean canReceive() {
         return imapUser != null && !imapUser.isBlank() && imapPassword != null && !imapPassword.isBlank();
@@ -118,7 +116,6 @@ public class MailboxService {
                 .setParameter("e", e).executeUpdate());
     }
 
-    // ------------------------------------------------------------------ incoming
 
     /** Stores one email from the inbox. Returns false when it was skipped (own address) or already stored. */
     boolean importIncoming(Incoming m) {
@@ -149,7 +146,6 @@ public class MailboxService {
                 .setParameter("d", days).executeUpdate());
     }
 
-    // ------------------------------------------------------------------ lists
 
     @SuppressWarnings("unchecked")
     public List<ThreadRow> inbox(String search, Instant before, int limit) {
@@ -215,7 +211,6 @@ public class MailboxService {
         return out;
     }
 
-    // ------------------------------------------------------------------ one conversation
 
     @SuppressWarnings("unchecked")
     public Conversation thread(UUID threadId) {
@@ -294,7 +289,6 @@ public class MailboxService {
         }
     }
 
-    // ------------------------------------------------------------------ sending
 
     @SuppressWarnings("unchecked")
     public Msg reply(User me, UUID threadId, String body, String requestId) {
@@ -444,7 +438,7 @@ public class MailboxService {
 
     /**
      * Mailbox emails (replies and hand-written emails) go through the Gmail account that receives the support mail, so
-     * QueenSMTP stays for the automatic emails only. If Gmail is not set up (or switched off) it uses QueenSMTP as before.
+     * QueenSMTP stays for the automatic emails only. If Gmail is not set up (or switched off) it uses QueenSMTP instead.
      */
     private QueenSmtpClient.Sent outbound(String to, String subject, Draft d, String inReplyTo) {
         if (gmail.configured()) {
@@ -540,7 +534,6 @@ public class MailboxService {
         }
     }
 
-    // ------------------------------------------------------------------ helpers
 
     static String normSubject(String raw) {
         String s = raw == null ? "" : raw.replaceAll("\\s+", " ").trim();

@@ -28,13 +28,14 @@ public class AdminPasscodeService {
     private final AdminPasscodeRepository repo;
     private final PasswordEncoder encoder;
 
-    /** email -> {failure count, window start millis} */
+    /** Failed recovery attempts per email: {failure count, window start in epoch millis}. Kept in memory only. */
     private final Map<String, long[]> failures = new ConcurrentHashMap<>();
 
     public List<AdminPasscode> list(UUID adminId) {
         return repo.findByAdminIdOrderByCreatedAtAsc(adminId);
     }
 
+    /** Adds a passcode after the admin confirms their account password. Only the hash is stored. */
     @Transactional
     public AdminPasscode add(User admin, String label, String passcode, String password) {
         requirePassword(admin, password);
@@ -60,6 +61,7 @@ public class AdminPasscodeService {
                 .build());
     }
 
+    /** Deletes one of the admin's own passcodes after the admin confirms their account password. */
     @Transactional
     public void delete(User admin, UUID id, String password) {
         requirePassword(admin, password);
@@ -95,6 +97,7 @@ public class AdminPasscodeService {
         }
     }
 
+    /** Generic message used for every failed recovery attempt, so it does not reveal which part was wrong. */
     public String badMessage() { return BAD; }
 
     private void requirePassword(User admin, String password) {

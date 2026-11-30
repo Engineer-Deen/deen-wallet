@@ -4,13 +4,15 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.util.List;
 
+/** Request body for creating a Monime payment code, which a customer pays through mobile money. The code stays valid for 10 minutes. */
 public record CreatePaymentCodeRequest(
         String mode,
         String name,
         Money amount,
         String duration,
         List<String> authorizedProviders,
-        String authorizedPhoneNumber,
+        /** Optional. Left out when null, so the code can be dialled from any number of an allowed provider. */
+        @JsonInclude(JsonInclude.Include.NON_NULL) String authorizedPhoneNumber,
         String reference,
         /** Where the money is settled. Null = Monime's main account (field is then left out of the request). */
         @JsonInclude(JsonInclude.Include.NON_NULL) String financialAccountId

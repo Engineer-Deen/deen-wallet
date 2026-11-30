@@ -16,6 +16,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Tells the Android apps whether a newer version is available. The values come from a JSON file on the server
+ * (so a release needs no redeploy) and fall back to application properties when the file is missing or invalid.
+ */
 @RestController
 @RequestMapping("/api/app")
 public class AndroidUpdateController {
@@ -47,6 +51,7 @@ public class AndroidUpdateController {
                 .body(readMetadata());
     }
 
+    /** Release notes in the properties fallback are one string with notes separated by a vertical bar. */
     private Map<String, Object> readMetadata() {
         Path path = Path.of(metadataPath).toAbsolutePath().normalize();
 
@@ -59,8 +64,7 @@ public class AndroidUpdateController {
 
                 return normalizeMetadata(metadata);
             } catch (IOException | RuntimeException ignored) {
-                // Fall back to application configuration if the metadata file
-                // is temporarily unavailable or malformed.
+                // The file is unreadable or malformed: use the application properties instead.
             }
         }
 

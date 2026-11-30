@@ -31,11 +31,13 @@ import java.util.UUID;
 public class UserPhotoService {
 
     private static final int SIZE = 256;
+    // Upload limits: Base64 text length, and the longest allowed side of the source image in pixels.
     private static final int MAX_BASE64_CHARS = 2_800_000;
     private static final int MAX_SIDE = 8000;
 
     private final UserPhotoRepository repo;
 
+    /** Saves or replaces the customer's photo. Returns the update time, which clients use as the photo version. */
     @Transactional
     public Instant save(UUID userId, String image) {
         byte[] jpeg = normalize(decode(image));
@@ -61,6 +63,7 @@ public class UserPhotoService {
         return out;
     }
 
+    /** Same shape as get, for several customers at once. Customers without a photo are left out. */
     @Transactional(readOnly = true)
     public Map<String, Object> getMany(List<UUID> ids) {
         Map<String, Object> out = new LinkedHashMap<>();
@@ -73,6 +76,7 @@ public class UserPhotoService {
         return out;
     }
 
+    /** Photo version (update time in millis) per user id, so apps can refresh only photos that changed. */
     @Transactional(readOnly = true)
     public Map<String, Long> versions() {
         Map<String, Long> out = new LinkedHashMap<>();
@@ -86,6 +90,7 @@ public class UserPhotoService {
         return "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(p.getContent());
     }
 
+    /** Accepts plain Base64 or a data URL and returns the raw bytes. */
     private static byte[] decode(String image) {
         if (image == null || image.isBlank()) throw new IllegalArgumentException("Choose a photo first.");
         String s = image.trim();
@@ -99,6 +104,7 @@ public class UserPhotoService {
         }
     }
 
+    /** Validates the image, crops it to a centred square, scales it to SIZE and returns JPEG bytes. */
     private static byte[] normalize(byte[] raw) {
         try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(raw))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(in);

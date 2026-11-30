@@ -15,7 +15,7 @@ import java.util.UUID;
 
 /**
  * "Withdraw from Card": a user pays by card on the provider's hosted page and the money arrives on a mobile money number.
- * Off until CARD_WITHDRAW_ENABLED=true, so it can be switched on alone (separately from Withdraw from Bank).
+ * Off until CARD_WITHDRAW_ENABLED=true, so it can be switched on separately from Withdraw from Bank.
  */
 @RestController
 @RequestMapping("/api/transactions/card-withdraw")
@@ -33,12 +33,12 @@ public class CardWithdrawController {
 
     @GetMapping("/config")
     public ResponseEntity<BankWithdrawController.Config> config() {
-        return ResponseEntity.ok(new BankWithdrawController.Config(enabled, 3, kycLimits.isVerified(currentUserId())));
+        return ResponseEntity.ok(new BankWithdrawController.Config(enabled, ConversionFee.TOTAL_PERCENT, kycLimits.isVerified(currentUserId())));
     }
 
     @PostMapping
     public ResponseEntity<BankWithdrawController.Started> start(@Valid @RequestBody BankWithdrawController.StartRequest request) {
-        if (!enabled) throw new IllegalStateException("Withdraw from Card is coming soon.");
+        if (!enabled) throw new IllegalStateException("Withdraw from Card is not available right now. Please try again later.");
         String base = publicBaseUrl == null ? "" : publicBaseUrl.trim().replaceAll("/+$", "");
         TransactionService.BankWithdrawStart s = transactionService.initiateCardWithdrawal(
                 currentUserId(), request.getDestinationProviderId(), request.getDestinationPhone(),

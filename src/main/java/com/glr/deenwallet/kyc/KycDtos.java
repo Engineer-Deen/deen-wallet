@@ -3,12 +3,12 @@ package com.glr.deenwallet.kyc;
 import java.time.Instant;
 import java.util.List;
 
-/** Request / response shapes of the KYC endpoints. Dates are sent as ISO strings (yyyy-MM-dd). */
+/** Request and response shapes of the KYC endpoints, for the customer app and the admin app. Dates are sent as ISO strings (yyyy-MM-dd). */
 public final class KycDtos {
 
     private KycDtos() { }
 
-    // ---------------- customer ----------------
+    // Customer-facing shapes.
 
     /** One daily limit, in minor units (SLE x 100). */
     public record LimitView(long dailyLimitMinor, long usedTodayMinor, long remainingMinor) { }
@@ -49,7 +49,7 @@ public final class KycDtos {
 
     public record UploadResponse(String kind, List<String> uploaded, List<String> required, boolean canSubmit) { }
 
-    // ---------------- admin ----------------
+    // Admin-facing shapes.
 
     public record AdminCard(String id, String userId, String customerName, String email, String phone,
                             String documentType, String documentTypeLabel, String status,

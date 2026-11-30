@@ -32,6 +32,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * REST endpoints used by the Admin app under /api/admin: customer and admin account management,
+ * transaction lookup, error logs, support contact and dashboard stats.
+ * Every call requires an active admin or super admin. Rules for who may manage whom are in
+ * {@link #canManage}.
+ */
 @Slf4j
 @RestController
 @RequestMapping("/api/admin")
@@ -86,7 +92,7 @@ public class AdminController {
         boolean phoneTaken = userRepository.findByPhoneAndRole(phone, "ADMIN").filter(x -> !x.getId().equals(me.getId())).isPresent()
                 || userRepository.findByPhoneAndRole(phone, "SUPER_ADMIN").filter(x -> !x.getId().equals(me.getId())).isPresent();
         if (phoneTaken) throw new IllegalArgumentException("Phone number already registered");
-        if (userRepository.findByUsername(username).filter(x -> !x.getId().equals(me.getId())).isPresent()) {
+        if (userRepository.findByUsernameInGroupOf(username, me.getRole()).filter(x -> !x.getId().equals(me.getId())).isPresent()) {
             throw new IllegalArgumentException("Username already in use");
         }
         boolean emailChanged = !email.equalsIgnoreCase(me.getEmail());
@@ -109,7 +115,7 @@ public class AdminController {
         return ResponseEntity.ok(AdminUserResponse.from(me));
     }
 
-    // ===== ADMIN IN-APP NOTIFICATIONS =====
+    /** Sends an in-app notification (and a push) to the chosen customers. Admin accounts cannot be targeted. */
     @PostMapping("/notifications")
     public ResponseEntity<List<NotificationResponse>> sendInAppNotification(
             @Valid @RequestBody AdminNotificationRequest request) {
@@ -162,9 +168,7 @@ public class AdminController {
         return ResponseEntity.ok(notifications);
     }
 
-    // ===== USERS =====
-    // Same JSON shape as before. The role filter and ordering now happen in SQL
-    // (idx_users_role_created_at) instead of loading every account and filtering in Java.
+    // Lists customers, newest first. The role filter and ordering run in SQL (idx_users_role_created_at).
     // Optional ?limit= (default 5000, max 10000) and ?page= (0-based) for larger user bases.
     @GetMapping("/users")
     public ResponseEntity<List<AdminUserResponse>> listUsers(
@@ -227,12 +231,11 @@ public class AdminController {
         return ResponseEntity.ok(AdminUserResponse.from(updated));
     }
 
-    // ===== ADMIN MANAGEMENT =====
     @GetMapping("/admins")
     public ResponseEntity<List<AdminUserResponse>> listAdmins() {
         User currentUser = getCurrentUser();
         validateSuperAdmin(currentUser);
-        // Only the admin rows are read (the old findAll() loaded every customer into memory).
+        // Reads only admin rows, so customer accounts are never loaded.
         PageRequest firstPage = PageRequest.of(0, 200, Sort.by(Sort.Direction.DESC, "createdAt"));
         List<User> admins = new java.util.ArrayList<>(userRepository.findByRole("SUPER_ADMIN", firstPage));
         admins.addAll(userRepository.findByRole("ADMIN", firstPage));
@@ -265,6 +268,11 @@ public class AdminController {
             throw new IllegalArgumentException("Email already registered");
         }
 
+        String username = request.getUsername().trim();
+        if (userRepository.findByUsernameInGroupOf(username, role).isPresent()) {
+            throw new IllegalArgumentException("Username already in use");
+        }
+
         String phone = request.getPhone().trim();
 
         boolean adminPhoneExists =
@@ -282,7 +290,8 @@ public class AdminController {
                 .email(email)
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .fullName(request.getFullName())
-                .username(request.getUsername())
+                .username(username)
+                .deniedSections("ADMIN".equals(role) ? "send-abroad" : "")
                 .accountNumber(accountNumberGenerator.generate())
                 .active(true)
                 .emailVerified(false)
@@ -318,7 +327,7 @@ public class AdminController {
         boolean phoneTaken = userRepository.findByPhoneAndRole(phone, "ADMIN").filter(x -> !x.getId().equals(target.getId())).isPresent()
                 || userRepository.findByPhoneAndRole(phone, "SUPER_ADMIN").filter(x -> !x.getId().equals(target.getId())).isPresent();
         if (phoneTaken) throw new IllegalArgumentException("Phone number already registered");
-        if (userRepository.findByUsername(username).filter(x -> !x.getId().equals(target.getId())).isPresent()) {
+        if (userRepository.findByUsernameInGroupOf(username, target.getRole()).filter(x -> !x.getId().equals(target.getId())).isPresent()) {
             throw new IllegalArgumentException("Username already in use");
         }
         String newPin = request.getNewPin() == null ? "" : request.getNewPin().trim();
@@ -472,7 +481,6 @@ public class AdminController {
         return ResponseEntity.ok(AdminUserResponse.from(target));
     }
 
-    // ===== EMAIL VERIFICATION =====
     @PutMapping("/users/{userId}/verify-email")
     public ResponseEntity<AdminUserResponse> verifyUserEmail(@PathVariable UUID userId) {
         User currentUser = getCurrentUser();
@@ -486,9 +494,8 @@ public class AdminController {
             target.setEmailVerified(true);
             userRepository.save(target);
             log.info("Admin {} manually verified email for {}", currentUser.getEmail(), target.getEmail());
-            // Same welcome email a user gets from verifying themselves via OTP
-            // (AuthService.confirmEmail) - only for regular users, since an admin
-            // account being verified isn't a new-customer "welcome" moment.
+            // Customers get the same welcome email as when they verify by OTP (AuthService.confirmEmail).
+            // Admin accounts do not, because they are not new customers.
             if ("USER".equals(target.getRole())) {
                 emailService.sendWelcomeEmail(target);
             }
@@ -496,7 +503,7 @@ public class AdminController {
         return ResponseEntity.ok(AdminUserResponse.from(target));
     }
 
-    // ===== PIN MANAGEMENT =====
+    /** Sets the signed-in admin's 4-digit PIN. Needs the current account password. */
     @PostMapping("/pin")
     public ResponseEntity<Void> setAdminPin(@RequestBody SetPinRequest request) {
         User currentUser = getCurrentUser();
@@ -512,10 +519,14 @@ public class AdminController {
         currentUser.setPinHash(hashedPin);
         currentUser.setPinAttempts(0);
         userRepository.save(currentUser);
-        log.info("✅ PIN updated for admin: {}", currentUser.getEmail());
+        log.info("PIN updated for admin: {}", currentUser.getEmail());
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * Checks the admin's PIN. Result is given in the status code and the X-Reason header:
+     * 403 PIN_NOT_SET, 403 WRONG_PIN, or 429 PIN_DISABLED once two or more attempts have failed.
+     */
     @PostMapping("/verify-pin")
     public ResponseEntity<Void> verifyAdminPin(@RequestBody VerifyPinRequest request) {
         User currentUser = getCurrentUser();
@@ -544,12 +555,10 @@ public class AdminController {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).header("X-Reason", "WRONG_PIN").build();
     }
 
-    // ===== TRANSACTIONS =====
-    // Same JSON shape as before, but bounded: the old version loaded EVERY transaction ever
-    // made (DISTINCT + full sort, ~580 ms and 20 MB of temp disk at 200k rows) on each call.
-    // Newest 1000 by default; ?limit= (max 5000) and ?page= (0-based) to go further back.
-    // Older records remain reachable through /transactions/lookup/{idOrCode} and, once
-    // archived, through /transactions/archive/{code} (see TransactionArchiveJob).
+    // Returns the newest 1000 transactions by default, so the call stays fast on a large table.
+    // ?limit= (max 5000) and ?page= (0-based) go further back. Older records are still reachable
+    // through /transactions/lookup/{identifier} and, once archived, /transactions/archive/{code}
+    // (see TransactionArchiveJob).
     @GetMapping("/transactions")
     public ResponseEntity<List<AdminTransactionResponse>> listTransactions(
             @RequestParam(required = false) Integer limit,
@@ -562,8 +571,8 @@ public class AdminController {
         return ResponseEntity.ok(transactions.stream().map(AdminTransactionResponse::from).toList());
     }
 
-    // A transaction the "normal" list no longer shows because TransactionArchiveJob moved
-    // it out. Nothing is ever deleted, so this always finds it if the code is correct.
+    // Finds a transaction that TransactionArchiveJob moved out of the main list.
+    // Archiving never deletes records, so a correct code is always found.
     @GetMapping("/transactions/archive/{code}")
     public ResponseEntity<AdminTransactionResponse> findArchivedTransaction(@PathVariable String code) {
         validateAdmin();
@@ -601,10 +610,8 @@ public class AdminController {
         return ResponseEntity.ok(AdminTransactionResponse.from(transaction, owner));
     }
 
-    // ===== ERROR LOGS (with POST) =====
-    // ?since=<ISO instant> switches this into a live-poll query: only errors newer than
-    // that timestamp are returned, so the admin Errors tab can refresh every few seconds
-    // without re-downloading everything it already has. Without ?since, behaves as before.
+    // With ?since=<ISO instant> only errors newer than that time are returned, so the admin Errors tab
+    // can poll every few seconds without downloading everything again. Without it, the latest errors are returned.
     @GetMapping("/errors")
     public ResponseEntity<List<AdminErrorLogResponse>> listErrors(
             @RequestParam(required = false) Integer limit,
@@ -643,8 +650,8 @@ public class AdminController {
     @PostMapping("/errors")
     public ResponseEntity<Void> reportError(@RequestBody ErrorReportRequest request) {
         validateAdmin();
-        // This endpoint IS the admin app's own error channel, so sourceApp is always
-        // "admin" here regardless of what the request body says.
+        // This is the admin app's own error channel, so sourceApp is always "admin"
+        // whatever the request body says.
         ErrorLog errorLog = ErrorLog.builder()
                 .userId(getCurrentUser().getId())
                 .errorType(request.getErrorType())
@@ -678,7 +685,6 @@ public class AdminController {
         return ResponseEntity.noContent().build();
     }
 
-    // ===== SUPPORT =====
     @GetMapping("/support/whatsapp")
     public ResponseEntity<SupportWhatsAppResponse> getSupportWhatsApp() {
         validateAdmin();
@@ -693,14 +699,12 @@ public class AdminController {
         return ResponseEntity.noContent().build();
     }
 
-    // ===== STATS =====
     @GetMapping("/stats")
     public ResponseEntity<AdminStatsResponse> getStats() {
         validateAdmin();
         return ResponseEntity.ok(adminService.getStats());
     }
 
-    // ===== DTOs =====
     @Data
     public static class AdminNotificationRequest {
         @NotEmpty(message = "At least one user is required")
@@ -798,7 +802,7 @@ public class AdminController {
         private String pin;
     }
 
-    // ===== VALIDATION =====
+    /** Loads the signed-in account from the security context; the principal is the user id. */
     private User getCurrentUser() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated()) {
@@ -809,6 +813,7 @@ public class AdminController {
                 .orElseThrow(() -> new SecurityException("User not found"));
     }
 
+    /** Allows admins and super admins only. The account must be active; a locked admin is blocked, a locked super admin is not. */
     private void validateAdmin() {
         User user = getCurrentUser();
         String role = user.getRole();
@@ -819,7 +824,11 @@ public class AdminController {
         if (user.isLocked() && !"SUPER_ADMIN".equals(role)) throw new SecurityException("Admin account is locked. Complete recovery or ask a super admin to unlock it.");
     }
 
-    /** Can this signed-in admin control (lock, deactivate, edit, reset) the target account? Never the account itself. */
+    /**
+     * Whether the signed-in admin may control (lock, deactivate, edit, reset) the target account. Never the admin's own account.
+     * Any admin can manage customers, a super admin can manage admins, and only the main super admin
+     * can manage other super admins (but not itself).
+     */
     private boolean canManage(User current, User target) {
         if (current == null || target == null || current.getId().equals(target.getId())) return false;
         if ("USER".equals(target.getRole())) return true;
@@ -830,10 +839,12 @@ public class AdminController {
         return false;
     }
 
+    /** A super admin may edit their own contact details even though canManage refuses their own account. */
     private boolean isOwnSuperAdminAccount(User current, User target) {
         return current != null && target != null && current.getId().equals(target.getId()) && "SUPER_ADMIN".equals(current.getRole());
     }
 
+    /** Throws AdminAccessException with the reason when canManage is false. */
     private void requireManage(User current, User target) {
         if (canManage(current, target)) return;
         if ("SUPER_ADMIN".equals(target.getRole()) && target.isMainAdmin()) {

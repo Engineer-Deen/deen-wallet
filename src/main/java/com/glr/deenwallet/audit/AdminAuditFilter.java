@@ -83,7 +83,7 @@ public class AdminAuditFilter extends OncePerRequestFilter {
             "/api/admin/auth/refresh", "/api/admin/auth/recovery/send-otp", "/api/admin/auth/forgot",
             "/api/admin/auth/reset", "/api/admin/verify-pin", "/api/admin/mail",
             "/api/admin/my-notifications", "/api/admin/device-token", "/api/admin/notifications/read",
-            // opening the app lock screen is not a change; money-safety logs itself with the amounts
+            // Unlocking the app is not a change; money safety settings are logged by their own service with amounts.
             "/api/admin/passkeys/unlock", "/api/admin/passkeys/register/options", "/api/admin/safety");
 
     private final AuditService audit;
@@ -108,6 +108,7 @@ public class AdminAuditFilter extends OncePerRequestFilter {
         return "POST".equals(m) && p.startsWith("/api/admin/errors");
     }
 
+    /** Lets the request run first, then records it only if it succeeded. A failure to record never breaks the request. */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
@@ -140,55 +141,49 @@ public class AdminAuditFilter extends OncePerRequestFilter {
             actor = userByEmail(text(body, "email"));
         }
         if (actor == null) return;                       // nobody to attribute it to
-        if (matched == null) return;                     // only actions with a clear rule are written, never a vague "Made a change"
+        if (matched == null) return;                     // only actions with a clear rule are recorded
         if (!"ADMIN".equals(actor.getRole()) && !"SUPER_ADMIN".equals(actor.getRole())) return;
 
-        String category = "SYSTEM";
-        String action = "OTHER";
-        String summary = "Made a change";
+        String category = matched.category();
+        String action = matched.action();
+        String summary = matched.summary();
         String detail = null;
         UUID targetId = null;
         String targetName = null;
-
-        if (matched != null) {
-            category = matched.category();
-            action = matched.action();
-            summary = matched.summary();
-            detail = null;
-            if (m != null && m.groupCount() >= 1 && m.group(1) != null && m.group(1).length() == 36) {
-                targetId = UUID.fromString(m.group(1));
-                User t = users.findById(targetId).orElse(null);
-                if (t != null) targetName = t.getFullName();
-            }
-            switch (action) {
-                case "USER_TOGGLE" -> {
-                    if (body != null && body.has("active")) {
-                        summary = body.path("active").asBoolean() ? "Activated a user account" : "Deactivated a user account";
-                    }
-                }
-                case "ADMIN_ACCESS" -> {
-                    java.util.List<String> names = new java.util.ArrayList<>();
-                    if (body != null && body.path("denied").isArray()) {
-                        for (JsonNode d : body.path("denied")) {
-                            String label = com.glr.deenwallet.admin.AdminSections.LABELS.get(d.asText());
-                            if (label != null) names.add(label);
-                        }
-                    }
-                    detail = names.isEmpty() ? "Can open everything" : "Cannot open: " + String.join(", ", names);
-                }
-                case "ADMIN_CREATE", "SUPER_CREATE" -> {
-                    targetName = firstNonBlank(text(body, "fullName"), text(body, "email"));
-                    detail = text(body, "email");
-                }
-                case "NOTIFICATION" -> {
-                    String title = text(body, "title");
-                    int n = body != null && body.path("userIds").isArray() ? body.path("userIds").size() : 0;
-                    detail = (title == null ? "" : "\"" + title + "\"") + (n > 0 ? " to " + n + " user(s)" : "");
-                }
-                case "WHATSAPP" -> detail = text(body, "whatsappNumber");
-                default -> { }
-            }
+        if (m != null && m.groupCount() >= 1 && m.group(1) != null && m.group(1).length() == 36) {
+            targetId = UUID.fromString(m.group(1));
+            User t = users.findById(targetId).orElse(null);
+            if (t != null) targetName = t.getFullName();
         }
+        switch (action) {
+            case "USER_TOGGLE" -> {
+                if (body != null && body.has("active")) {
+                    summary = body.path("active").asBoolean() ? "Activated a user account" : "Deactivated a user account";
+                }
+            }
+            case "ADMIN_ACCESS" -> {
+                java.util.List<String> names = new java.util.ArrayList<>();
+                if (body != null && body.path("denied").isArray()) {
+                    for (JsonNode d : body.path("denied")) {
+                        String label = com.glr.deenwallet.admin.AdminSections.LABELS.get(d.asText());
+                        if (label != null) names.add(label);
+                    }
+                }
+                detail = names.isEmpty() ? "Can open everything" : "Cannot open: " + String.join(", ", names);
+            }
+            case "ADMIN_CREATE", "SUPER_CREATE" -> {
+                targetName = firstNonBlank(text(body, "fullName"), text(body, "email"));
+                detail = text(body, "email");
+            }
+            case "NOTIFICATION" -> {
+                String title = text(body, "title");
+                int n = body != null && body.path("userIds").isArray() ? body.path("userIds").size() : 0;
+                detail = (title == null ? "" : "\"" + title + "\"") + (n > 0 ? " to " + n + " user(s)" : "");
+            }
+            case "WHATSAPP" -> detail = text(body, "whatsappNumber");
+            default -> { }
+        }
+    
         Object nameAttr = req.getAttribute("auditTargetName");
         if (nameAttr instanceof String s && !s.isBlank()) targetName = s;
         audit.record(actor.getId(), actor.getFullName(), actor.getEmail(), category, action, summary, targetId,

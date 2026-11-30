@@ -19,6 +19,7 @@ import java.util.regex.Pattern;
 @Service
 public class AgentReportService {
 
+    /** Machine names are limited to a safe set of characters because they are shown in the admin app and in alerts. */
     private static final Pattern NAME = Pattern.compile("^[A-Za-z0-9 ._-]{1,40}$");
     private static final int MAX_MACHINES = 10;
 
@@ -39,6 +40,7 @@ public class AgentReportService {
     /** Security-update count last alerted for each machine (absent = nothing sent yet). */
     private final ConcurrentHashMap<String, Integer> secAlerted = new ConcurrentHashMap<>();
 
+    /** Reads the number of pending security updates from the task titles, for example "3 security updates". Returns 0 if none. */
     private static int securityCount(Object tasks) {
         try {
             if (tasks instanceof List<?> l) {
@@ -53,6 +55,7 @@ public class AgentReportService {
         return 0;
     }
 
+    /** Alerts admins only when the security update count for a machine changes, and again when it returns to zero. */
     private void updateAlert(String name, Object tasks) {
         try {
             if (alerts == null) return;
@@ -76,6 +79,7 @@ public class AgentReportService {
         return token != null && token.trim().length() >= 16;
     }
 
+    /** Compares the token in constant time. */
     public boolean tokenOk(String given) {
         if (!enabled() || given == null) return false;
         return MessageDigest.isEqual(token.trim().getBytes(StandardCharsets.UTF_8), given.trim().getBytes(StandardCharsets.UTF_8));
@@ -92,6 +96,7 @@ public class AgentReportService {
         e.ip = ip;
         machines.put(name, e);
         updateAlert(name, report.get("tasks"));
+        // Forget machines that have not reported for 30 days.
         long cutoff = System.currentTimeMillis() - 30L * 24 * 3600 * 1000;
         machines.values().removeIf(x -> x.at < cutoff);
         return null;
@@ -106,6 +111,7 @@ public class AgentReportService {
             m.put("name", en.getKey());
             long age = Math.max(0, (now - e.at) / 1000L);
             m.put("ageSeconds", age);
+            // A machine counts as online if it reported within the last 150 seconds.
             m.put("online", age < 150);
             m.put("lastReport", Instant.ofEpochMilli(e.at).toString());
             m.put("fromIp", e.ip);

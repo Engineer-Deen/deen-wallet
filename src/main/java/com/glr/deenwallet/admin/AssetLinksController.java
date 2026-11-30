@@ -11,9 +11,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * /.well-known/assetlinks.json: lets Android trust that the DeenWallet apps may use passkeys for this website.
- * Put the apps' signing-certificate fingerprints in the env file: ANDROID_APP_SHA256 (comma list, AA:BB:... form)
- * and optionally ANDROID_APP_PACKAGES (default com.deenwallapp.admin).
+ * Serves /.well-known/assetlinks.json, which lets Android trust that the DeenWallet apps may use passkeys for this website.
+ * The signing-certificate fingerprints come from the env variable ANDROID_APP_SHA256 (comma list, AA:BB:... form).
+ * The package names come from ANDROID_APP_PACKAGES (default com.deenwallapp.admin). Without fingerprints the list is empty.
  */
 @RestController
 public class AssetLinksController {

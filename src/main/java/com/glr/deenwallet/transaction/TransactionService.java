@@ -39,6 +39,11 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+/**
+ * Core of the money flow for customer transfers (mobile money, bank, WAEC pins, payment links, withdrawals):
+ * starting a transfer, confirming payment, paying out, failed payout recovery and refunds. Amounts are in minor
+ * units (100 = SLE 1.00). Used by the customer and admin controllers, the webhooks and the schedulers.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -69,8 +74,10 @@ public class TransactionService {
     private final WaecPricing waecPricing;
     private final com.glr.deenwallet.kyc.KycLimitService kycLimits;
     private final com.glr.deenwallet.safety.MoneySafetyService safety;
+    private final com.glr.deenwallet.userwallet.UserWalletService userWallet;
+    private final com.glr.deenwallet.userwallet.WalletSweepService sweeps;
 
-    // ---- Abuse / velocity limits. SET THESE TO YOUR REAL COMPLIANCE LIMITS BEFORE LAUNCH. ----
+    // Abuse and velocity limits for starting transfers. The daily cap is in minor units.
     private static final int MAX_PENDING_PER_USER = 3;
     private static final int MAX_INITIATIONS_PER_HOUR = 20;
     private static final long MAX_DAILY_AMOUNT_MINOR = 20_000_000L; // SLE 200,000.00 per rolling 24h
@@ -84,9 +91,6 @@ public class TransactionService {
     static { for (int i = 0; i < USER_LOCKS.length; i++) USER_LOCKS[i] = new Object(); }
     private static Object userLock(UUID id) { return USER_LOCKS[id.hashCode() & 63]; }
 
-    // ==============================================================
-    // INITIATION GUARDS (account state, providers, spam, velocity, double-tap)
-    // ==============================================================
     private void requireUsableUser(UUID userId) {
         safety.requireOpenForCustomers();
         User user = userRepository.findById(userId)
@@ -141,9 +145,6 @@ public class TransactionService {
         }
     }
 
-    // ==============================================================
-    // ✅ GENERATE TRANSACTION CODE
-    // ==============================================================
     public String generateTransactionCode() {
         String date = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd"));
         // Always the same shape and length: DW- + 8 digits (date) + - + 8 random characters = 20 characters.
@@ -164,24 +165,41 @@ public class TransactionService {
         return sb.toString();
     }
 
-    // ==============================================================
-    // ✅ INITIATE TRANSACTION - FIXED (Saves only ONCE)
-    // ==============================================================
-    // Deliberately NOT @Transactional. The two Monime calls are slow network I/O; wrapping
-    // them in one transaction held a DB connection (pool of 30) for the whole round trip,
-    // so a slow Monime could starve login, listing and polling for everyone.
-    // Each database step below is its own short transaction.
+    /**
+     * Starts a mobile money transfer. Deliberately NOT @Transactional: the two Monime calls are slow network I/O,
+     * and holding a database connection (the pool is small) for the whole round trip could starve login, listing
+     * and polling for everyone. Each database step below is its own short transaction.
+     */
     public TransactionResponse initiate(UUID userId, InitiateTransactionRequest request, String idempotencyKey) {
+        return initiate(userId, request, idempotencyKey, false);
+    }
+
+    /** Same transfer, paid from the customer's DeenWallet balance instead of a phone number. */
+    public TransactionResponse initiateFromWallet(UUID userId, InitiateTransactionRequest request) {
+        requireWalletSpending();
+        request.setSourceProviderId(WALLET_PROVIDER);
+        request.setSourcePhone(WALLET_MARKER);
+        return initiate(userId, request, null, true);
+    }
+
+    private TransactionResponse initiate(UUID userId, InitiateTransactionRequest request, String idempotencyKey, boolean wallet) {
         requireUsableUser(userId);
-        requireKnownProvider(request.getSourceProviderId());
+        if (!wallet) {   // paid with a USSD code that any Orange Money / Africell Money number can dial: nobody is asked for a number
+            request.setSourceProviderId(PAYER_UNKNOWN_PROVIDER);
+            request.setSourcePhone(PAYER_UNKNOWN_PHONE);
+        }
         requireKnownProvider(request.getDestinationProviderId());
 
         // 1) Provider name lookup: network only, no DB connection held.
         ProviderKycResult kyc = monimeClient.getProviderKyc(
                 request.getDestinationProviderId(), request.getDestinationPhone());
+        if (wallet && (kyc == null || kyc.account() == null)) {
+            // Money is taken from the balance at once, so the number must be known to exist before anything is taken.
+            throw new IllegalArgumentException("We could not verify that mobile money number. Please check it and try again.");
+        }
 
         long minorUnits = toMinorUnits(request.getAmount());
-        ConversionFee fee = ConversionFee.calculate(minorUnits);
+        ConversionFee fee = wallet ? walletFee(ConversionFee.calculate(minorUnits)) : ConversionFee.calculate(minorUnits);
         Money collectAmount = new Money("SLE", fee.totalChargedValue());
         String transactionCode = generateTransactionCode();
 
@@ -209,6 +227,7 @@ public class TransactionService {
                                 .transactionCode(transactionCode)
                                 .build());
         if (saved.getMonimePaymentCodeId() != null) return TransactionResponse.from(saved); // idempotent replay
+        if (wallet) return payFromWallet(saved);
         final UUID transactionId = saved.getId();
 
         // 3) Payment code creation: network only. If it fails, remove the row so a failed
@@ -218,7 +237,7 @@ public class TransactionService {
             paymentCode = monimeClient.createPaymentCode(CreatePaymentCodeRequest.oneTime(
                     "DeenWallet Transfer conversion",
                     collectAmount,
-                    request.getSourcePhone(),
+                    null,
                     transactionId.toString()), "paycode-" + transactionId);
         } catch (RuntimeException e) {
             transactionTemplate.executeWithoutResult(status -> transactionRepository.deleteById(transactionId));
@@ -245,8 +264,23 @@ public class TransactionService {
      * created here; it is created only after Monime reports payment_code.processed.
      */
     public TransactionResponse initiateBankTransfer(UUID userId, BankTransferRequest request) {
+        return initiateBankTransfer(userId, request, false);
+    }
+
+    /** Same bank transfer, paid from the customer's DeenWallet balance instead of a phone number. */
+    public TransactionResponse initiateBankTransferFromWallet(UUID userId, BankTransferRequest request) {
+        requireWalletSpending();
+        request.setSourceProviderId(WALLET_PROVIDER);
+        request.setSourcePhone(WALLET_MARKER);
+        return initiateBankTransfer(userId, request, true);
+    }
+
+    private TransactionResponse initiateBankTransfer(UUID userId, BankTransferRequest request, boolean wallet) {
         requireUsableUser(userId);
-        requireKnownProvider(request.getSourceProviderId());
+        if (!wallet) {   // paid with a USSD code that any Orange Money / Africell Money number can dial: nobody is asked for a number
+            request.setSourceProviderId(PAYER_UNKNOWN_PROVIDER);
+            request.setSourcePhone(PAYER_UNKNOWN_PHONE);
+        }
         String accountNumber = BankTransferService.normalizeAccountNumber(request.getBankAccountNumber());
         var bank = bankTransferService.findAvailableBank(request.getBankProviderId());
         String holderName;
@@ -282,7 +316,7 @@ public class TransactionService {
         }
 
         long minorUnits = toMinorUnits(request.getAmount());
-        ConversionFee fee = ConversionFee.calculate(minorUnits);
+        ConversionFee fee = wallet ? walletFee(ConversionFee.calculate(minorUnits)) : ConversionFee.calculate(minorUnits);
         Money collectAmount = new Money("SLE", fee.totalChargedValue());
         String transactionCode = generateTransactionCode();
 
@@ -314,18 +348,16 @@ public class TransactionService {
                                 .transactionCode(transactionCode)
                                 .build());
         if (saved.getMonimePaymentCodeId() != null) return TransactionResponse.from(saved); // idempotent replay
+        if (wallet) return payFromWallet(saved);
         final UUID transactionId = saved.getId();
 
         final PaymentCodeResult paymentCode;
         try {
-            // Monime rejects a payment code that sets BOTH authorizedProviders and
-            // authorizedPhoneNumber ("A payment provider must not be set when a paying
-            // phone number is specified"). The phone number alone already identifies the
-            // payer, so use the same phone-only request as the mobile-money flow.
+            // No paying number and no provider is set, so the code can be dialled from any Orange Money or Africell Money number.
             paymentCode = monimeClient.createPaymentCode(CreatePaymentCodeRequest.oneTime(
                     "DeenWallet Transfer bank transfer",
                     collectAmount,
-                    request.getSourcePhone(),
+                    null,
                     transactionId.toString()), "paycode-" + transactionId);
         } catch (RuntimeException e) {
             transactionTemplate.executeWithoutResult(status -> transactionRepository.deleteById(transactionId));
@@ -353,8 +385,23 @@ public class TransactionService {
      * payment_code.processed (see completeWaecPurchase).
      */
     public TransactionResponse initiateWaecPurchase(UUID userId, WaecPurchaseRequest request) {
+        return initiateWaecPurchase(userId, request, false);
+    }
+
+    /** Same pin purchase, paid from the customer's DeenWallet balance instead of a phone number. */
+    public TransactionResponse initiateWaecPurchaseFromWallet(UUID userId, WaecPurchaseRequest request) {
+        requireWalletSpending();
+        request.setSourceProviderId(WALLET_PROVIDER);
+        request.setSourcePhone(WALLET_MARKER);
+        return initiateWaecPurchase(userId, request, true);
+    }
+
+    private TransactionResponse initiateWaecPurchase(UUID userId, WaecPurchaseRequest request, boolean wallet) {
         requireUsableUser(userId);
-        requireKnownProvider(request.getSourceProviderId());
+        if (!wallet) {   // paid with a USSD code that any Orange Money / Africell Money number can dial: nobody is asked for a number
+            request.setSourceProviderId(PAYER_UNKNOWN_PROVIDER);
+            request.setSourcePhone(PAYER_UNKNOWN_PHONE);
+        }
         if (request.getDeliveryChannel() != null && !request.getDeliveryChannel().isBlank()
                 && !"EMAIL".equalsIgnoreCase(request.getDeliveryChannel())) {
             throw new IllegalArgumentException("Delivery by phone number is coming soon. Please use email.");
@@ -363,7 +410,7 @@ public class TransactionService {
         User buyer = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
         String deliveryEmail = waecPricing.resolveDeliveryEmail(request.getDeliveryEmail(), buyer.getEmail());
-        WaecPricing.Quote quote = waecPricing.quote(quantity);
+        WaecPricing.Quote quote = wallet ? waecPricing.walletQuote(quantity) : waecPricing.quote(quantity);   // from the balance: the pin price only
 
         if (!waecPinService.isOperational()) {
             throw new IllegalStateException("WAEC pin sales are temporarily unavailable. Please try again later.");
@@ -405,13 +452,15 @@ public class TransactionService {
             throw e;
         }
 
+        if (wallet) return payFromWallet(saved);
+
         final PaymentCodeResult paymentCode;
         try {
             // WAEC pin money is collected into its own Monime account (when one is configured).
             paymentCode = monimeClient.createPaymentCode(CreatePaymentCodeRequest.oneTime(
                     "DeenWallet Transfer WAEC result pin",
                     collectAmount,
-                    request.getSourcePhone(),
+                    null,
                     transactionId.toString()).withFinancialAccount(monimeProperties.waecFinancialAccountId()),
                     "paycode-" + transactionId);
         } catch (RuntimeException e) {
@@ -450,11 +499,28 @@ public class TransactionService {
         WaecFulfillmentService.Outcome outcome = waecFulfillmentService.fulfill(transaction);
         if (outcome == WaecFulfillmentService.Outcome.OUT_OF_STOCK) {
             moveToPayoutFailed(transaction,
-                    "WAEC pins are temporarily out of stock. Your payment is safe: support will send your pin or refund you.");
+                    "The WAEC service is temporarily unavailable. Your payment is safe: support will send your pin or refund you.");
             return;
         }
         transaction.setStatus(TransactionStatus.COMPLETED);
         transactionRepository.save(transaction);
+        if (isWalletFunded(transaction)) {   // bought from the balance: the pin money goes to the WAEC account, any fee to the main account
+            sweeps.accrue("waec-" + transaction.getId(), com.glr.deenwallet.userwallet.WalletSweepService.WAEC, transaction.getAmountValue(), "WAEC result pin");
+            sweeps.accrue("waecfee-" + transaction.getId(), com.glr.deenwallet.userwallet.WalletSweepService.MAIN, transaction.getFeeValue(), "WAEC pin fee");
+        }
+    }
+
+    /**
+     * A payment link that pays into the owner's DeenWallet balance: the money already sits in the wallet account, so there is no payout.
+     * Credits the balance and finishes the payment. Runs inside the caller's transaction (credit and "completed" commit together).
+     */
+    private void completeWalletReceive(Transaction transaction) {
+        String from = transaction.getPayerName() == null || transaction.getPayerName().isBlank() ? "" : " from " + transaction.getPayerName().trim();
+        boolean first = userWallet.creditFromLink(transaction.getUserId(), transaction.getId(), transaction.getAmountValue(), "Payment link" + from);
+        transaction.setStatus(TransactionStatus.COMPLETED);
+        transactionRepository.save(transaction);
+        sweeps.accrue("wlfee-" + transaction.getId(), com.glr.deenwallet.userwallet.WalletSweepService.MAIN, transaction.getFeeValue(), "Payment link fee");   // the payer paid it on top; it is ours, not the balance
+        if (first) notifyLinkReceived(transaction);
     }
 
     public List<Transaction> listForUser(UUID userId) {
@@ -485,14 +551,14 @@ public class TransactionService {
 
     /**
      * While the customer is watching a transfer that is being sent out, ask the payment provider about the payout
-     * (at most once every 4 seconds per payout, in the background) so "Delivered" shows within seconds even when the
+     * (at most once every 2 seconds per payout, in the background) so "Delivered" shows within seconds even when the
      * provider's notice is late. It uses the same safe check as the 2-minute catch-up job.
      */
     private void nudgePayoutCheck(String payoutId) {
         long now = System.currentTimeMillis();
         if (PAYOUT_NUDGED.size() > 2000) PAYOUT_NUDGED.clear();
         Long last = PAYOUT_NUDGED.get(payoutId);
-        if (last != null && now - last < 4000) return;
+        if (last != null && now - last < 2000) return;
         PAYOUT_NUDGED.put(payoutId, now);
         try {
             PAYOUT_NUDGE_POOL.execute(() -> {
@@ -507,24 +573,23 @@ public class TransactionService {
         }
     }
 
-    // ==============================================================
-    // PAYMENT LINKS. A guest pays a link; the row is an ordinary transaction owned by the link's owner, so the whole
+    // Payment links: a guest pays a link and the row is an ordinary transaction owned by the link's owner, so the
     // existing flow (payment confirmation, payout, reconciliation, refunds, failed-payout tools) applies unchanged.
-    // ==============================================================
     private static final int MAX_AWAITING_PER_LINK = 10;
     private static final int MAX_AWAITING_PER_PAYER = 3;
 
     /**
-     * Starts one guest payment: saves the row, asks the payment provider for a one-time USSD code locked to the payer's
-     * phone, and returns the row with the code. Deliberately not @Transactional (the provider call is slow network I/O).
+     * Starts one guest payment: saves the row, asks the payment provider for a one-time USSD code that any Orange Money or
+     * Africell Money number can dial, and returns the row with the code. Deliberately not @Transactional (the provider call is slow network I/O).
      */
     public Transaction initiateForPaymentLink(PaymentLinkPayment p) {
         requireUsableUser(p.ownerId());
-        requireKnownProvider(p.payerProviderId());
-        final TransactionServiceType type = p.bank() ? TransactionServiceType.BANK_TRANSFER : TransactionServiceType.MOBILE_MONEY;
+        if (p.wallet() && !userWallet.canSpend()) throw new IllegalStateException("Getting paid into a DeenWallet balance is not available right now.");
+        final TransactionServiceType type = p.wallet() ? TransactionServiceType.WALLET_RECEIVE
+                : p.bank() ? TransactionServiceType.BANK_TRANSFER : TransactionServiceType.MOBILE_MONEY;
         final long minorUnits = p.amountMinor();
         if (minorUnits < 100) throw new IllegalArgumentException("Amount must be at least 1.00");
-        final ConversionFee fee = ConversionFee.calculate(minorUnits);
+        final ConversionFee fee = ConversionFee.linkMobile(minorUnits, p.wallet());   // USSD / mobile money on a link: 2% (card keeps 3%)
         final Money collectAmount = new Money("SLE", fee.totalChargedValue());
         final String transactionCode = generateTransactionCode();
 
@@ -570,8 +635,8 @@ public class TransactionService {
                         .sourceProviderId(p.payerProviderId())
                         .sourcePhone(p.payerPhone())
                         .serviceType(type)
-                        .destinationProviderId(p.bank() ? null : p.destProviderId())
-                        .destinationPhone(p.bank() ? null : p.destAccount())
+                        .destinationProviderId(p.bank() || p.wallet() ? null : p.destProviderId())
+                        .destinationPhone(p.bank() || p.wallet() ? null : p.destAccount())
                         .destinationBankProviderId(p.bank() ? p.destProviderId() : null)
                         .destinationBankName(p.bank() ? p.destBankName() : null)
                         .destinationBankAccountNumber(p.bank() ? p.destAccount() : null)
@@ -592,8 +657,9 @@ public class TransactionService {
             paymentCode = monimeClient.createPaymentCode(CreatePaymentCodeRequest.oneTime(
                     "DeenWallet Transfer payment link",
                     collectAmount,
-                    p.payerPhone(),
-                    transactionId.toString()), "paycode-" + transactionId);
+                    null,   // p.payerPhone() is only this guest's key, never a number to restrict the code to
+                    transactionId.toString()).withFinancialAccount(p.wallet() ? userWallet.walletAccountId() : null),   // a balance link settles into the wallet account
+                    "paycode-" + transactionId);
         } catch (RuntimeException e) {
             transactionTemplate.executeWithoutResult(status -> transactionRepository.deleteById(transactionId));
             throw e;
@@ -625,6 +691,148 @@ public class TransactionService {
     /** True for transfers funded on the provider's hosted checkout page (bank or card) instead of from a phone number. */
     public static boolean isCheckoutWithdrawal(String sourcePhone) {
         return BANK_MARKER.equals(sourcePhone) || CARD_IN_MARKER.equals(sourcePhone);
+    }
+
+    /** Where a wallet-funded transfer's money came from: the customer's DeenWallet balance (no phone number, no provider payment). */
+    public static final String WALLET_MARKER = "WALLET";
+    private static final String WALLET_PROVIDER = "wallet";
+    /** Saved before the transfer id in the payment code column of a wallet-funded transfer: the wallet ledger entry is the proof of payment. */
+    public static final String WALLET_PREFIX = "wb:";
+
+    public static boolean isWalletFunded(Transaction t) {
+        return WALLET_MARKER.equals(t.getSourcePhone());
+    }
+
+    /**
+     * Saved as the paying number / provider of a payment code that is not tied to one phone (WAEC, bank transfer, payment links).
+     * The payment provider only says who paid once the code is paid; recordPayerFromProvider then replaces these with the real
+     * number and provider. A payment link saves PAYER_UNKNOWN_PHONE + ":" + a short key of the guest's browser instead, so two
+     * guests are never mixed up.
+     */
+    public static final String PAYER_UNKNOWN_PHONE = "ANY";
+    public static final String PAYER_UNKNOWN_PROVIDER = "any";
+
+    public static boolean isPayerUnknown(String phone) {
+        return phone != null && (phone.equals(PAYER_UNKNOWN_PHONE) || phone.startsWith(PAYER_UNKNOWN_PHONE + ":"));
+    }
+
+    /** A short stable key for one guest on a payment link: their address plus a random id their browser keeps. */
+    public static String payerKey(String ip, String deviceKey) {
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(
+                    ((ip == null ? "" : ip) + "|" + (deviceKey == null ? "" : deviceKey)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return PAYER_UNKNOWN_PHONE + ":" + java.util.HexFormat.of().formatHex(d, 0, 6);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** +232XXXXXXXX from what the provider reports (232..., +232..., 0... or 8 digits), or null when it is not a Sierra Leone number. */
+    static String normalizePayerMsisdn(String raw) {
+        if (raw == null) return null;
+        String d = raw.replaceAll("\\D", "");
+        if (d.startsWith("232") && d.length() == 11) d = d.substring(3);
+        else if (d.length() == 9 && d.startsWith("0")) d = d.substring(1);
+        return d.length() == 8 ? "+232" + d : null;
+    }
+
+    /**
+     * The payment_code.processed event names the number that paid. Saves it (and its provider) on a transfer made without a
+     * paying number, so refunds, receipts and the activity lists show it. A number that is already known is never changed.
+     */
+    public void recordPayerFromProvider(String paymentCodeId, String providerId, String accountId) {
+        String phone = normalizePayerMsisdn(accountId);
+        if (phone == null) return;
+        String provider = providerId != null && providerId.matches("m1[78]") ? providerId : null;
+        transactionTemplate.executeWithoutResult(st ->
+                transactionRepository.findByMonimePaymentCodeIdForUpdate(paymentCodeId).ifPresent(t -> {
+                    if (!isPayerUnknown(t.getSourcePhone())) return;
+                    t.setSourcePhone(phone);
+                    if (provider != null) t.setSourceProviderId(provider);
+                    transactionRepository.save(t);
+                }));
+    }
+
+    private void requireWalletSpending() {
+        if (!userWallet.canSpend()) {
+            throw new IllegalStateException("Paying from your DeenWallet balance is not available right now.");
+        }
+    }
+
+    /** Paying from the balance: the 1% collection part was already paid when the money was added, so only the other two parts apply. */
+    private static ConversionFee walletFee(ConversionFee f) {
+        long fee = f.deenWalletFeeValue() + f.monimeWithdrawalFeeValue();
+        return new ConversionFee(f.amountValue(), fee, 0L, f.deenWalletFeeValue(), f.monimeWithdrawalFeeValue(), f.amountValue() + fee);
+    }
+
+    /** What a transfer paid from the balance costs for an amount (used by the fee preview). */
+    public static ConversionFee walletFeeFor(long amountMinor) {
+        return walletFee(ConversionFee.calculate(amountMinor));
+    }
+
+    private static String walletNote(Transaction t) {
+        if (t.getServiceType() == TransactionServiceType.WAEC_RESULT_PIN) return "WAEC Result Pin";
+        if (t.getServiceType() == TransactionServiceType.BANK_TRANSFER) return "Bank transfer to " + recipientLabel(t);
+        return "Mobile money to " + recipientLabel(t);
+    }
+
+    private void discardUnpaidWalletTransfer(Transaction saved) {
+        final UUID id = saved.getId();
+        try {
+            transactionTemplate.executeWithoutResult(st -> {
+                if (userWallet.spendExists(id)) return;   // the money WAS taken (an unclear commit): never delete a paid transfer
+                if (saved.getServiceType() == TransactionServiceType.WAEC_RESULT_PIN) waecPinService.deleteOrderAndRelease(id);
+                transactionRepository.deleteById(id);
+            });
+        } catch (RuntimeException e) {
+            log.warn("Could not remove the unpaid wallet transfer {}: {}", id, e.toString());
+        }
+    }
+
+    /**
+     * Takes the money from the customer's DeenWallet balance and hands the transfer to the normal payout path. The debit and the
+     * "paid" mark (payment code "wb:" + id) commit together; if the balance is too low nothing is taken and the saved row is removed.
+     * Not @Transactional on purpose: the payout call is slow network I/O.
+     */
+    private TransactionResponse payFromWallet(Transaction saved) {
+        final UUID id = saved.getId();
+        final String note = walletNote(saved);
+        boolean paid;
+        try {
+            paid = Boolean.TRUE.equals(transactionTemplate.execute(st -> {
+                if (!userWallet.debitForTransaction(saved.getUserId(), id, saved.getTotalChargedValue(), saved.getFeeValue(), note)) return false;
+                Transaction t = transactionRepository.findById(id)
+                        .orElseThrow(() -> new IllegalStateException("Transaction disappeared during initiation"));
+                t.setMonimePaymentCodeId(WALLET_PREFIX + id);
+                transactionRepository.save(t);
+                return true;
+            }));
+        } catch (RuntimeException e) {
+            discardUnpaidWalletTransfer(saved);
+            throw e;
+        }
+        if (!paid) {
+            discardUnpaidWalletTransfer(saved);
+            throw new IllegalArgumentException("Your DeenWallet balance is too low for this. Please add money first.");
+        }
+        userWallet.notifySpend(saved.getUserId(), saved.getTotalChargedValue(), note);
+        try {
+            handlePaymentCodeProcessed(WALLET_PREFIX + id);
+        } catch (RuntimeException e) {
+            // The money is already held and recorded; the scheduler resumes the payout.
+            log.warn("Wallet-funded transfer {} will be completed by the scheduler: {}", saved.getTransactionCode(), e.toString());
+        }
+        return TransactionResponse.from(transactionRepository.findById(id).orElse(saved));
+    }
+
+    /** Which provider account a payout is paid from: the wallet account for wallet-funded transfers, the main account otherwise. */
+    private String payoutSourceAccount(Transaction t) {
+        if (isWalletFunded(t)) {
+            String w = userWallet.walletAccountId();
+            if (w == null || w.isBlank()) throw new IllegalStateException("The DeenWallet account is not set up; the payout will be retried.");
+            return w;
+        }
+        return monimeProperties.defaultFinancialAccountId();
     }
 
     /** A started bank withdrawal: the saved transfer and the provider's bank payment page the user must be sent to. */
@@ -748,7 +956,9 @@ public class TransactionService {
      */
     public CardStart initiateCardForPaymentLink(PaymentLinkPayment p, String returnUrl, String sessionName) {
         requireUsableUser(p.ownerId());
-        final TransactionServiceType type = p.bank() ? TransactionServiceType.BANK_TRANSFER : TransactionServiceType.MOBILE_MONEY;
+        if (p.wallet() && !userWallet.canSpend()) throw new IllegalStateException("Getting paid into a DeenWallet balance is not available right now.");
+        final TransactionServiceType type = p.wallet() ? TransactionServiceType.WALLET_RECEIVE
+                : p.bank() ? TransactionServiceType.BANK_TRANSFER : TransactionServiceType.MOBILE_MONEY;
         final long minorUnits = p.amountMinor();
         if (minorUnits < 100) throw new IllegalArgumentException("Amount must be at least 1.00");
         final ConversionFee fee = ConversionFee.calculate(minorUnits);
@@ -785,8 +995,8 @@ public class TransactionService {
                         .sourceProviderId("card")
                         .sourcePhone("CARD")
                         .serviceType(type)
-                        .destinationProviderId(p.bank() ? null : p.destProviderId())
-                        .destinationPhone(p.bank() ? null : p.destAccount())
+                        .destinationProviderId(p.bank() || p.wallet() ? null : p.destProviderId())
+                        .destinationPhone(p.bank() || p.wallet() ? null : p.destAccount())
                         .destinationBankProviderId(p.bank() ? p.destProviderId() : null)
                         .destinationBankName(p.bank() ? p.destBankName() : null)
                         .destinationBankAccountNumber(p.bank() ? p.destAccount() : null)
@@ -805,7 +1015,8 @@ public class TransactionService {
         try {
             session = monimeClient.createCheckoutSession(com.glr.deenwallet.monime.CreateCheckoutSessionRequest.cardOnly(
                     sessionName, returnUrl + "?paid=" + transactionId, returnUrl + "?cancel=1", transactionId.toString(),
-                    minorUnits, fee.totalChargedValue() - minorUnits), "checkout-" + transactionId);
+                    minorUnits, fee.totalChargedValue() - minorUnits).toAccount(p.wallet() ? userWallet.walletAccountId() : null),   // a balance link settles into the wallet account
+                    "checkout-" + transactionId);
         } catch (org.springframework.web.client.RestClientResponseException | org.springframework.web.client.ResourceAccessException e) {
             log.warn("Card checkout could not be created for link payment {}: {}", transactionCode, e.getMessage());
             transactionTemplate.executeWithoutResult(status -> transactionRepository.deleteById(transactionId));
@@ -867,16 +1078,18 @@ public class TransactionService {
     }
 
     private void notifyLinkReceived(Transaction t) {
-        String from = t.getPayerName() != null && !t.getPayerName().isBlank() ? t.getPayerName() : (CARD_MARKER.equals(t.getSourcePhone()) ? "a card payer" : mask(t.getSourcePhone()));
+        String from = t.getPayerName() != null && !t.getPayerName().isBlank() ? t.getPayerName() : (CARD_MARKER.equals(t.getSourcePhone()) ? "a card payer" : isPayerUnknown(t.getSourcePhone()) ? "a payer" : mask(t.getSourcePhone()));
         String msg = "You received SLE " + display(t.getAmountValue()) + " from " + from
-                + " through your payment link. It has been sent to your "
-                + (t.getServiceType() == TransactionServiceType.BANK_TRANSFER ? "bank account." : "mobile money account.");
+                + " through your payment link. It has been "
+                + (t.getServiceType() == TransactionServiceType.WALLET_RECEIVE ? "added to your DeenWallet balance."
+                : "sent to your " + (t.getServiceType() == TransactionServiceType.BANK_TRANSFER ? "bank account." : "mobile money account."));
         notificationService.create(t.getUserId(), "PAYMENT_LINK_RECEIVED", "Payment received", msg, t.getId(), t.getTransactionCode());
         pushNotificationService.sendToUser(t.getUserId(), "Payment received", msg,
                 Map.of("type", "PAYMENT_LINK_RECEIVED", "transactionId", t.getId().toString()));
         try {
             final String payer = from;
-            final String where = t.getServiceType() == TransactionServiceType.BANK_TRANSFER ? "bank account" : "mobile money account";
+            final String where = t.getServiceType() == TransactionServiceType.WALLET_RECEIVE ? "DeenWallet balance"
+                    : t.getServiceType() == TransactionServiceType.BANK_TRANSFER ? "bank account" : "mobile money account";
             userRepository.findById(t.getUserId()).ifPresent(u ->
                     emailService.sendPaymentLinkReceivedEmail(u.getEmail(), t.getTransactionCode(), display(t.getAmountValue()), payer, where));
         } catch (RuntimeException e) {
@@ -1011,7 +1224,20 @@ public class TransactionService {
 
     private void reconcileAwaitingPayment(UUID transactionId, String paymentCodeId, Instant createdAt) {
         if (paymentCodeId == null || paymentCodeId.isBlank()) {
+            if (userWallet.spendExists(transactionId)) {
+                // The balance WAS charged (the answer was lost): mark it paid and carry on, never cancel it.
+                final String wb = WALLET_PREFIX + transactionId;
+                transactionTemplate.executeWithoutResult(st -> transactionRepository.findByIdForUpdate(transactionId).ifPresent(t -> {
+                    if (t.getMonimePaymentCodeId() == null) { t.setMonimePaymentCodeId(wb); transactionRepository.save(t); }
+                }));
+                handlePaymentCodeProcessed(wb);
+                return;
+            }
             cancelIfStillAwaiting(transactionId, "The payment code could not be created. No money was taken.");
+            return;
+        }
+        if (paymentCodeId.startsWith(WALLET_PREFIX)) {
+            handlePaymentCodeProcessed(paymentCodeId);   // paid from the balance: the payout was interrupted, resume it
             return;
         }
         PaymentCodeResult code;
@@ -1060,17 +1286,6 @@ public class TransactionService {
     }
 
     /**
-     * Money is in: record it, then send the payout to the recipient.
-     *
-     * Deliberately NOT @Transactional. The Monime payout call is slow network I/O (up to the 15 s
-     * read timeout), so it must not hold a database connection or a row lock. Three short steps:
-     *   1) transaction: lock the row, mark PAID_IN, decide what to pay out, COMMIT
-     *   2) no transaction, no DB connection: call Monime (idempotent key payout-{transactionId})
-     *   3) transaction: lock the row again and record what Monime answered
-     * If the app dies between 1 and 3 the row stays PAID_IN with no payout id, and the expiry
-     * scheduler resumes it after 120 s. Ambiguous Monime errors are rethrown so the webhook is retried.
-     */
-    /**
      * Monime also announces a paid payment code as payment_code.completed. Same handling as processed, but an id that
      * matches no transfer is only logged (it may not be a payment code id), so it cannot raise a false alarm.
      */
@@ -1082,6 +1297,16 @@ public class TransactionService {
         handlePaymentCodeProcessed(resourceId);
     }
 
+    /**
+     * Money is in: record it, then send the payout to the recipient.
+     * Deliberately NOT @Transactional. The Monime payout call is slow network I/O (up to the 15 s
+     * read timeout), so it must not hold a database connection or a row lock. Three short steps:
+     *   1) transaction: lock the row, mark PAID_IN, decide what to pay out, COMMIT
+     *   2) no transaction, no DB connection: call Monime (idempotent key payout-{transactionId})
+     *   3) transaction: lock the row again and record what Monime answered
+     * If the app dies between 1 and 3 the row stays PAID_IN with no payout id, and the expiry
+     * scheduler resumes it after 120 s. Ambiguous Monime errors are rethrown so the webhook is retried.
+     */
     public void handlePaymentCodeProcessed(String paymentCodeId) {
         if (!confirmPaymentWithProvider(paymentCodeId)) return;
         PayoutJob job = transactionTemplate.execute(st -> preparePayout(paymentCodeId));
@@ -1114,6 +1339,13 @@ public class TransactionService {
         if (!actionable) return true;                                   // a repeat of something already handled
         if (s == TransactionStatus.PAID_IN && t.getMonimePayoutId() != null) return true;
         if (s == TransactionStatus.PAID_IN && safety.isFrozen()) return false;   // money is in; waiting for the freeze to end
+        if (paymentCodeId.startsWith(WALLET_PREFIX)) {
+            // Paid from the DeenWallet balance: the proof of payment is our own ledger entry, for exactly the amount due.
+            if (userWallet.spendMatches(t.getId(), t.getTotalChargedValue())) return true;
+            safety.alertOnce("walletspend:" + t.getId(), "WALLET_SPEND_MISSING", "Wallet payment not found",
+                    "Transfer " + t.getTransactionCode() + " is marked as paid from a DeenWallet balance, but the wallet record does not match. Nothing was sent. Check it before doing anything.");
+            return false;
+        }
         if (!safety.verifyCashInEnabled()) return true;
 
         PaymentCodeResult code = monimeClient.getPaymentCode(paymentCodeId);   // a failure here is retried
@@ -1217,6 +1449,10 @@ public class TransactionService {
             log.warn("Payout for {} is on hold: money movement is frozen", transaction.getTransactionCode());
             return null;   // stays PAID_IN; the scheduler resumes it after a super admin resumes
         }
+        if (transaction.getServiceType() == TransactionServiceType.WALLET_RECEIVE) {
+            completeWalletReceive(transaction);
+            return null;
+        }
         if (!payoutAmountsConsistent(transaction)) {
             safety.alertOnce("guard:" + transaction.getId(), "PAYOUT_GUARD", "Payout blocked by a safety check",
                     "Transfer " + transaction.getTransactionCode() + " has amounts that do not add up. Nothing was sent. Check it before doing anything.");
@@ -1235,12 +1471,12 @@ public class TransactionService {
             payoutRequest = CreatePayoutRequest.toBank(
                     new Money(transaction.getAmountCurrency(), transaction.getAmountValue()),
                     transaction.getDestinationBankProviderId(), accountNumber,
-                    monimeProperties.defaultFinancialAccountId());
+                    payoutSourceAccount(transaction));
         } else {
             payoutRequest = CreatePayoutRequest.toMobileMoney(
                     new Money(transaction.getAmountCurrency(), transaction.getAmountValue()),
                     transaction.getDestinationProviderId(), transaction.getDestinationPhone(),
-                    monimeProperties.defaultFinancialAccountId());
+                    payoutSourceAccount(transaction));
         }
         return new PayoutJob(payoutRequest, payoutKey(transaction), transaction.getTransactionCode());
     }
@@ -1422,6 +1658,10 @@ public class TransactionService {
     private String refundSourceAccount(Transaction t) {
         String main = monimeProperties.defaultFinancialAccountId();
         String waec = monimeProperties.waecFinancialAccountId();
+        if (t.getServiceType() == TransactionServiceType.WALLET_RECEIVE) {   // the payer's money went into the wallet account
+            String w = userWallet.walletAccountId();
+            return w == null || w.isBlank() ? main : w.trim();
+        }
         if (t.getServiceType() != TransactionServiceType.WAEC_RESULT_PIN || waec == null || waec.isBlank()) return main;
         String since = monimeProperties.waecAccountSince();
         if (since != null && !since.isBlank() && t.getCreatedAt() != null) {
@@ -1440,10 +1680,10 @@ public class TransactionService {
             String acct = t.getDestinationBankAccountNumber();
             if (acct == null || acct.isBlank()) return null;
             return CreatePayoutRequest.toBank(amount, t.getDestinationBankProviderId(), acct,
-                    monimeProperties.defaultFinancialAccountId());
+                    payoutSourceAccount(t));
         }
         return CreatePayoutRequest.toMobileMoney(amount, t.getDestinationProviderId(), t.getDestinationPhone(),
-                monimeProperties.defaultFinancialAccountId());
+                payoutSourceAccount(t));
     }
 
     @Transactional
@@ -1473,6 +1713,7 @@ public class TransactionService {
 
         transaction.setStatus(TransactionStatus.COMPLETED);
         transactionRepository.save(transaction);
+        if (isWalletFunded(transaction)) sweeps.accrue("wtfee-" + transaction.getId(), com.glr.deenwallet.userwallet.WalletSweepService.MAIN, transaction.getFeeValue(), "Transfer fee");   // paid from the balance: the fee leaves the wallet account
 
         BigDecimal displayAmount = BigDecimal.valueOf(transaction.getAmountValue()).movePointLeft(2);
         boolean bankTransfer = transaction.getServiceType() == TransactionServiceType.BANK_TRANSFER;
@@ -1595,18 +1836,29 @@ public class TransactionService {
         moveToPayoutFailed(transaction, reason);
     }
 
-    // ==============================================================
-    // REFUNDS: only ever started by an admin (requestRefund). RefundScheduler just finishes them.
-    // Fixed idempotency key refund-{id} means a crash or timeout can never produce a second refund;
-    // a refund the provider rejects goes to NEEDS_REVIEW (human).
-    // ==============================================================
+    /**
+     * Sends one refund payout. Refunds are only started by an admin (requestRefund); RefundScheduler just finishes them.
+     * The fixed idempotency key refund-{id} means a crash or timeout can never produce a second refund. A refund
+     * the provider rejects goes to NEEDS_REVIEW for a person to handle.
+     */
     public void processRefund(UUID transactionId) {
         if (safety.isFrozen()) return;   // refunds wait while money movement is frozen
         Transaction t = transactionRepository.findById(transactionId).orElse(null);
         if (t == null || t.getStatus() != TransactionStatus.REFUND_PENDING) return;
 
+        if (isWalletFunded(t)) {   // paid from the balance: the refund goes back into the balance, once
+            refundToWallet(t.getId());
+            return;
+        }
+
         if (t.getRefundPayoutId() != null) {
             resolveRefundPayout(t);
+            return;
+        }
+
+        if (isPayerUnknown(t.getSourcePhone()) || PAYER_UNKNOWN_PROVIDER.equals(t.getSourceProviderId())) {
+            markNeedsReview(t.getId(), "The number that paid is not known for this payment (the provider did not report it), so it cannot be refunded automatically. "
+                    + "Find the payer in the Monime dashboard and refund from there.");
             return;
         }
 
@@ -1643,6 +1895,23 @@ public class TransactionService {
                 }));
         // The refund payout may already be terminal.
         transactionRepository.findById(transactionId).ifPresent(this::resolveRefundPayout);
+    }
+
+    private void refundToWallet(UUID transactionId) {
+        Transaction done = transactionTemplate.execute(st -> {
+            Transaction x = transactionRepository.findByIdForUpdate(transactionId).orElse(null);
+            if (x == null || x.getStatus() != TransactionStatus.REFUND_PENDING) return null;
+            userWallet.refundForTransaction(x.getUserId(), x.getId(), x.getTotalChargedValue(), "Refund: " + walletNote(x));
+            x.setStatus(TransactionStatus.REFUNDED);
+            transactionRepository.save(x);
+            recordAction(x.getId(), "REFUND_SENT", null, null, "Refunded to the customer's DeenWallet balance");
+            return x;
+        });
+        if (done != null) {
+            notifyUser(done, "TRANSACTION_REFUNDED", "Refund sent",
+                    "Your money for transfer " + done.getTransactionCode() + " has been returned to your DeenWallet balance.");
+            if (done.getPaymentRequestId() == null) userWallet.emailRefund(done.getUserId(), done.getTotalChargedValue(), "Refund: " + walletNote(done));
+        }
     }
 
     private void resolveRefundPayout(Transaction t) {
@@ -1740,9 +2009,7 @@ public class TransactionService {
         }
     }
 
-    // ==============================================================
-    // ADMIN: FAILED PAYOUT RECOVERY (resend / refund). Called by AdminPayoutController.
-    // ==============================================================
+    // Failed payout recovery (resend / refund), called by AdminPayoutController.
 
     /**
      * Before resending or refunding, make sure the earlier payout really did fail at Monime. Our own
@@ -1842,6 +2109,9 @@ public class TransactionService {
         if (isCheckoutWithdrawal(current.getSourcePhone())) {
             throw new IllegalStateException("This was paid from a bank account or card, so it cannot be refunded to a phone number. Retry the payout, or refund the payment from the Monime dashboard.");
         }
+        if (isPayerUnknown(current.getSourcePhone()) || PAYER_UNKNOWN_PROVIDER.equals(current.getSourceProviderId())) {
+            throw new IllegalStateException("The number that paid is not known for this payment (the provider did not report it), so it cannot be refunded automatically. Find the payer in the Monime dashboard and refund from there.");
+        }
         assertPreviousPayoutFailed(current);
 
         transactionTemplate.executeWithoutResult(st -> {
@@ -1853,12 +2123,12 @@ public class TransactionService {
             t.setStatus(TransactionStatus.REFUND_PENDING);
             transactionRepository.save(t);
             recordAction(transactionId, "REFUND", adminId, adminEmail,
-                    "Refund of SLE " + display(t.getTotalChargedValue()) + " to " + mask(t.getSourcePhone())
+                    "Refund of SLE " + display(t.getTotalChargedValue()) + " to " + (isWalletFunded(t) ? "the DeenWallet balance" : mask(t.getSourcePhone()))
                             + (note == null || note.isBlank() ? "" : "; note: " + note.trim()));
         });
 
         Transaction t = transactionRepository.findById(transactionId).orElseThrow();
-        if (t.getPaymentRequestId() == null) userRepository.findById(t.getUserId()).ifPresent(u ->
+        if (t.getPaymentRequestId() == null && !isWalletFunded(t)) userRepository.findById(t.getUserId()).ifPresent(u ->
                 emailService.sendRefundInitiatedEmail(u.getEmail(), t.getTransactionCode(),
                         display(t.getTotalChargedValue()), t.getSourcePhone()));
         try {

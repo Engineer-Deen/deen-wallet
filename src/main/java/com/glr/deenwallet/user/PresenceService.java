@@ -14,13 +14,14 @@ public class PresenceService {
     @PersistenceContext
     private EntityManager em;
 
+    /** Records that the customer was active just now. */
     @Transactional
     public void touch(UUID userId) {
         em.createNativeQuery("UPDATE users SET last_seen_at = now() WHERE id = :id")
                 .setParameter("id", userId).executeUpdate();
     }
 
-    /** Customers seen within the last few minutes. */
+    /** Number of customers (not admins) seen within the given number of minutes. */
     @Transactional(readOnly = true)
     public long onlineCustomers(int minutes) {
         Object n = em.createNativeQuery(

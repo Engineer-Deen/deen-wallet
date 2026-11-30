@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+/** The signed-in customer's own profile, PIN and account deletion. */
 @Slf4j
 @RestController
 @RequestMapping("/api/users")
@@ -35,7 +36,7 @@ public class UserController {
         User user = current();
         String username = request.username().trim();
 
-        repo.findByUsername(username).ifPresent(existing -> {
+        repo.findByUsernameInGroupOf(username, user.getRole()).ifPresent(existing -> {
             if (!existing.getId().equals(user.getId())) {
                 throw new IllegalArgumentException("Username already taken");
             }
@@ -49,6 +50,7 @@ public class UserController {
         return ResponseEntity.ok(toResponse(user));
     }
 
+    /** Sets or changes the transaction PIN. The current password is required. */
     @PostMapping("/me/pin")
     public ResponseEntity<Void> setPin(@Valid @RequestBody SetPinRequest request) {
         authService.setPin(current().getId(), request.pin(), request.currentPassword());
@@ -64,15 +66,16 @@ public class UserController {
         return ResponseEntity.noContent().build();
     }
 
-    /** "I am still here" signal from the app; the PresenceFilter does the work. */
+    /** The app calls this to show the customer is still active. The PresenceFilter does the work; nothing happens here. */
     @PostMapping("/me/ping")
     public ResponseEntity<Void> ping() {
         return ResponseEntity.noContent().build();
     }
 
+    /** Checks the PIN. Returns 204 when correct; a wrong PIN is rejected by AuthService. */
     @PostMapping("/me/verify-pin")
     public ResponseEntity<Void> verifyPin(@Valid @RequestBody PinRequest request) {
-        authService.verifyPin(currentUserId(), request.pin());   // no extra user lookup: verifyPin loads the user itself
+        authService.verifyPin(currentUserId(), request.pin());   // verifyPin loads the user itself, so no separate lookup is needed.
         return ResponseEntity.noContent().build();
     }
 

@@ -17,9 +17,9 @@ import java.util.regex.Pattern;
 /**
  * Cloudflare Turnstile ("Verify you are human") for the customer and admin password logins.
  *
- * Switched on only when BOTH TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are set in the environment file;
- * with either one empty nothing changes for anybody. If Cloudflare itself cannot be reached the login is
- * refused unless TURNSTILE_FAIL_OPEN=true is set (use that only while Cloudflare itself is down); a wrong or missing check is refused.
+ * Switched on only when both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are set in the environment file;
+ * if either is empty, logins are not affected. A wrong or missing check is always refused. If Cloudflare
+ * cannot be reached the login is refused too, unless TURNSTILE_FAIL_OPEN=true (only for a real Cloudflare outage).
  */
 @Slf4j
 @Service
@@ -96,7 +96,7 @@ public class TurnstileService {
 
         if (answer == null) {
             // Cloudflare could not be asked. Refused by default, so a bot cannot get in by making the check fail.
-            // Only if you set TURNSTILE_FAIL_OPEN=true (for a real Cloudflare outage) is the login let through.
+            // The login is let through only when TURNSTILE_FAIL_OPEN=true (for a real Cloudflare outage).
             if (failOpen) {
                 log.warn("Turnstile could not be checked - TURNSTILE_FAIL_OPEN=true, letting the login through");
                 return;

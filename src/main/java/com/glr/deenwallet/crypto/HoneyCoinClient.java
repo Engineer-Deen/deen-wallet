@@ -48,6 +48,7 @@ public class HoneyCoinClient {
     private String authUrl;
 
     private volatile RestClient http;
+    // Cached bearer token and the time (epoch millis) until which it may be reused.
     private String token;
     private long tokenUntil;
 
@@ -67,7 +68,14 @@ public class HoneyCoinClient {
     }
 
     /** What the provider says about one on-ramp. state is PENDING, SUCCESSFUL or FAILED. */
-    public record ProviderTx(String transactionId, String state, String cryptoAmount, String chainTxId, String failureReason) { }
+    public record ProviderTx(String transactionId, String state, String cryptoAmount, String chainTxId, String failureReason, boolean charged) { }
+
+    /** A started off-ramp: the one-off address the customer sends to, the exact amount and when the address stops working. */
+    public record OfframpStart(String transactionId, String address, String expectedAmount, long expiresAtMs) { }
+
+    /** HoneyCoin's own record of an off-ramp. state is SUCCESSFUL, FAILED or PENDING. */
+    public record OfframpTx(String state, String depositTxId, String refundTxId, String failureReason,
+                            String externalReference, String type, String asset, String chain, String amount, String expectedAmount, String account) { }
 
     public boolean configured() {
         return publicKey != null && !publicKey.isBlank() && apiKey != null && !apiKey.isBlank();
@@ -103,7 +111,7 @@ public class HoneyCoinClient {
         String t = findToken(r);
         if (t == null) throw new HoneyCoinException(-1, "No token in the provider's sign-in response", false);
         token = t;
-        tokenUntil = now + 50L * 60_000L;   // tokens last 1 hour
+        tokenUntil = now + 50L * 60_000L;   // tokens last 1 hour; renew after 50 minutes
         return t;
     }
 
@@ -121,6 +129,10 @@ public class HoneyCoinClient {
         return d != null && d.isTextual() && !d.asText().isBlank() ? d.asText() : null;
     }
 
+    /**
+     * Sends one request. Errors are mapped to HoneyCoinException: a 4xx answer other than 408 and 429 is "definite"
+     * (the provider refused it); timeouts, 5xx and unreadable answers leave the outcome unknown.
+     */
     private JsonNode call(HttpMethod method, String url, Object body, boolean authed) {
         try {
             RestClient.RequestBodySpec spec = client().method(method).uri(URI.create(url))
@@ -135,13 +147,23 @@ public class HoneyCoinClient {
             if (s == 401 && authed) forgetToken();
             boolean definite = s >= 400 && s < 500 && s != 408 && s != 429;
             String text = e.getResponseBodyAsString();
-            log.warn("HoneyCoin {} {} answered HTTP {}: {}", method, url, s, text == null ? "" : (text.length() > 300 ? text.substring(0, 300) : text));
+            log.warn("HoneyCoin {} {} answered HTTP {}: {}", method, url, s, redact(text));
             throw new HoneyCoinException(s, "HoneyCoin answered HTTP " + s, definite);
         } catch (ResourceAccessException e) {
             throw new HoneyCoinException(0, "HoneyCoin could not be reached: " + e.getMessage(), false);
         } catch (JsonProcessingException e) {
             throw new HoneyCoinException(-1, "HoneyCoin sent an unreadable answer", false);
         }
+    }
+
+    /** Provider answers can echo what we sent: keep them out of the log as far as possible (no full phone or account numbers, no tokens or keys). */
+    private static String redact(String text) {
+        if (text == null) return "";
+        String t = text.length() > 300 ? text.substring(0, 300) : text;
+        t = t.replaceAll("eyJ[A-Za-z0-9_-]{8,}(\\.[A-Za-z0-9_-]+){0,2}", "[token]");            // bearer / JWT style tokens
+        t = t.replaceAll("(?i)(\"(?:api[-_]?key|public[-_]?key|secret|token|authorization)\"\\s*:\\s*\")[^\"]*", "$1[hidden]");
+        t = t.replaceAll("\\+?\\d{7,}", "[number]");                                          // phone and account numbers
+        return t;
     }
 
     /** Authenticated call that signs in again once if the token was refused. */
@@ -154,7 +176,11 @@ public class HoneyCoinClient {
         }
     }
 
-    /** Starts an on-ramp: the customer is charged by mobile money, then the stablecoin is sent to the wallet. Returns the provider's transaction id. */
+    /**
+     * Starts an on-ramp: the customer is charged by mobile money, then the stablecoin is sent to the wallet.
+     * senderAmount is in whole leones (SLE), not minor units. The reference is sent as the provider's external reference.
+     * Returns the provider's transaction id.
+     */
     public String createOnramp(double senderAmount, String asset, String chain, String address, String phoneDigits,
                                String operatorId, String reference, String email) {
         Map<String, Object> charge = new LinkedHashMap<>();
@@ -181,6 +207,100 @@ public class HoneyCoinClient {
         return id.asText();
     }
 
+    /**
+     * Starts an off-ramp: the customer sends senderAmount of the coin to the returned address and HoneyCoin pays leones to the
+     * mobile money number. senderAmount is the coin amount (not leones).
+     */
+    public OfframpStart createOfframp(double senderAmount, String asset, String chain, String operatorId, String phoneDigits,
+                                      String accountName, String reference, String email, String refundAddress) {
+        Map<String, Object> payout = new LinkedHashMap<>();
+        payout.put("accountName", accountName);
+        payout.put("accountNumber", phoneDigits);
+        payout.put("code", operatorId);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("senderAmount", senderAmount);
+        body.put("senderCurrency", asset);
+        body.put("receiverCurrency", "SLE");
+        body.put("country", "SL");
+        body.put("chain", chain);
+        body.put("destination", "MoMo");
+        body.put("payoutMethod", payout);
+        body.put("externalReference", reference);
+        if (email != null && !email.isBlank()) body.put("email", email);
+        if (refundAddress != null && !refundAddress.isBlank()) body.put("refundAddress", refundAddress);
+        JsonNode r = authed(HttpMethod.POST, minting() + "/offramp", body);
+        JsonNode ok = r.get("success");
+        if (ok != null && ok.isBoolean() && !ok.asBoolean()) throw new HoneyCoinException(400, "HoneyCoin refused the request", true);
+        JsonNode d = r.has("data") && r.get("data").isObject() ? r.get("data") : r;
+        String id = d.path("transactionId").asText("");
+        String address = d.path("address").asText("");
+        if (id.isBlank() || address.isBlank()) throw new HoneyCoinException(-1, "HoneyCoin did not return a deposit address", false);
+        String expected = d.path("expectedAmount").isMissingNode() || d.path("expectedAmount").isNull() ? null : d.path("expectedAmount").asText(null);
+        long exp = d.path("expiresAt").asLong(0);
+        if (exp > 0 && exp < 100_000_000_000L) exp = exp * 1000;   // seconds -> milliseconds
+        return new OfframpStart(id, address, expected, exp);
+    }
+
+    /**
+     * Looks an off-ramp up by OUR reference (HoneyCoin accepts the external reference where a transaction id goes), used after a lost or
+     * timed-out reply so the same withdrawal is never created twice. Returns null ONLY when HoneyCoin answers 404 (no such transaction).
+     * Everything else is "unknown" and is thrown so the caller leaves the order alone and retries: a 400 or any other error (it can mean a
+     * request or sign-in problem), an unreadable or unexpected answer, or a record without a recognised deposit-address field.
+     */
+    public OfframpStart findOfframp(String reference) {
+        JsonNode r;
+        try {
+            r = authed(HttpMethod.GET, b2b() + "/transactions/" + URLEncoder.encode(reference, StandardCharsets.UTF_8), null);
+        } catch (HoneyCoinException e) {
+            if (e.status() == 404) return null;   // the only answer that means "HoneyCoin has no such transaction"
+            throw e;
+        }
+        JsonNode d = r.has("data") && r.get("data").isObject() ? r.get("data") : r;
+        String id = d.path("transactionId").asText("");
+        if (id.isBlank()) id = d.path("id").asText("");
+        if (id.isBlank()) throw new HoneyCoinException(-1, "HoneyCoin answered the lookup without a transaction", false);
+        String address = d.path("address").asText("");
+        if (address.isBlank()) address = d.path("depositAddress").asText("");
+        // Only a well-formed address is accepted: anything else is not shown to a customer.
+        if (!address.matches("^0x[0-9a-fA-F]{40}$")) throw new HoneyCoinException(-2, "HoneyCoin's record has no recognisable deposit address", false);
+        JsonNode ea = d.path("expectedAmount");
+        String expected = ea.isMissingNode() || ea.isNull() ? null : ea.asText(null);
+        long exp = d.path("expiresAt").asLong(0);
+        if (exp > 0 && exp < 100_000_000_000L) exp = exp * 1000;
+        return new OfframpStart(id, address, expected, exp);
+    }
+
+    /** Reads the provider's own record of an off-ramp. SUCCESSFUL only when the provider says so; a refund is shown only once it has a hash. */
+    public OfframpTx getOfframp(String transactionId) {
+        JsonNode r = authed(HttpMethod.GET, b2b() + "/transactions/" + URLEncoder.encode(transactionId, StandardCharsets.UTF_8), null);
+        JsonNode d = r.has("data") && r.get("data").isObject() ? r.get("data") : r;
+        String status = d.path("status").asText("").toLowerCase();
+        String charge = d.path("chargeStatus").asText("").toLowerCase();
+        String payout = d.path("payoutStatus").asText("").toLowerCase();
+        // Paid out only when HoneyCoin says so and no other stage it reports (charge, payout) is still open or failed.
+        String state;
+        if (status.equals("failed") || charge.equals("failed") || payout.equals("failed")) state = "FAILED";
+        else if (status.equals("successful") && (charge.isEmpty() || charge.equals("successful")) && (payout.isEmpty() || payout.equals("successful"))) state = "SUCCESSFUL";
+        else state = "PENDING";
+        String dep = d.path("txId").isMissingNode() || d.path("txId").isNull() ? null : d.path("txId").asText(null);
+        String ref = d.path("refundTransactionHash").isMissingNode() || d.path("refundTransactionHash").isNull() ? null : d.path("refundTransactionHash").asText(null);
+        String why = d.path("failureReason").isMissingNode() || d.path("failureReason").isNull() ? null : d.path("failureReason").asText(null);
+        return new OfframpTx(state, dep, ref, why, text(d, "externalReference"), text(d, "type"),
+                text(d, "senderCurrency"), text(d, "chain"), text(d, "senderAmount"), text(d, "expectedAmount"),
+                // phoneNumber is the field in HoneyCoin's documented transaction example; a nested beneficiary field is not accepted until the sandbox confirms it.
+                first(text(d.path("payoutMethod"), "accountNumber"), text(d, "accountNumber"), text(d, "phoneNumber")));
+    }
+
+    private static String text(JsonNode n, String field) {
+        JsonNode v = n == null ? null : n.get(field);
+        return v == null || v.isNull() || v.isObject() || v.isArray() || v.asText("").isBlank() ? null : v.asText();
+    }
+
+    private static String first(String... values) {
+        for (String v : values) if (v != null) return v;
+        return null;
+    }
+
     /** Reads the provider's own record of an on-ramp. SUCCESSFUL only when both the status and the charge status say so. */
     public ProviderTx getTransaction(String transactionId) {
         JsonNode r = authed(HttpMethod.GET, b2b() + "/transactions/" + URLEncoder.encode(transactionId, StandardCharsets.UTF_8), null);
@@ -194,7 +314,7 @@ public class HoneyCoinClient {
         String crypto = d.path("cryptoAmount").isMissingNode() ? null : d.path("cryptoAmount").asText(null);
         String tx = d.path("txId").isMissingNode() ? null : d.path("txId").asText(null);
         String why = d.path("failureReason").isMissingNode() ? null : d.path("failureReason").asText(null);
-        return new ProviderTx(transactionId, state, crypto, tx, why);
+        return new ProviderTx(transactionId, state, crypto, tx, why, charge.equals("successful"));
     }
 
     /** Indicative rate between leones and a stablecoin, or null when unavailable. Never used to move money. */

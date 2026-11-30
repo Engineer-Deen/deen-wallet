@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Finds a locally supplied bank logo. Drop the file into
- * src/main/resources/static/assets/bank-logos/ named after the bank
+ * Finds a locally supplied bank logo. Logo files live in
+ * src/main/resources/static/assets/bank-logos/ and are named after the bank
  * ("Union Trust Bank" -> union-trust-bank.png). png, svg, webp, jpg and jpeg are accepted.
  */
 public final class BankLogos {

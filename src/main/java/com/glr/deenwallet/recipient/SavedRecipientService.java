@@ -8,6 +8,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Saved recipients of a customer: mobile-money numbers, bank and card withdrawal recipients, and bank accounts.
+ * Every change checks that the recipient belongs to the calling customer.
+ */
 @Service
 @RequiredArgsConstructor
 public class SavedRecipientService {
@@ -79,10 +83,9 @@ public class SavedRecipientService {
     }
 
     /**
-     * Updates a recipient. Supports both label-only updates and full updates.
-     * - If only label is provided: updates just the label
-     * - If phoneNumber and providerId are provided: updates all fields
-     *   (useful for correcting mistakes or when provider detection changes)
+     * Updates a recipient. The label is always replaced with the value sent.
+     * Phone number, provider and holder name change only when a phone number is sent,
+     * for example to correct a mistake or when the provider changes.
      */
     @Transactional
     public SavedRecipient update(UUID userId, UUID recipientId, UpdateRecipientRequest request) {
@@ -93,12 +96,11 @@ public class SavedRecipientService {
             throw new IllegalArgumentException("You do not have access to this recipient");
         }
 
-        // Always update label if provided (even if null or empty string)
+        // The label is replaced even when it is null or empty, so a customer can clear it.
         recipient.setLabel(request.getLabel());
 
-        // If phoneNumber is provided, update all related fields
         if (request.getPhoneNumber() != null && !request.getPhoneNumber().isEmpty()) {
-            // If a different recipient of the same service already has this phone, prevent a duplicate
+            // Refuse the change if another recipient of the same service already has this number and provider.
             String purpose = recipient.getPurpose();
             Optional<SavedRecipient> existing = purpose == null
                     ? savedRecipientRepository.findByUserIdAndPhoneNumberAndProviderIdAndPurposeIsNull(
@@ -124,9 +126,8 @@ public class SavedRecipientService {
     }
 
     /**
-     * Deletes a recipient. Checks if the recipient has any transactions
-     * before deletion to prevent orphaned records or data integrity issues.
-     * If transactions exist, the deletion is prevented with a clear message.
+     * Deletes a recipient. A recipient that already has transactions cannot be deleted,
+     * so that transaction history keeps pointing to a real record.
      */
     @Transactional
     public void delete(UUID userId, UUID recipientId) {
@@ -137,8 +138,6 @@ public class SavedRecipientService {
             throw new IllegalArgumentException("You do not have access to this recipient");
         }
 
-        // Check if this recipient has any transactions
-        // Using the repository method to check existence
         boolean hasTransactions = savedRecipientRepository.hasTransactions(recipientId);
 
         if (hasTransactions) {

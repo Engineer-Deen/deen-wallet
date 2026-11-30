@@ -18,6 +18,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 
 
+/**
+ * Lets the app check a mobile-money number before a payout: finds the provider from the number prefix
+ * and asks Monime for the account holder name.
+ */
 @Slf4j
 @RestController
 @RequestMapping("/api/accounts")
@@ -29,10 +33,12 @@ public class AccountLookupController {
 
     /** Same number looked up again within this time is answered from memory, not from Monime. */
     private static final Duration LOOKUP_TTL = Duration.ofMinutes(10);
+    /** Upper limit on cache size; expired entries are purged when it is reached, and new ones are skipped if still full. */
     private static final int MAX_CACHED_LOOKUPS = 5_000;
     private record CachedLookup(DetectProviderResponse response, Instant expiresAt) {}
     private final Map<String, CachedLookup> lookupCache = new ConcurrentHashMap<>();
 
+    /** Returns the provider id and account holder name for a phone number, or 404 if it cannot be resolved. */
     @GetMapping("/detect-provider")
     public ResponseEntity<DetectProviderResponse> detectProvider(@RequestParam String phone) {
         String normalized = normalizePhone(phone);
@@ -66,14 +72,14 @@ public class AccountLookupController {
             }
             log.info("detect-provider: Monime returned no account for provider={} prefix={}", providerId, prefix2);
         } catch (HttpClientErrorException ex) {
-            // The configured YAML provider is authoritative. Never silently
-            // retry another provider.
+            // The provider configured by prefix is authoritative; do not retry with another provider.
             log.warn("detect-provider: Monime rejected lookup provider={} prefix={} status={}",
                     providerId, prefix2, ex.getStatusCode().value());
         }
         return ResponseEntity.notFound().build();
     }
 
+    /** Matches the longest configured prefix first (two digits, then one). */
     private String providerFromConfiguredPrefix(String phone) {
         String local = phone.replaceFirst("^\\+?232", "");
         var prefixes = providerConfig.getPrefixes();
@@ -90,6 +96,7 @@ public class AccountLookupController {
         return null;
     }
 
+    /** Converts the input to international form with the Sierra Leone code (+232). */
     private String normalizePhone(String phone) {
         String digits = phone == null ? "" : phone.replaceAll("[^0-9+]", "");
         if (digits.startsWith("+232")) return digits;

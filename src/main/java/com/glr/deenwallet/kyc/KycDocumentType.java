@@ -1,6 +1,6 @@
 package com.glr.deenwallet.kyc;
 
-/** The identity documents we accept. */
+/** The identity documents DeenWallet accepts for KYC. */
 public enum KycDocumentType {
     NATIONAL_ID("National ID card", true, false),
     DRIVERS_LICENSE("Driver's licence", true, true),

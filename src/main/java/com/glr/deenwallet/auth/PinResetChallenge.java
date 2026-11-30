@@ -6,6 +6,10 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * One forgot-PIN attempt: a hashed email OTP, then a hashed reset token issued
+ * after the OTP is verified. Only hashes are stored, never the plain values.
+ */
 @Entity
 @Table(
         name = "pin_reset_challenges",

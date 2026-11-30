@@ -12,9 +12,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 /**
- * HoneyCoin calls this when an on-ramp changes (set the URL https://api.deenwallapp.com/api/v1/webhooks/honeycoin in their dashboard
- * and put the same secret in HONEYCOIN_WEBHOOK_SECRET). It is only a nudge: the order is always re-read from HoneyCoin before it is
- * marked paid, so a forged call cannot make anything succeed.
+ * Receives HoneyCoin's callback when an on-ramp changes. HoneyCoin is configured with the URL
+ * https://api.deenwallapp.com/api/v1/webhooks/honeycoin and the same secret as HONEYCOIN_WEBHOOK_SECRET. The call is only a nudge:
+ * the order is always re-read from HoneyCoin before it is marked paid, so a forged call cannot make anything succeed.
  */
 @RestController
 @RequestMapping("/api/v1/webhooks")

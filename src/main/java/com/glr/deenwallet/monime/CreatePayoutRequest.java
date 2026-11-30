@@ -1,8 +1,8 @@
 package com.glr.deenwallet.monime;
 
 /**
- * Matches Monime's CreatePayout request body. Mobile-money and bank
- * destinations are supported through the two documented destination shapes.
+ * Request body for Monime's create-payout call. The destination is either a mobile-money
+ * account ("momo") or a bank account ("bank"). The source account is optional and is left out when null.
  */
 public record CreatePayoutRequest(
         Money amount,

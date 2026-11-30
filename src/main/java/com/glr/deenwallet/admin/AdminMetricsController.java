@@ -33,6 +33,7 @@ import java.util.UUID;
 @RequestMapping("/api/admin/metrics")
 public class AdminMetricsController {
 
+    /** The metrics snapshot is reused for this long so many open dashboards do not each trigger a full collection. */
     private static final long CACHE_MS = 2500;
 
     private final ServerMetricsService serverMetrics;
@@ -63,6 +64,7 @@ public class AdminMetricsController {
         this.users = users;
     }
 
+    /** Returns the latest snapshot of server, app, database and security data, rebuilt at most every few seconds. */
     @GetMapping
     public ResponseEntity<Map<String, Object>> metrics() {
         requireSuperAdmin();
@@ -76,6 +78,7 @@ public class AdminMetricsController {
         return ResponseEntity.ok(c);
     }
 
+    /** Resolves the signed-in user and rejects anyone who is not a super admin. */
     private User requireSuperAdmin() {
         User u = null;
         try {
@@ -94,6 +97,7 @@ public class AdminMetricsController {
 
     public record UnblockRequest(List<String> ips) { }
 
+    /** Short text for the audit log: how many addresses and the first few of them, capped at 140 characters. */
     private static String audited(List<String> ips) {
         if (ips == null || ips.isEmpty()) return "no addresses";
         String s = ips.size() + " address(es): " + String.join(", ", ips.stream().limit(5).toList()) + (ips.size() > 5 ? ", ..." : "");
@@ -123,6 +127,7 @@ public class AdminMetricsController {
         return ResponseEntity.ok(out);
     }
 
+    /** Lift the block on the chosen addresses. */
     @PostMapping("/unblock")
     public ResponseEntity<Map<String, Object>> unblock(@RequestBody UnblockRequest body, HttpServletRequest http) {
         requireSuperAdmin();
@@ -134,6 +139,7 @@ public class AdminMetricsController {
         return ResponseEntity.ok(out);
     }
 
+    /** Collects every section of the dashboard. Attack and SSH lists hide addresses that an admin has dismissed. */
     private Map<String, Object> build() {
         Map<String, Object> out = new LinkedHashMap<>();
         Map<String, Object> server = serverMetrics.server();
@@ -148,6 +154,7 @@ public class AdminMetricsController {
             for (Object o : sl) if (!(o instanceof Map<?, ?> m && dismissed.contains(String.valueOf(m.get("ip"))))) kept.add(o);
             ssh.put("topIps", kept);
         }
+        // If Cloudflare's own addresses show up as attackers, the app is not receiving the real visitor address.
         boolean behindCloudflare = false;
         if (attacks.get("topIps") instanceof List<?> al) {
             for (Object o : al) if (o instanceof Map<?, ?> m && BlockedIpService.isCloudflare(String.valueOf(m.get("ip")))) { behindCloudflare = true; break; }
@@ -178,7 +185,7 @@ public class AdminMetricsController {
         list.add(m);
     }
 
-    /** One plain verdict plus the reasons behind it. */
+    /** One plain verdict (ok, warn or bad) plus the reasons behind it. The thresholds are in percent of capacity. */
     private static Map<String, Object> health(Map<String, Object> server, Map<String, Object> app, Map<String, Object> db,
                                               Map<String, Object> attacks, Map<String, Object> vulns,
                                               List<Map<String, Object>> machines) {

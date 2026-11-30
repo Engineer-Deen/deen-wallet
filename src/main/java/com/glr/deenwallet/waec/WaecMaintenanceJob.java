@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
+/** Scheduled clean-up for WAEC pins: releases stale reservations and retries failed pin emails. */
 @Slf4j
 @Component
 @RequiredArgsConstructor

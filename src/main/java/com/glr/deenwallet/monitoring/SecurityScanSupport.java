@@ -12,6 +12,7 @@ final class SecurityScanSupport {
 
     private SecurityScanSupport() { }
 
+    /** Returns the file's lines, or an empty list if it cannot be read. */
     static List<String> readAll(String file) {
         try {
             Path p = Path.of(file);

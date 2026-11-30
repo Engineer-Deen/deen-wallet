@@ -14,6 +14,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import java.util.List;
 import java.util.UUID;
 
+/** A customer's saved recipients (mobile money numbers and bank accounts). Every call is limited to the signed-in customer. */
 @RestController
 @RequestMapping("/api/recipients")
 @RequiredArgsConstructor
@@ -33,6 +34,7 @@ public class SavedRecipientController {
         return ResponseEntity.ok(savedRecipientService.save(currentUserId(), request));
     }
 
+    /** Saves a bank recipient. The account must first be verified; the verification token is consumed here and the verified details are stored. */
     @PostMapping("/bank")
     public ResponseEntity<SavedRecipient> saveBank(@Valid @RequestBody SaveBankRecipientRequest request) {
         String accountNumber = com.glr.deenwallet.transaction.BankTransferService.normalizeAccountNumber(request.getBankAccountNumber());
@@ -63,12 +65,9 @@ public class SavedRecipientController {
     }
 
     /**
-     * Looks up the account holder's name for a phone number + provider
-     * ahead of saving a recipient, so the frontend can show the name
-     * exactly as it's registered with the mobile money provider
-     * instead of letting the user type (and possibly mistype) it.
-     * Reuses the same Monime provider-KYC call that TransactionService
-     * already relies on when initiating a transfer.
+     * Looks up the account holder's name for a phone number and provider before a recipient is saved,
+     * so the app can show the name as registered with the provider instead of a typed one.
+     * Uses the same Monime provider KYC call as a transfer. Returns 404 when Monime rejects the number.
      */
     @GetMapping("/lookup-name")
     public ResponseEntity<RecipientNameLookupResponse> lookupName(
@@ -81,8 +80,8 @@ public class SavedRecipientController {
                     : null;
             return ResponseEntity.ok(new RecipientNameLookupResponse(holderName));
         } catch (HttpClientErrorException ex) {
-            // Monime rejected the phone/provider combo (invalid number,
-            // no account found, etc.) — a clean 404 instead of a 500.
+            // Monime rejected the phone and provider pair (invalid number, no account found):
+            // answer 404 instead of a server error.
             return ResponseEntity.notFound().build();
         }
     }
@@ -90,11 +89,7 @@ public class SavedRecipientController {
     public record RecipientNameLookupResponse(String holderName) {
     }
 
-    /**
-     * JwtAuthFilter sets the authenticated user's ID (a UUID string) as
-     * the principal, so every protected endpoint can pull the current
-     * user this way without a separate lookup.
-     */
+    /** JwtAuthFilter sets the signed-in user's ID (a UUID string) as the principal, so no extra lookup is needed. */
     private UUID currentUserId() {
         String userId = (String) SecurityContextHolder.getContext()
                 .getAuthentication()

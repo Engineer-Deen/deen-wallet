@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import java.util.List;
 import java.util.UUID;
 
+/** Storage for customer profile photos. */
 public interface UserPhotoRepository extends JpaRepository<UserPhoto, UUID> {
 
     /** (user id, updated at) of every photo, without the image bytes. */

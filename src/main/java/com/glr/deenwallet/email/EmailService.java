@@ -14,6 +14,11 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * Sends every email the app produces (codes, reset links, receipts, notices). Most senders run on the
+ * email task executor so a slow mail server never holds up a request. Retries and duplicate protection
+ * are described on the private helpers below.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -40,6 +45,7 @@ public class EmailService {
     private final java.util.concurrent.ConcurrentHashMap<String, Long> recentlySent = new java.util.concurrent.ConcurrentHashMap<>();
     private static final long DUPLICATE_WINDOW_MS = 90_000L;
 
+    /** One-time code email. Required: throws if it cannot be sent, so the caller can tell the customer. */
     public void sendOtpEmail(String toEmail, String code, int expiryMinutes) {
         sendRequired(toEmail, "Verification Code",
                 EmailTemplates.otpEmail(code, expiryMinutes));
@@ -75,6 +81,7 @@ public class EmailService {
                 EmailTemplates.adminSecurityChangeEmail(admin.getFirstName(), what, supportEmail));
     }
 
+    /** Customer "forgot password": emails a one-time link to the reset page. Throws if the mail cannot be sent. */
     public void sendPasswordResetEmail(User user, String rawToken) {
         if (user == null || user.getEmail() == null || user.getEmail().isBlank()) {
             throw new IllegalArgumentException("User email is required");
@@ -101,7 +108,7 @@ public class EmailService {
     public void sendAccountActivatedEmail(User user) {
         sendAlways(user.getEmail(), "DeenWallet Transfer Account Profile Notice",
                 EmailTemplates.accountActivatedEmail(user.getFirstName()));
-        log.info("✅ Account activation email sent to: {}", user.getEmail());
+        log.info("Account activation email sent to: {}", user.getEmail());
     }
 
     @Async("emailTaskExecutor")
@@ -111,7 +118,7 @@ public class EmailService {
                         user.getFirstName(),
                         supportEmail
                 ));
-        log.info("✅ Account update email sent to: {}", user.getEmail());
+        log.info("Account update email sent to: {}", user.getEmail());
     }
 
     @Async("emailTaskExecutor")
@@ -152,6 +159,7 @@ public class EmailService {
         log.info("Admin status email queued for: {}", user.getEmail());
     }
 
+    /** Receipt for a completed transfer. Amounts are shown in major units (SLE) converted from minor units. */
     public void sendTransactionCompletedEmail(
             String toEmail,
             Transaction transaction
@@ -182,6 +190,7 @@ public class EmailService {
     private static String paidWithLabel(Transaction t) {
         if (com.glr.deenwallet.transaction.TransactionService.BANK_MARKER.equals(t.getSourcePhone())) return "Bank account";
         if (com.glr.deenwallet.transaction.TransactionService.CARD_IN_MARKER.equals(t.getSourcePhone())) return "Card";
+        if (com.glr.deenwallet.transaction.TransactionService.WALLET_MARKER.equals(t.getSourcePhone())) return "DeenWallet balance";
         return null;
     }
 
@@ -256,12 +265,20 @@ public class EmailService {
                 EmailTemplates.refundCompletedEmail(transactionCode, totalCharged, payerPhone));
     }
 
+    /** Tells the customer about a movement on their DeenWallet balance: money added, paid from the balance, or refunded. */
+    @Async("emailTaskExecutor")
+    public void sendWalletActivityEmail(String toEmail, String subject, String headline, String lead,
+                                        String amount, String detail, String balance) {
+        send(toEmail, subject, EmailTemplates.walletActivityEmail(headline, lead, amount, detail, balance));
+    }
+
     @Async("emailTaskExecutor")
     public void sendCrossBorderEmail(String toEmail, String subject, String reference, String headline, String lead,
                                      String sentTo, String amountSent, String totalPaid, String recipientGets) {
         send(toEmail, subject, EmailTemplates.crossBorderEmail(reference, headline, lead, sentTo, amountSent, totalPaid, recipientGets));
     }
 
+    /** Sends with up to two attempts and reports the result instead of throwing, so the caller can record delivered or failed. */
     private boolean sendTracked(String toEmail, String subject, String htmlBody) {
         if (toEmail == null || toEmail.isBlank()) {
             log.warn("Skipping email '{}': no recipient address available", subject);
@@ -289,6 +306,7 @@ public class EmailService {
         return false;
     }
 
+    /** Sends with up to three attempts and throws if none succeeds. Used when the customer cannot continue without the email. */
     private void sendRequired(
             String toEmail,
             String subject,
@@ -328,6 +346,7 @@ public class EmailService {
         );
     }
 
+    /** Message of the innermost cause, for short log lines. */
     private static String rootMessage(Throwable error) {
         Throwable t = error;
         while (t.getCause() != null && t.getCause() != t) {
@@ -347,6 +366,10 @@ public class EmailService {
         deliver(toEmail, subject, htmlBody, false);
     }
 
+    /**
+     * Sends a notice with up to three attempts and never throws. With {@code once} set, the duplicate guard
+     * is claimed first and released again only when it is certain the message was not delivered.
+     */
     private void deliver(String toEmail, String subject, String htmlBody, boolean once) {
         if (toEmail == null || toEmail.isBlank()) {
             log.warn(
@@ -558,6 +581,7 @@ public class EmailService {
         return text.replaceAll("[ \\t\\x0B\\f\\r]+", " ").replaceAll(" ?\n ?", "\n").replaceAll("\n{3,}", "\n\n").trim();
     }
 
+    /** Converts minor units (100 = SLE 1.00) to a plain decimal string for display. */
     private String toDisplayAmount(Long minorUnits) {
         if (minorUnits == null) {
             return "0.00";

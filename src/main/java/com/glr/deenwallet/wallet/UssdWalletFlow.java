@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *    until the admin logs in to the Admin app again, same as in the app);
  *  - one USSD withdrawal is capped (USSD_WALLET_MAX_WITHDRAW, default SLE 5,000); the normal wallet limits still apply;
  *  - the withdrawal itself is WalletService.withdraw(), so fees, daily limit, audit trail and alerts are exactly as in the app.
- * Each page of the Monime flow calls us; we answer with navigate (next page) or stop (final message).
+ * Each page of the Monime flow calls this class, which answers with navigate (next page) or stop (final message).
  */
 @Component
 public class UssdWalletFlow {
@@ -35,7 +35,7 @@ public class UssdWalletFlow {
     private static final long WINDOW_MS = 600_000L;
     private static final long SESSION_MS = 600_000L;
 
-    /** What we remember between the pages of one USSD session (the PIN is never stored). */
+    /** What is remembered between the pages of one USSD session (the PIN is never stored). */
     private static final class Sess {
         final long at = System.currentTimeMillis();
         String account = "main";
@@ -49,6 +49,8 @@ public class UssdWalletFlow {
     private final Map<String, Deque<Long>> calls = new ConcurrentHashMap<>();
     private final Map<String, Sess> sessions = new ConcurrentHashMap<>();
     private final Map<String, Map<String, Object>> done = new ConcurrentHashMap<>();
+    // When each reply in "done" was stored, so only old ones are dropped when the map grows.
+    private final Map<String, Long> doneAt = new ConcurrentHashMap<>();
 
     public UssdWalletFlow(WalletService wallet, UserRepository users,
                           @Value("${USSD_WALLET_MAX_WITHDRAW:5000}") long maxSle) {
@@ -78,8 +80,16 @@ public class UssdWalletFlow {
     }
 
     private Map<String, Object> step(String page, JsonNode flow, String session, User me) {
-        if (sessions.size() > 2000) sessions.clear();
-        if (done.size() > 2000) done.clear();
+        long now = System.currentTimeMillis();
+        if (sessions.size() > 2000) sessions.values().removeIf(x -> now - x.at > SESSION_MS);
+        if (done.size() > 2000) {
+            doneAt.entrySet().removeIf(en -> {
+                boolean old = now - en.getValue() > 15 * 60 * 1000L;
+                if (old) done.remove(en.getKey());
+                return old;
+            });
+            if (done.size() > 50000) { done.clear(); doneAt.clear(); }   // last resort against a flood of sessions
+        }
 
         if ("enter_pin".equals(page)) {
             try {
@@ -137,7 +147,7 @@ public class UssdWalletFlow {
                 if (isBack(raw)) return navigate("pick_account", pickData(me));
                 WalletService.Detect dt = wallet.detect(me, raw);
                 if (!dt.ok()) {
-                    return navigate("number_retry", Map.of("error", clip(dt.message(), 80) + " Enter the number, or 0 to go back:"));
+                    return navigate("number_retry", Map.of("error", clip(dt.message(), 80) + " Enter the number again:"));
                 }
                 String digits = raw.replaceAll("\\D", "");
                 if (digits.startsWith("232") && digits.length() > 8) digits = digits.substring(3);
@@ -161,21 +171,21 @@ public class UssdWalletFlow {
                 try {
                     minor = amountMinor(raw);
                 } catch (IllegalArgumentException e) {
-                    return navigate("amount_retry", Map.of("error", "Enter 1 to " + (maxMinor / 100) + " SLE, up to 2 decimals (0 = back):"));
+                    return navigate("amount_retry", Map.of("error", "Enter 1 to " + (maxMinor / 100) + " SLE, up to 2 decimals:"));
                 }
                 if (minor > maxMinor) {
-                    return navigate("amount_retry", Map.of("error", "USSD limit is SLE " + (maxMinor / 100) + " per withdrawal. Enter a smaller amount (0 = back):"));
+                    return navigate("amount_retry", Map.of("error", "USSD limit is SLE " + (maxMinor / 100) + " per withdrawal. Enter a smaller amount:"));
                 }
                 WalletService.Summary sum = wallet.summary(me);
                 Long free = "waec".equals(s.account) ? sum.waecWithdrawable() : sum.withdrawable();
                 long fee = WalletService.feeOf(minor);
                 if (free == null || minor + fee > free) {
                     return navigate("amount_retry", Map.of("error", "Not enough free money (available SLE " + money(free == null ? 0 : free)
-                            + ", fee SLE " + money(fee) + "). Enter a smaller amount (0 = back):"));
+                            + ", fee SLE " + money(fee) + "). Enter a smaller amount:"));
                 }
                 s.minor = minor;
                 String head = ("waec".equals(s.account) ? "WAEC" : "Main") + " withdraw SLE " + money(minor) + " + fee " + money(fee) + "\n";
-                String tail = "\nEnter PIN (0 = back):";
+                String tail = "\nEnter your PIN:";
                 String num = ", " + s.providerName + " " + s.destination.substring(4);
                 int room = Math.max(8, 126 - head.length() - tail.length() - num.length());
                 String sumTxt = head + clip(s.holder, room) + num + tail;
@@ -207,6 +217,7 @@ public class UssdWalletFlow {
                 Map<String, Object> out = stop("Withdrawal of SLE " + money(s.minor) + " to " + clip(s.holder, 20) + " ("
                         + s.providerName + ") started. Check the Admin app for the result.");
                 done.put(session, out);
+                doneAt.put(session, System.currentTimeMillis());
                 sessions.remove(session);
                 return out;
             }
@@ -246,7 +257,7 @@ public class UssdWalletFlow {
 
     /**
      * The caller must be an active super admin. Monime does not send the phone number; it sends subscriberId, a UUID (version 5,
-     * URL namespace) made from the number in international form, so we compute the same ID from each super admin's registered phone.
+     * URL namespace) made from the number in international form, so the same ID is computed from each super admin's registered phone.
      */
     private User caller(String subscriberId) {
         if (subscriberId == null || subscriberId.isBlank()) return null;
@@ -283,7 +294,7 @@ public class UssdWalletFlow {
         }
     }
 
-    // ---- helpers
+    // Helpers
     private static String latest(JsonNode flow, String retryPage, String firstPage) {
         String r = text(flow.path(retryPage));
         return r.isEmpty() ? text(flow.path(firstPage)) : r;

@@ -75,7 +75,6 @@ public class MoneySafetyService {
 
     public record Status(boolean frozen, String reason, Instant changedAt, long maxSingleMinor, long maxDailyMinor) { }
 
-    // ------------------------------------------------------------------ freeze
 
     public boolean isFrozen() {
         return repo.findById(ROW).map(MoneySafety::isFrozen).orElse(false);
@@ -133,7 +132,6 @@ public class MoneySafetyService {
         return status();
     }
 
-    // ------------------------------------------------------------------ alerts
 
     /** Logs an ALERT line and notifies every active super admin. Never throws. */
     public void alert(String type, String title, String message) {
@@ -174,7 +172,6 @@ public class MoneySafetyService {
         }
     }
 
-    // ------------------------------------------------------------------ watchdog
 
     /** Every 5 minutes: raises an alert when money looks stuck. Read-only; it never changes anything. */
     @Scheduled(fixedDelay = 300_000, initialDelay = 180_000)

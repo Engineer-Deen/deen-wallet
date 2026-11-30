@@ -6,6 +6,7 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/** One WAEC Result Pin in stock. The pin and serial are stored encrypted, with hashes for duplicate checks and last-4 digits for masked display. */
 @Entity
 @Table(name = "waec_pins")
 @Getter

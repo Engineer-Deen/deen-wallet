@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.UUID;
 
+/** Database access for in-app notifications. The app shows the latest 50 per customer. */
 public interface NotificationRepository extends JpaRepository<Notification, UUID> {
 
     List<Notification> findTop50ByUserIdOrderByCreatedAtDesc(UUID userId);

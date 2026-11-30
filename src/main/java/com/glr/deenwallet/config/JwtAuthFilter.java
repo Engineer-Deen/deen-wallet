@@ -19,6 +19,10 @@ import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Authenticates each request that carries a Bearer access token. It rejects tokens of removed devices
+ * and re-checks the account in the database on every request before setting the security context.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -40,7 +44,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith("Bearer ")) {
             String token = header.substring(7);
 
-            // 1. Verify token structure & expiration
+            // 1. Check that this is a valid, unexpired access token.
             if (!jwtService.isAccessToken(token)) {
                 sendErrorResponse(res, HttpServletResponse.SC_UNAUTHORIZED,
                         "Access token expired or invalid. Please refresh your session.");
@@ -51,8 +55,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 String uid = jwtService.extractUserId(token);
                 String role = jwtService.extractRole(token);
 
-                // A device the customer removed under "Trusted Devices" stops working right away,
-                // not when its 5-minute token expires.
+                // A device removed under "Trusted Devices" stops working right away,
+                // without waiting for its short-lived access token to expire.
                 String sid = jwtService.extractSessionId(token);
                 if (sid != null && deviceSessions.isEnded(sid)) {
                     SecurityContextHolder.clearContext();
@@ -62,8 +66,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 }
 
                 if (role != null && !role.isBlank()) {
-                    // 2. Real-time DB check for EVERY role, so a locked/deactivated account (e.g. after
-                    //    suspected fraud) stops working immediately, not when its 5-minute token expires.
+                    // 2. Check the account in the database for every role, so a locked or deactivated
+                    //    account (for example after suspected fraud) is blocked immediately.
+                    //    Admins are also blocked after 2 or more failed PIN attempts, and a super
+                    //    admin is blocked while admin recovery is required.
                     boolean privileged = "ADMIN".equals(role) || "SUPER_ADMIN".equals(role);
                     User current = userRepository.findById(UUID.fromString(uid)).orElse(null);
 
@@ -83,7 +89,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                         return;
                     }
 
-                    // 3. Populate Spring Security Context
+                    // 3. Mark the request as authenticated with the role from the token.
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                             uid,
                             null,
@@ -108,6 +114,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         chain.doFilter(req, res);
     }
 
+    /** Writes a JSON body {"message": ...}. Messages must be plain text without quotes. */
     private void sendErrorResponse(HttpServletResponse response, int status, String message) throws IOException {
         response.setStatus(status);
         response.setContentType("application/json");

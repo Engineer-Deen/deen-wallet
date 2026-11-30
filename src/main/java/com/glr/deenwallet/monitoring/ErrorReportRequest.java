@@ -7,6 +7,7 @@ import lombok.Setter;
 import java.util.List;
 import java.util.Map;
 
+/** Body of an error report sent by the user or admin app. Unknown fields are ignored. */
 @Getter
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -19,7 +20,7 @@ public class ErrorReportRequest {
     private String url;
     /** "user" or "admin" - which frontend is reporting. Anything else is treated as "user". */
     private String sourceApp;
-    /** For API_ERROR reports: the failing endpoint path and HTTP method, e.g. "/api/transactions", "POST". */
+    /** For API_ERROR reports: the failing endpoint path and HTTP method, for example "/api/transactions" and "POST". */
     private String endpointPath;
     private String httpMethod;
     private Integer line;

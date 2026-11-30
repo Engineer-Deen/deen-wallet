@@ -1,5 +1,6 @@
 package com.glr.deenwallet.monime;
 
+/** Account holder and provider details returned by Monime when a mobile-money account is checked (KYC lookup). */
 public record ProviderKycResult(
         Account account,
         Provider provider

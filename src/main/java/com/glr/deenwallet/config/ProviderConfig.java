@@ -7,6 +7,10 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Mobile-money provider settings from app.providers: the number prefixes that belong to each provider,
+ * and the provider used when no prefix matches.
+ */
 @Component
 @ConfigurationProperties(prefix = "app.providers")
 @Data

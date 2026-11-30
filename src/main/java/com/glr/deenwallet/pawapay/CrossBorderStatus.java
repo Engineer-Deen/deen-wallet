@@ -1,6 +1,8 @@
 package com.glr.deenwallet.pawapay;
 
 /**
+ * Life cycle of a cross-border transfer.
+ *
  * CREATED    saved, nothing sent yet
  * COLLECTING deposit accepted: waiting for the sender to approve the prompt on their phone
  * COLLECTED  sender's money received: the transfer abroad is about to be sent
@@ -14,6 +16,7 @@ package com.glr.deenwallet.pawapay;
 public enum CrossBorderStatus {
     CREATED, COLLECTING, COLLECTED, REMITTING, COMPLETED, REFUNDING, REFUNDED, FAILED, REVIEW;
 
+    /** True while the transfer is still moving and may change state (not final). */
     public boolean open() {
         return this == CREATED || this == COLLECTING || this == COLLECTED || this == REMITTING || this == REFUNDING;
     }

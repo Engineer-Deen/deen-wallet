@@ -9,11 +9,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
+/** Stores webhook event keys so a provider event that is delivered twice is processed once. */
 public interface WebhookEventRepository extends JpaRepository<WebhookEvent, UUID> {
 
     boolean existsByEventKey(String eventKey);
 
-    /** Idempotency keys only matter while a provider might still redeliver. */
+    /** Deletes event keys older than the cutoff. They only matter while a provider might still redeliver. */
     @Transactional
     @Modifying
     @Query("DELETE FROM WebhookEvent w WHERE w.createdAt < :cutoff")

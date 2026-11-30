@@ -6,6 +6,7 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/** Audit record of a sensitive admin action on a WAEC pin purchase, such as revealing or resending the pins. */
 @Entity
 @Table(name = "waec_audit")
 @Getter

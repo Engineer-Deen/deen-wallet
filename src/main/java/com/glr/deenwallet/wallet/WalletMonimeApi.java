@@ -13,13 +13,16 @@ import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Live, read-only look at the Monime financial account that DeenWallet uses
- * (the same account the customer payouts are paid from).
+ * Live, read-only look at the Monime financial accounts that DeenWallet uses: the main account
+ * (the one customer payouts are paid from) and the separate WAEC pin payments account.
  *
- * Monime API (caph 2025-08-23):
- *   GET /v1/financial-accounts/{id}?withBalance=true     -> result.balance.available.value (minor units)
- *   GET /v1/financial-transactions?financialAccountId=..&type=credit|debit&limit=..&after=..
- * Answers are cached for a few seconds so several admins watching the screen do not hammer Monime.
+ * <p>Monime API calls used (API version caph.2025-08-23):
+ * <pre>
+ *   GET /v1/financial-accounts/{id}?withBalance=true  -> result.balance.available.value (minor units)
+ *   GET /v1/financial-transactions?financialAccountId=..&amp;type=credit|debit&amp;limit=..&amp;after=..
+ *   GET /v1/payouts/{id}                              -> result.source.transactionReference
+ * </pre>
+ * Answers are cached for a few seconds so several admins watching the screen do not call Monime too often.
  */
 @Component
 public class WalletMonimeApi {
@@ -69,6 +72,25 @@ public class WalletMonimeApi {
         return balance(true, fresh);
     }
 
+    /** Available balance of any one financial account (used to protect customers' money before fees are moved out). */
+    public long balanceOfAccount(String accountId, boolean fresh) {
+        if (accountId == null || accountId.isBlank()) throw new IllegalStateException("The payment account is not set up on the server.");
+        final String acct = accountId.trim();
+        String body = get("balance-" + acct, fresh, () -> monime.get()
+                .uri(b -> b.path("/v1/financial-accounts/{id}").queryParam("withBalance", true).build(acct))
+                .retrieve().body(String.class));
+        try {
+            JsonNode value = mapper.readTree(body).path("result").path("balance").path("available").path("value");
+            if (!value.isNumber()) throw new IllegalStateException("The balance could not be read.");
+            return value.asLong();
+        } catch (IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("The balance could not be read.");
+        }
+    }
+
+    // Same parsing as balanceOfAccount, but with a fixed cache key per account (main or WAEC).
     private long balance(boolean waec, boolean fresh) {
         final String acct = accountFor(waec);
         String body = get(waec ? "balance-waec" : "balance", fresh, () -> monime.get()
@@ -90,6 +112,7 @@ public class WalletMonimeApi {
         return transactions(type, after, limit, false);
     }
 
+    /** Same as above, for the WAEC account when waec is true. The page size is limited to 1-50. */
     public JsonNode transactions(String type, String after, int limit, boolean waec) {
         final String acct = accountFor(waec);
         String t = "credit".equals(type) || "debit".equals(type) ? type : null;
@@ -150,6 +173,8 @@ public class WalletMonimeApi {
         }
     }
 
+    // Returns the cached body while it is younger than TTL, unless fresh is true. Failures become
+    // IllegalStateException with a message that is safe to show to an admin.
     private String get(String key, boolean fresh, java.util.function.Supplier<String> call) {
         Cached c = cache.get(key);
         if (!fresh && c != null && c.at().plus(TTL).isAfter(Instant.now())) return c.body();

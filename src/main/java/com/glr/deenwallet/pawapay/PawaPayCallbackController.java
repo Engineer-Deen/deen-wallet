@@ -36,7 +36,7 @@ public class PawaPayCallbackController {
 
     private final PawaPayProperties props;
     private final CrossBorderTransferService service;
-    // Created here on purpose: this app has no ObjectMapper bean to inject.
+    // Created here because the app has no ObjectMapper bean to inject.
     private final ObjectMapper mapper = new ObjectMapper();
 
     @PostMapping("/{secret}/{kind}")
@@ -51,7 +51,7 @@ public class PawaPayCallbackController {
             return ResponseEntity.badRequest().build();
         }
         if ("payouts".equals(kind)) {
-            return ResponseEntity.ok().build();   // we do not use plain payouts
+            return ResponseEntity.ok().build();   // Plain payouts are not used; acknowledge and ignore.
         }
         try {
             JsonNode root = mapper.readTree(body);
@@ -64,7 +64,7 @@ public class PawaPayCallbackController {
             String id = firstText(root.path(idField), data.path(idField));
             if (id == null) {
                 log.warn("pawaPay {} callback without {}", kind, idField);
-                return ResponseEntity.ok().build();   // nothing we can do with it; do not make pawaPay retry forever
+                return ResponseEntity.ok().build();   // Unusable, so acknowledge it to stop pawaPay retrying.
             }
             UUID resourceId;
             try {
@@ -79,7 +79,7 @@ public class PawaPayCallbackController {
             return ResponseEntity.badRequest().build();
         } catch (Exception e) {
             log.error("pawaPay {} callback could not be processed: {}", kind, e.toString());
-            return ResponseEntity.status(500).build();   // pawaPay will send it again
+            return ResponseEntity.status(500).build();   // pawaPay retries on a 500.
         }
     }
 
@@ -90,6 +90,7 @@ public class PawaPayCallbackController {
         return null;
     }
 
+    // Constant-time comparison, so the secret cannot be guessed from response timing.
     private static boolean sameSecret(String a, String b) {
         return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
     }

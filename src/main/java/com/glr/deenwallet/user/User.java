@@ -6,17 +6,19 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/** A person who can sign in: customer, admin or super admin (see role). Table "users". */
 @Entity
 @Table(name = "users")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class User {
     @Id @GeneratedValue private UUID id;
     @Column(name="full_name", nullable=false) private String fullName;
-    @Column(nullable=false, unique=true) private String username;
+    @Column(nullable=false) private String username;
     @Column(nullable=false, unique=true) private String phone;
     @Column(nullable=false, unique=true) private String email;
     @Column(name="active", nullable=false) private boolean active;
     @Column(name="locked", nullable=false) private boolean locked;
+    /** Failed PIN attempts; the account is locked at the limit. */
     @Column(name="pin_attempts") private int pinAttempts;
     @Column(name="locked_at", columnDefinition="TIMESTAMPTZ") private Instant lockedAt;
     @Column(name="locked_by") private UUID lockedBy;
@@ -55,6 +57,7 @@ public class User {
     @Column(name="created_at", nullable=false, updatable=false) private Instant createdAt;
     @Column(name="updated_at", nullable=false) private Instant updatedAt;
 
+    /** Sets defaults on first save: active, unlocked, nothing verified, role USER. */
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();
@@ -74,6 +77,7 @@ public class User {
 
     @PreUpdate protected void onUpdate() { updatedAt = Instant.now(); }
 
+    /** First word of the full name, or an empty string. */
     public String getFirstName() {
         if (fullName == null || fullName.isBlank()) return "";
         return fullName.trim().split("\\s+")[0];

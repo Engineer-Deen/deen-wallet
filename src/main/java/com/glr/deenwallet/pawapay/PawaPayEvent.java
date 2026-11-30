@@ -8,6 +8,7 @@ import lombok.Setter;
 import java.time.Instant;
 import java.util.UUID;
 
+/** A pawaPay callback already received, kept by its unique event key so the same event is not handled twice. */
 @Entity
 @Table(name = "pawapay_events")
 @Getter

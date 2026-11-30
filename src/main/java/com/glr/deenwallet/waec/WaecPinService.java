@@ -10,7 +10,10 @@ import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
 
-/** Stock handling: adding pins, reserving them for a purchase, and giving them back. */
+/**
+ * Stock handling for WAEC exam pins: adding pins, reserving them for a purchase, and giving them back.
+ * Pins and serials are stored encrypted; the hashes are used only to detect duplicates and for lookups.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -172,6 +175,7 @@ public class WaecPinService {
         return order;
     }
 
+    /** Finds orders by a pin or serial (already normalized); only the hash is compared. */
     @Transactional(readOnly = true)
     public List<UUID> orderIdsByPinOrSerial(String normalizedCode) {
         if (!crypto.isConfigured()) return List.of();
@@ -198,6 +202,7 @@ public class WaecPinService {
         });
     }
 
+    /** Frees pins that have been reserved since before the cutoff without being sold. Returns how many were freed. */
     @Transactional
     public int releaseStaleReservations(Instant cutoff) {
         return pinRepository.releaseStale(cutoff);
@@ -218,6 +223,7 @@ public class WaecPinService {
         return pinRepository.findByOrderId(orderId);
     }
 
+    /** Writes an audit row for a WAEC action. The detail text is cut to 500 characters. */
     @Transactional
     public void audit(UUID orderId, String action, UUID actorId, String actorEmail, String detail) {
         auditRepository.save(WaecAudit.builder()

@@ -55,6 +55,7 @@ public class WaecCrypto {
         }
     }
 
+    /** False when no encryption key was set; WAEC pin features must then stay disabled. */
     public boolean isConfigured() {
         return aesKey != null;
     }
@@ -65,6 +66,7 @@ public class WaecCrypto {
         }
     }
 
+    /** Returns Base64 of a random 12-byte IV followed by the AES-GCM ciphertext. */
     public String encrypt(String plain) {
         requireConfigured();
         try {
@@ -82,6 +84,7 @@ public class WaecCrypto {
         }
     }
 
+    /** Reverses {@link #encrypt(String)}. Fails if the value was tampered with or the key has changed. */
     public String decrypt(String stored) {
         requireConfigured();
         try {
@@ -94,6 +97,7 @@ public class WaecCrypto {
         }
     }
 
+    /** Returns a stable hex HMAC of the value, so the same pin always gives the same hash. The caller normalises the value first. */
     public String hash(String normalizedValue) {
         requireConfigured();
         try {

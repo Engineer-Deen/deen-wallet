@@ -13,6 +13,10 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Verifies the signature header on incoming Monime webhooks. A request is accepted only if its
+ * timestamp is recent and the HMAC-SHA256 signature matches the raw body.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -22,6 +26,7 @@ public class WebhookSignatureVerifier {
 
     private final MonimeProperties monimeProperties;
 
+    /** Returns true only for a fresh, correctly signed webhook. The body must be the exact raw bytes received. */
     public boolean isValid(byte[] rawBodyBytes, String signatureHeader) {
 
         if (rawBodyBytes == null || signatureHeader == null || signatureHeader.isBlank()) {
@@ -52,13 +57,8 @@ public class WebhookSignatureVerifier {
             return false;
         }
 
-        /*
-         * Monime signs:
-         *
-         *     timestamp + "_" + exact raw request body
-         *
-         * using HMAC-SHA256, then Base64-encodes the result.
-         */
+        // Monime signs timestamp + "_" + the exact raw request body with HMAC-SHA256
+        // and Base64-encodes the result.
         byte[] signedPayload = buildSignedPayload(timestamp, rawBodyBytes);
 
         String expectedSignature = computeHmac(signedPayload, secret);
@@ -67,6 +67,7 @@ public class WebhookSignatureVerifier {
             byte[] expectedBytes = Base64.getDecoder().decode(expectedSignature);
             byte[] receivedBytes = Base64.getDecoder().decode(receivedSignature);
 
+            // Constant-time comparison.
             boolean matches = MessageDigest.isEqual(
                     expectedBytes,
                     receivedBytes

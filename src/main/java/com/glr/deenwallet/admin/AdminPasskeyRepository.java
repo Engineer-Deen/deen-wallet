@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Database access for admin passkeys. */
 public interface AdminPasskeyRepository extends JpaRepository<AdminPasskey, UUID> {
 
     List<AdminPasskey> findByAdminIdOrderByCreatedAtAsc(UUID adminId);

@@ -9,6 +9,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * One transfer abroad: the amounts and rate, the payer and recipient, and the pawaPay deposit, remittance and refund ids and statuses.
+ * The ids are created before each pawaPay call so a repeated call is safe.
+ */
 @Entity
 @Table(name = "cross_border_transfers")
 @Getter
@@ -72,6 +76,7 @@ public class CrossBorderTransfer {
     @Column(name = "remittance_provider_txn_id", length = 100)
     private String remittanceProviderTxnId;
 
+    // Sender details, encrypted with KycCrypto (context "xb:" + transfer id).
     @Column(name = "sender_enc", nullable = false, columnDefinition = "TEXT")
     private String senderEnc;
 

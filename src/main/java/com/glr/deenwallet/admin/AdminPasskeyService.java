@@ -50,10 +50,12 @@ public class AdminPasskeyService {
 
     private final SecureRandom random = new SecureRandom();
 
+    /** A one-time random challenge sent to the phone. Kept in memory only and valid for 5 minutes. */
     private record Challenge(byte[] bytes, String purpose, UUID adminId, long expires) {}
 
     private final Map<String, Challenge> challenges = new ConcurrentHashMap<>();
 
+    /** Origins accepted from the browser or app: the configured web origins plus the Android app's key-hash origin. */
     private Set<String> origins() {
         Set<String> s = new HashSet<>();
         for (String o : originsCsv.split(",")) {
@@ -88,7 +90,7 @@ public class AdminPasskeyService {
         return challengeId;
     }
 
-    /** One use only: it is removed even when the answer turns out to be wrong. */
+    /** Each challenge can be used once: it is removed even when the answer turns out to be wrong. */
     private Challenge take(String challengeId, String purpose) {
         Challenge c = challengeId == null ? null : challenges.remove(challengeId);
         if (c == null || c.expires < System.currentTimeMillis() || !c.purpose.equals(purpose)) {
@@ -101,8 +103,9 @@ public class AdminPasskeyService {
         return repo.findByAdminIdOrderByCreatedAtAsc(adminId);
     }
 
-    // ------------------------------------------------------------ add a passkey (signed in)
+    // Adding and removing passkeys: the admin is already signed in and must confirm the account password.
 
+    /** Builds the options the phone needs to create a new passkey. Needs the account password. */
     public Map<String, Object> registrationOptions(User admin, String password) {
         requirePassword(admin, password);
         List<AdminPasskey> mine = repo.findByAdminIdOrderByCreatedAtAsc(admin.getId());
@@ -110,7 +113,7 @@ public class AdminPasskeyService {
             throw new IllegalArgumentException("You already have " + MAX_PASSKEYS + " passkeys. Delete one to add another.");
         }
         Map<String, Object> o = new LinkedHashMap<>();
-        o.put("rp", Map.of("id", rpId, "name", "DeenWallet Admin"));
+        o.put("rp", Map.of("id", rpId, "name", "DeenWallet Transfer Admin"));
         ByteBuffer bb = ByteBuffer.allocate(16);
         bb.putLong(admin.getId().getMostSignificantBits()).putLong(admin.getId().getLeastSignificantBits());
         String name = admin.getEmail() == null ? "admin" : admin.getEmail();
@@ -136,6 +139,7 @@ public class AdminPasskeyService {
         return out;
     }
 
+    /** Checks the phone's answer and stores the new passkey (at most MAX_PASSKEYS per admin). */
     @Transactional
     public AdminPasskey finishRegistration(User admin, String challengeId, String label, String clientDataJson, String attestationObject) {
         Challenge c = take(challengeId, "register");
@@ -167,7 +171,7 @@ public class AdminPasskeyService {
         repo.delete(p);
     }
 
-    // ------------------------------------------------------------ use a passkey (not signed in)
+    // Signing in with a passkey: the admin is not signed in yet.
 
     /** adminOrNull: the admin typed on the login screen, if any. Unknown or empty = the phone lists its own passkeys. */
     public Map<String, Object> loginOptions(User adminOrNull) {
@@ -208,7 +212,7 @@ public class AdminPasskeyService {
         }
     }
 
-    // ------------------------------------------------------------ unlock the locked app with a passkey (signed in)
+    // Unlocking the locked admin app with a passkey: the admin is already signed in.
 
     public Map<String, Object> unlockOptions(User admin) {
         Map<String, Object> o = new LinkedHashMap<>();

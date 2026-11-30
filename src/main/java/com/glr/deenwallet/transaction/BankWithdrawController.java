@@ -23,8 +23,8 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
- * "Withdraw from Bank": a user pays from their bank account (on the provider's hosted page) and the money arrives on a
- * mobile money number. Off until BANK_WITHDRAW_ENABLED=true, so it can be switched on alone.
+ * "Withdraw from Bank": a customer pays from their bank account (on the provider's hosted page) and the money arrives on a
+ * mobile money number. Disabled unless BANK_WITHDRAW_ENABLED=true, so it can be switched on its own.
  */
 @RestController
 @RequestMapping("/api/transactions/bank-withdraw")
@@ -58,18 +58,20 @@ public class BankWithdrawController {
         private String destinationPhone;
     }
 
+    /** feePercent is the total fee percentage (see ConversionFee.TOTAL_PERCENT). verified tells whether the customer is KYC verified. */
     public record Config(boolean enabled, int feePercent, boolean verified) {}
 
+    /** redirectUrl is the provider's hosted bank page; the customer returns to bank-return.html afterwards. */
     public record Started(TransactionResponse transaction, String redirectUrl) {}
 
     @GetMapping("/config")
     public ResponseEntity<Config> config() {
-        return ResponseEntity.ok(new Config(enabled, 3, kycLimits.isVerified(currentUserId())));
+        return ResponseEntity.ok(new Config(enabled, ConversionFee.TOTAL_PERCENT, kycLimits.isVerified(currentUserId())));
     }
 
     @PostMapping
     public ResponseEntity<Started> start(@Valid @RequestBody StartRequest request) {
-        if (!enabled) throw new IllegalStateException("Withdraw from Bank is coming soon.");
+        if (!enabled) throw new IllegalStateException("Withdraw from Bank is not available right now. Please try again later.");
         String base = publicBaseUrl == null ? "" : publicBaseUrl.trim().replaceAll("/+$", "");
         TransactionService.BankWithdrawStart s = transactionService.initiateBankWithdrawal(
                 currentUserId(), request.getDestinationProviderId(), request.getDestinationPhone(),

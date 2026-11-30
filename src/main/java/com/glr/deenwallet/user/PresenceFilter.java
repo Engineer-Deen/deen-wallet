@@ -46,7 +46,7 @@ public class PresenceFilter extends OncePerRequestFilter {
                 }
             }
         } catch (RuntimeException ignored) {
-            // presence is a nice-to-have; it must never break a request
+            // Presence is optional; it must never break a request.
         }
         chain.doFilter(request, response);
     }

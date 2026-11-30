@@ -5,10 +5,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Runs every minute and marks any transaction that's been sitting in
- * AWAITING_PAYMENT past the payment code's ~10-minute window as
- * FAILED. Without this, a transaction where the sender never paid
- * would stay AWAITING_PAYMENT forever.
+ * Runs every minute and marks transactions still in AWAITING_PAYMENT after the payment code's
+ * window (about 10 minutes) as FAILED, so an unpaid transaction does not wait forever.
  */
 @Component
 @RequiredArgsConstructor

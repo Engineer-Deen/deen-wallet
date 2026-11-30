@@ -13,8 +13,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Public endpoints (an admin who forgot a credential is not signed in). They live under /api/admin/auth/**,
- * which SecurityConfig already permits, and are throttled by RateLimitFilter.
+ * Password and PIN recovery for admins. These endpoints are public because an admin who forgot a credential
+ * is not signed in. They live under /api/admin/auth/**, which SecurityConfig already permits, and are
+ * throttled by RateLimitFilter.
  */
 @RestController
 @RequestMapping("/api/admin/auth")
@@ -75,6 +76,6 @@ public class AdminRecoveryController {
         @NotBlank String newPin;
     }
 
-    /** Field is named resetToken: the reset-pin page reads data.resetToken, exactly like the customer page. */
+    /** The field must stay named resetToken: the admin reset-pin page reads data.resetToken, like the customer page. */
     public record VerifyPinResetCodeResponse(String resetToken) {}
 }

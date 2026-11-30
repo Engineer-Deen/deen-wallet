@@ -16,7 +16,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** The signed-in admin manages their own recovery passcodes (max 5). Needs the account password to add or delete. */
+/** Lets the signed-in admin manage their own recovery passcodes (at most 5). The account password is needed to add or delete one. */
 @RestController
 @RequestMapping("/api/admin/passcodes")
 @RequiredArgsConstructor

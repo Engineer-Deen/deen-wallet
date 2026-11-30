@@ -9,9 +9,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Which providers pawaPay can really use for us right now (GET /v2/availability), per operation: DEPOSIT (collect from the sender)
- * and REMITTANCE (pay the recipient abroad). Cached for a minute. If pawaPay cannot be asked, nothing is blocked (UNKNOWN) -
- * the transfer itself is still protected by the automatic refund.
+ * Which providers pawaPay can currently use for our account (GET /v2/availability), per operation: DEPOSIT (collect from the
+ * sender) and REMITTANCE (pay the recipient abroad). The answer is cached for one minute. If pawaPay cannot be reached,
+ * the status is UNKNOWN and nothing is blocked; the transfer is still protected by the automatic refund.
  */
 @Slf4j
 @Component
@@ -30,6 +30,8 @@ public class CrossBorderAvailability {
     private volatile Snapshot snap = new Snapshot(false, Map.of(), Map.of(), 0L);
     private volatile long retryAfter = 0L;
 
+    // Refreshes at most once per TTL. After a failed call it waits RETRY_MS before asking again, and
+    // falls back to UNKNOWN when the last good answer is older than STALE_MS.
     private Snapshot snapshot() {
         if (!props.enabled()) return snap;
         long now = System.currentTimeMillis();
@@ -85,12 +87,14 @@ public class CrossBorderAvailability {
         return s.remittance().getOrDefault(provider, "NOT_ENABLED");
     }
 
+    /** Same statuses as {@link #remittance(String)}, for collecting money from the sender. */
     public String deposit(String provider) {
         Snapshot s = snapshot();
         if (!s.known()) return "UNKNOWN";
         return s.deposit().getOrDefault(provider, "NOT_ENABLED");
     }
 
+    /** True when a transfer must not start. DELAYED and UNKNOWN do not block. */
     public static boolean blocks(String status) {
         return "CLOSED".equals(status) || "NOT_ENABLED".equals(status);
     }

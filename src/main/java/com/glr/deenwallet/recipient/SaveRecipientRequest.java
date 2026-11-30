@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
+/** Request body for saving a recipient (a phone number with a provider) to a customer's saved recipients. */
 @Getter
 @Setter
 public class SaveRecipientRequest {

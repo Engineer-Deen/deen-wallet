@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Database access for password-reset tokens, which are stored as hashes and used once. */
 public interface PasswordResetTokenRepository extends JpaRepository<PasswordResetToken, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

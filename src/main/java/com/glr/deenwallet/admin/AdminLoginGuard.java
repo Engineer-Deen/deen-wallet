@@ -24,6 +24,7 @@ final class AdminLoginGuard {
     static final Duration ACCOUNT_PAUSE = Duration.ofMinutes(30);
     private static final int MAX_KEYS = 20_000;
 
+    /** Failed tries for one key: the count, the time of the last try and the end of any pause. */
     private static final class Counter {
         int fails;
         Instant last;

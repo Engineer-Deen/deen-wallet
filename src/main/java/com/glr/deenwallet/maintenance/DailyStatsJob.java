@@ -36,11 +36,16 @@ public class DailyStatsJob {
         this.tx = tx;
     }
 
+    /** Takes a snapshot at startup so the table is filled without waiting for the night run. */
     @EventListener(ApplicationReadyEvent.class)
     public void onStart() {
         snapshot();
     }
 
+    /**
+     * Upserts one row per UTC day from completed transactions, including archived ones.
+     * Safe to run repeatedly because rows for the same day are overwritten.
+     */
     @Scheduled(cron = "0 30 3 * * *")
     public void snapshot() {
         try {

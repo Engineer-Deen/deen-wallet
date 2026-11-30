@@ -1,11 +1,10 @@
 package com.glr.deenwallet.transaction;
 
 /**
- * Account-number rule shared by every bank: digits only, 10 to 18 digits
- * (normal accounts are roughly 10-13 digits, the BBAN is exactly 18).
+ * Account-number rule shared by every bank: digits only, 10 to 18 digits.
+ * Normal accounts have about 10 to 13 digits; the BBAN has exactly 18.
+ * No "/", "-", "." or spaces are accepted for any bank.
  * Whether the number really exists at that bank is decided by Monime's lookup.
- *
- * Numbers only: no "/", "-", "." or spaces are accepted for any bank.
  */
 public final class BankAccountFormat {
 
@@ -31,8 +30,9 @@ public final class BankAccountFormat {
     }
 
     /**
-     * Throws IllegalArgumentException with a friendly message when the number cannot be
-     * valid. {@code normalizedAccount} must already be trimmed.
+     * Throws IllegalArgumentException with a customer-friendly message when the number cannot be
+     * valid. {@code normalizedAccount} must already be trimmed. The bank name is not used yet:
+     * the same rule applies to every bank.
      */
     public static void validate(String bankName, String normalizedAccount) {
         boolean digitsOnly = isDigitsOnly(normalizedAccount);

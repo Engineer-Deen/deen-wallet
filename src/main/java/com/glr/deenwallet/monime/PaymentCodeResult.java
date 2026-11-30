@@ -1,12 +1,10 @@
 package com.glr.deenwallet.monime;
 
 /**
- * Best-effort shape of what Monime returns after creating a payment
- * code. The "id", "status", and echoed request fields follow the same
- * pattern used across Monime's other objects. The exact name of the
- * USSD code field (ussdCode here) was not directly confirmed against
- * their response schema, so verify this against a real test call
- * before relying on it in production.
+ * What Monime returns for a payment code. Checkout sessions are also reported in this shape
+ * (see MonimeClient.getPaymentCode) so that later steps handle both the same way.
+ * The name of the USSD code field (ussdCode) is not confirmed against Monime's response schema.
+ * TODO: Confirm it with a real test call.
  */
 public record PaymentCodeResult(
         String id,

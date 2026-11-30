@@ -17,6 +17,7 @@ public class KnownClientIps {
     @PersistenceContext
     private EntityManager em;
 
+    /** Records that a signed-in user just used this address (insert, or refresh the last-seen time). */
     @Transactional
     public void touch(String ip) {
         em.createNativeQuery("INSERT INTO known_client_ips (ip, last_seen) VALUES (?1, now()) "
@@ -35,6 +36,7 @@ public class KnownClientIps {
                 .isEmpty();
     }
 
+    /** Deletes addresses not seen for 60 days. Runs nightly at 03:50 server time. */
     @Scheduled(cron = "0 50 3 * * *")
     @Transactional
     public void cleanup() {

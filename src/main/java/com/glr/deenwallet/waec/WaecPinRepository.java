@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
+/** Queries for WAEC pin stock, including the locking query that reserves pins for a purchase. */
 public interface WaecPinRepository extends JpaRepository<WaecPin, UUID> {
 
     /**

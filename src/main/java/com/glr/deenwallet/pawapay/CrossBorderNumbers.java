@@ -3,8 +3,8 @@ package com.glr.deenwallet.pawapay;
 import java.util.Map;
 
 /**
- * The exact mobile number every destination country accepts: the calling code is added by us, the customer types only the
- * national digits (no leading 0). {shortest, longest} = how many digits come AFTER the calling code.
+ * Mobile number rules for each destination country. The app adds the calling code and the customer types only the national
+ * digits (no leading 0). Each rule is {shortest, longest}: how many digits come after the calling code.
  */
 final class CrossBorderNumbers {
 
@@ -74,14 +74,14 @@ final class CrossBorderNumbers {
         return r != null ? r : new int[]{7, 12};
     }
 
-    /** Digits only (+ spaces, brackets and dashes are ignored); no letters. Returns the full number: calling code + national digits. */
+    /** Validates a typed number and returns the full number (calling code + national digits). Spaces, brackets, dashes and a leading + are ignored; letters are rejected. */
     static String normalize(String dial, String raw) {
         String in = raw == null ? "" : raw.trim();
         if (!in.matches("^[0-9 +()-]*$")) throw new IllegalArgumentException("The recipient number can only contain digits.");
         String d = in.replaceAll("[^0-9]", "");
         int[] len = length(dial);
-        if (d.startsWith(dial) && d.length() > len[1]) d = d.substring(dial.length());   // typed with the calling code
-        if (!keepsZero(dial)) while (d.startsWith("0")) d = d.substring(1);               // the leading 0 is never part of it
+        if (d.startsWith(dial) && d.length() > len[1]) d = d.substring(dial.length());   // The customer typed the calling code too.
+        if (!keepsZero(dial)) while (d.startsWith("0")) d = d.substring(1);               // A leading 0 is not part of the international number.
         if (d.length() < len[0] || d.length() > len[1]) {
             String need = len[0] == len[1] ? String.valueOf(len[0]) : len[0] + " to " + len[1];
             throw new IllegalArgumentException("A number for +" + dial + " has " + need + " digits after the code, without the leading 0.");

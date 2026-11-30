@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Database access for the passcodes saved for each admin. */
 public interface AdminPasscodeRepository extends JpaRepository<AdminPasscode, UUID> {
 
     List<AdminPasscode> findByAdminIdOrderByCreatedAtAsc(UUID adminId);

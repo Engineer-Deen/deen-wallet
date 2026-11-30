@@ -5,6 +5,7 @@ import com.glr.deenwallet.user.User;
 import java.time.Instant;
 import java.util.UUID;
 
+/** User details shown to admins in the admin app. Built from a User; contains no PIN or password data. */
 public record AdminUserResponse(
         UUID id,
         String fullName,

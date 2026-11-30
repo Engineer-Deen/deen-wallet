@@ -10,15 +10,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Push (FCM) device tokens registered by the mobile apps, one row per token. */
 public interface DeviceTokenRepository extends JpaRepository<DeviceToken, UUID> {
 
     List<DeviceToken> findByUserId(UUID userId);
 
     Optional<DeviceToken> findByFcmToken(String fcmToken);
 
-    // Delete queries need a transaction. Without @Transactional they throw
-    // TransactionRequiredException when called from code that isn't already
-    // inside one (like PushNotificationService and the logout endpoint).
+    // The delete queries carry their own transaction: callers such as the push sender
+    // and the logout endpoint are not always inside one, and a modifying query would
+    // otherwise throw TransactionRequiredException.
     @Transactional
     @Modifying
     @Query("DELETE FROM DeviceToken d WHERE d.fcmToken = :fcmToken")

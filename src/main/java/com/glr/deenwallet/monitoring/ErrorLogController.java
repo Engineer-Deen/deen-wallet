@@ -16,18 +16,15 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Public endpoint (no login required) so errors can be captured even
- * on pages before the user logs in. If a valid JWT is present in the
- * Authorization header, the error is tagged with that user's ID;
- * otherwise it's stored anonymously. Nothing here triggers on its
- * own, the frontend only calls this when an actual error or
+ * Public endpoint (no login required) that receives client-side error reports from the
+ * user app, so errors can be captured even on pages shown before login. If a valid JWT
+ * is present in the Authorization header, the error is tagged with that user's ID;
+ * otherwise it is stored anonymously. The app only calls this when an actual error or
  * rage-click happens.
  *
- * SECURITY: Because this endpoint takes free-text fields from anyone
- * on the internet with no authentication, it is rate-limited per IP
- * below. This is not optional hardening - every field stored here can
- * later be displayed in the admin dashboard, so treat it the same as
- * any other public, untrusted input surface.
+ * <p>Security: the endpoint accepts free-text fields from anyone on the internet, so it
+ * is rate-limited per IP. Every stored field can later be shown in the admin dashboard,
+ * so all of it is untrusted input.
  */
 @RestController
 @RequestMapping("/api/errors")
@@ -43,12 +40,10 @@ public class ErrorLogController {
     private final JwtService jwtService;
     private final Map<String, RateState> rateStates = new ConcurrentHashMap<>();
 
-    // SECURITY: Only set this to true if this app is deployed behind a
-    // reverse proxy/load balancer that you control and that overwrites (not
-    // appends to) X-Forwarded-For before forwarding the request. Otherwise a
-    // client can send a different fake X-Forwarded-For value on every
-    // request and completely bypass this rate limit. Left false, the limiter
-    // uses the actual socket address, which cannot be spoofed.
+    // Security: enable only when the app runs behind a reverse proxy or load balancer
+    // that overwrites (does not append to) X-Forwarded-For. Otherwise a client can send
+    // a different fake value on every request and bypass the rate limit. When false,
+    // the limiter uses the socket address, which cannot be spoofed.
     @org.springframework.beans.factory.annotation.Value("${app.errors.trust-forwarded-for:false}")
     private boolean trustForwardedFor;
 
@@ -69,11 +64,11 @@ public class ErrorLogController {
                 .message(truncate(request.getMessage(), MAX_MESSAGE_LENGTH))
                 .statusCode(request.getStatusCode())
                 .url(request.getUrl())
-                // Always "user", regardless of what the request body claims. This is the
-                // PUBLIC, unauthenticated endpoint - a client-supplied "admin" value here
-                // was previously trusted, letting anyone inject fake admin-app errors into
-                // the admin dashboard. Only the authenticated /api/admin/errors endpoint
-                // (AdminController) is allowed to record an "admin" source.
+                // Always "user", whatever the request body claims. This endpoint is public,
+                // so a client-supplied "admin" value must not be trusted: it would let anyone
+                // inject fake admin-app errors into the admin dashboard. Only the
+                // authenticated /api/admin/errors endpoint (AdminController) may record an
+                // "admin" source.
                 .sourceApp("user")
                 .endpointPath(truncate(request.getEndpointPath(), 300))
                 .httpMethod(truncate(request.getHttpMethod(), 10))
@@ -88,9 +83,8 @@ public class ErrorLogController {
         return ResponseEntity.noContent().build();
     }
 
-    // Anything that isn't explicitly "admin" is treated as "user" - if this ever fails
-    // to identify the app, the error still lands in the higher-traffic (user) bucket
-    // rather than silently going unfiltered/uncounted.
+    // Returns the user ID from a valid Bearer token, or null (anonymous) if the header
+    // is missing, the token is invalid, or the subject is not a UUID.
     private UUID extractUserId(String authHeader) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             return null;
@@ -130,8 +124,18 @@ public class ErrorLogController {
         return request.getRemoteAddr();
     }
 
+    // Fixed window per client key: at most MAX_REQUESTS_PER_WINDOW reports per WINDOW.
+    // The map is in memory only and is reset on restart.
     private boolean isRateLimited(String key) {
         Instant now = Instant.now();
+        if (rateStates.size() > 5000) {
+            // Forget clients whose window has ended, so the map cannot keep growing.
+            rateStates.values().removeIf(s -> {
+                synchronized (s) {
+                    return s.windowStart != null && Duration.between(s.windowStart, now).compareTo(WINDOW) > 0;
+                }
+            });
+        }
         RateState state = rateStates.computeIfAbsent(key, k -> new RateState());
         synchronized (state) {
             if (state.windowStart == null || Duration.between(state.windowStart, now).compareTo(WINDOW) > 0) {

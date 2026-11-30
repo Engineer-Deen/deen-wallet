@@ -7,6 +7,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Transaction row shown to admins and support staff. Money fields are decimal SLE values converted from minor units.
+ * Account holder fields are filled only when the owning user is passed in.
+ */
 public record AdminTransactionResponse(
         UUID id,
         UUID userId,
@@ -123,6 +127,7 @@ public record AdminTransactionResponse(
         );
     }
 
+    /** Converts minor units (100 = SLE 1.00) to a decimal amount. */
     private static BigDecimal toDecimal(Long minorUnits) {
         return minorUnits == null ? null : BigDecimal.valueOf(minorUnits).movePointLeft(2);
     }

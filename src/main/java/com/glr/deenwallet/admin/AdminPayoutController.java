@@ -21,7 +21,7 @@ import java.util.UUID;
  * "Failed Payouts" admin section: payments that were received from the customer but whose payout to the
  * recipient failed or was rejected. Admins verify the transaction number with the customer, then either
  * send the payout again or refund the money to the number that paid. Everything is recorded.
- * Access: /api/admin/** is already restricted to ADMIN / SUPER_ADMIN by SecurityConfig.
+ * Access: /api/admin/** is already restricted to ADMIN and SUPER_ADMIN by SecurityConfig.
  */
 @Slf4j
 @RestController
@@ -39,7 +39,7 @@ public class AdminPayoutController {
     private final TransactionService transactionService;
     private final UserRepository userRepository;
 
-    // ---------- list / search (cards) ----------
+    /** Lists failed payouts as cards, optionally filtered by transaction number. Returns at most 300 rows. */
     @GetMapping
     public ResponseEntity<List<Card>> list(@RequestParam(required = false) String q,
                                            @RequestParam(required = false, defaultValue = "false") boolean includeResolved) {
@@ -52,14 +52,14 @@ public class AdminPayoutController {
                 .toList());
     }
 
-    // ---------- details (opened when a card is clicked) ----------
+    /** Full detail of one failed payout, shown when an admin opens a card. */
     @GetMapping("/{id}")
     public ResponseEntity<Detail> detail(@PathVariable UUID id) {
         admin();
         return ResponseEntity.ok(buildDetail(requireRecoverable(id)));
     }
 
-    // ---------- actions ----------
+    /** Sends the payout to the recipient again. Needs the verified transaction number. */
     @PostMapping("/{id}/resend")
     public ResponseEntity<Detail> resend(@PathVariable UUID id, @RequestBody ActionRequest body) {
         User admin = admin();
@@ -70,6 +70,7 @@ public class AdminPayoutController {
         return ResponseEntity.ok(buildDetail(updated));
     }
 
+    /** Starts a refund to the number that paid. Needs the verified transaction number. */
     @PostMapping("/{id}/refund")
     public ResponseEntity<Detail> refund(@PathVariable UUID id, @RequestBody ActionRequest body) {
         User admin = admin();
@@ -80,8 +81,7 @@ public class AdminPayoutController {
         return ResponseEntity.ok(buildDetail(updated));
     }
 
-    // ---------- helpers ----------
-    /** The admin must type the transaction number the CUSTOMER gave them. This proves it was verified. */
+    /** The admin must type the transaction number the customer gave them. This proves it was verified. */
     private void requireVerifiedCode(Transaction t, ActionRequest body) {
         String typed = body == null || body.verifiedTransactionCode() == null ? "" : body.verifiedTransactionCode().trim();
         if (typed.isEmpty() || !typed.equalsIgnoreCase(t.getTransactionCode())) {
@@ -90,6 +90,7 @@ public class AdminPayoutController {
         }
     }
 
+    /** Rejects transactions that are not in a failed-payout state. */
     private Transaction requireRecoverable(UUID id) {
         Transaction t = transactionRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Transaction not found"));
@@ -99,6 +100,7 @@ public class AdminPayoutController {
         return t;
     }
 
+    /** Returns the signed-in admin or throws if the caller is not an active ADMIN or SUPER_ADMIN. */
     private User admin() {
         Authentication a = SecurityContextHolder.getContext().getAuthentication();
         if (a == null || !a.isAuthenticated()) throw new SecurityException("Not authenticated");
@@ -128,11 +130,11 @@ public class AdminPayoutController {
                 actionable, actionable, history);
     }
 
+    /** Converts minor units (100 = SLE 1.00) to a decimal amount. */
     private static BigDecimal dec(Long minor) {
         return BigDecimal.valueOf(minor == null ? 0 : minor).movePointLeft(2);
     }
 
-    // ---------- DTOs ----------
     public record ActionRequest(String verifiedTransactionCode, String note) {}
 
     public record Card(UUID id, String transactionCode, String status, BigDecimal amount, BigDecimal totalCharged,

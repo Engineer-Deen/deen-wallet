@@ -26,6 +26,7 @@ public class CrossBorderNotifier {
     private final AdminAlertService adminAlerts;
     private final UserRepository users;
 
+    /** Notifies the customer (and the admins where needed) about the new status. Statuses not listed in the switch send nothing. */
     public void statusChanged(CrossBorderTransfer t) {
         try {
             String ref = CrossBorderTransferService.reference(t);
@@ -33,16 +34,17 @@ public class CrossBorderNotifier {
             String sent = CrossBorderTransferService.amount(t.getSendAmount());
             String total = CrossBorderTransferService.amount(t.getSendAmount().add(t.getFeeAmount()));
             String gets = CrossBorderTransferService.amount(t.getReceiveAmount()) + " " + t.getReceiveCurrency();
+            String back = CrossBorderTransferService.paidFromWallet(t) ? "your DeenWallet balance" : "your mobile money account";
             switch (t.getStatus()) {
                 case COMPLETED -> tell(t, ref, "CROSS_BORDER_SENT", "Money sent",
                         "Your transfer of SLE " + sent + " to " + to + " was sent. They receive " + gets + ".",
                         "Money sent to " + to, "Your money has been sent",
-                        "Good news: " + to + " has received " + gets + ".", to, "SLE " + sent, "SLE " + total, gets);
+                        to + " has received " + gets + ".", to, "SLE " + sent, "SLE " + total, gets);
                 case REFUNDED -> {
                     tell(t, ref, "CROSS_BORDER_REFUNDED", "Payment returned",
-                            "We could not send your money to " + to + ", so SLE " + total + " was returned to your Orange Money.",
+                            "We could not send your money to " + to + ", so SLE " + total + " was returned to " + back + ".",
                             "Your payment was returned " + ref, "Your payment was returned",
-                            "We could not deliver the money to " + to + ". SLE " + total + " has been returned to your Orange Money.",
+                            "We could not deliver the money to " + to + ". SLE " + total + " has been returned to " + back + ".",
                             to, "SLE " + sent, "SLE " + total, null);
                     admins(t, ref, "CROSS_BORDER_REFUNDED", "Send Abroad transfer refunded",
                             ref + " to " + to + " was refunded to the customer (" + nz(t.getFailureCode()) + "). " + nz(t.getFailureMessage()));
@@ -68,6 +70,7 @@ public class CrossBorderNotifier {
         }
     }
 
+    /** Sends the in-app, push and email notifications to the customer. The two channels fail independently. */
     private void tell(CrossBorderTransfer t, String ref, String type, String title, String message,
                       String subject, String headline, String lead, String to, String sent, String total, String gets) {
         try {
@@ -83,6 +86,7 @@ public class CrossBorderNotifier {
         }
     }
 
+    /** Alerts the admins under the failed-payouts section. */
     private void admins(CrossBorderTransfer t, String ref, String type, String title, String message) {
         try {
             adminAlerts.notifyAdmins(null, "failed-payouts", type, title, message);

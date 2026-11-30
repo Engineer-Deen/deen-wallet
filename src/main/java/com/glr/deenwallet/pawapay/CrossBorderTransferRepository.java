@@ -31,6 +31,18 @@ public interface CrossBorderTransferRepository extends JpaRepository<CrossBorder
 
     List<CrossBorderTransfer> findAllByOrderByCreatedAtDesc(Pageable page);
 
+    /** Transfers paid from DeenWallet balances since a time, per currency: [currency, count, SLE paid, amount sent abroad]. */
+    @Query("SELECT t.receiveCurrency, COUNT(t), COALESCE(SUM(t.sendAmount + t.feeAmount), 0), COALESCE(SUM(t.receiveAmount), 0) "
+            + "FROM CrossBorderTransfer t WHERE t.payerProvider = 'WALLET' AND t.status IN :statuses AND t.createdAt >= :since "
+            + "GROUP BY t.receiveCurrency ORDER BY t.receiveCurrency")
+    List<Object[]> walletFundedSince(@Param("since") Instant since, @Param("statuses") java.util.Collection<CrossBorderStatus> statuses);
+
+    /** Total amount that wallet-paid transfers still in progress will take from the pawaPay wallet of a country, in that country's currency. */
+    @Query("SELECT COALESCE(SUM(t.receiveAmount), 0) FROM CrossBorderTransfer t WHERE t.payerProvider = 'WALLET' "
+            + "AND t.destCountry = :country AND t.receiveCurrency = :currency AND t.status IN :statuses")
+    java.math.BigDecimal walletInFlight(@Param("country") String country, @Param("currency") String currency,
+                              @Param("statuses") java.util.Collection<CrossBorderStatus> statuses);
+
     Optional<CrossBorderTransfer> findByUserIdAndClientRequestId(UUID userId, UUID clientRequestId);
 
     long countByUserIdAndStatusIn(UUID userId, java.util.Collection<CrossBorderStatus> statuses);

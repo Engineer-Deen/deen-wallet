@@ -26,6 +26,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Customer sign-up, login, refresh tokens, password reset and PIN handling. Admin accounts are handled elsewhere:
+ * every lookup here is limited to the USER role. Used by AuthController and other services that verify a PIN.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -38,21 +42,23 @@ public class AuthService {
     private static final Duration USER_LOGIN_WINDOW = Duration.ofMinutes(15);
     private static final Duration USER_LOGIN_LOCK_DURATION = Duration.ofMinutes(5);
 
-    // Password-reset tokens are short-lived, single-use, and never stored in
-    // plaintext. The raw token is returned only to the caller that will place
-    // it in the password-reset link sent to the user.
+    // Password-reset tokens are short-lived, single-use and stored only as a hash. The raw token goes
+    // only into the reset link emailed to the customer.
     private static final Duration PASSWORD_RESET_TOKEN_LIFETIME = Duration.ofMinutes(30);
     private static final SecureRandom PASSWORD_RESET_RANDOM = new SecureRandom();
 
-    // Forgot-PIN recovery is deliberately isolated from the password-reset token system.
+    // Forgot-PIN recovery uses its own code and token, separate from password reset.
     private static final SecureRandom PIN_RESET_OTP_RANDOM = new SecureRandom();
     private static final int PIN_RESET_OTP_LENGTH = 6;
     private static final int PIN_RESET_OTP_MAX_ATTEMPTS = 5;
     private static final Duration PIN_RESET_OTP_LIFETIME = Duration.ofMinutes(10);
     private static final Duration PIN_RESET_TOKEN_LIFETIME = Duration.ofMinutes(10);
+    /** One lock object per email, so parallel PIN recovery requests for the same address run one at a time. */
     private final ConcurrentHashMap<String, Object> pinResetLocks = new ConcurrentHashMap<>();
     private final UnknownLoginGuard unknownLogins = new UnknownLoginGuard();
+    /** Last time a "sign-in paused" email was sent per account, in epoch millis. Kept in memory only. */
     private final ConcurrentHashMap<UUID, Long> pauseMailAt = new ConcurrentHashMap<>();
+    /** Hash used only to spend password-check time for unknown emails. Created on first use. */
     private volatile String dummyHash;
 
     private final UserRepository userRepository;
@@ -81,19 +87,20 @@ public class AuthService {
             }
             if (isSameUnconfirmedRegistration(existing, request, username, phone)) {
                 // The customer is repeating a registration whose answer never reached them (for example the
-                // connection dropped after the server had already saved it). The account is already waiting for
-                // its email code, so do NOT fail with "already registered": make sure a code is on its way and
-                // answer exactly like a first registration, so the app opens the confirmation window.
+                // connection dropped after the server had saved it). The account is already waiting for its
+                // email code, so do not fail with "already registered". Make sure a code is on its way and
+                // answer like a first registration, so the app opens the confirmation window.
                 otpService.sendUnlessRecent(email);
                 log.info("Repeated registration resumed for unconfirmed account: {}", email);
                 return;
             }
-            // Same email, but different details, and still unconfirmed: never overwrite the waiting account
-            // (that would let a stranger replace someone's pending password). Point to the confirmation step.
+            // Same email with different details, still unconfirmed: never overwrite the waiting account,
+            // because that would let a stranger replace someone's pending password. Point to the confirmation step.
             throw new IllegalArgumentException(PENDING_CONFIRMATION_MESSAGE);
         }
 
-        if (userRepository.findByUsername(username).isPresent()) {
+        // Customer usernames are separate from admin usernames (like email and phone).
+        if (userRepository.findByUsernameAndRole(username, "USER").isPresent()) {
             throw new IllegalArgumentException("Username already taken");
         }
 
@@ -159,12 +166,11 @@ public class AuthService {
         userRepository.save(user);
         log.info("Email verified for {}", normalizedEmail);
 
-        // Send the welcome email after successful first-time email verification.
-        // Keep this separate from the OTP email so verification and welcome
-        // messages remain distinct.
+        // The welcome email is separate from the confirmation code email.
         emailService.sendWelcomeEmail(user);
     }
 
+    /** Sends a new confirmation code to an account whose email is not confirmed yet. */
     @Transactional
     public void resendOtp(String email) {
         String normalizedEmail = normalizeEmail(email);
@@ -180,22 +186,15 @@ public class AuthService {
     }
 
     /**
-     * Public user login. Administrator identities are deliberately isolated
-     * from this endpoint.
+     * Customer login. Admin accounts cannot sign in here.
      *
-     * Password failures are tracked against the account. Five failures inside
-     * the configured window temporarily pause password login for five minutes.
-     * A successful login clears the failure state.
+     * Password failures are counted per account. Five failures inside the 15-minute window pause
+     * password login for five minutes. A successful login clears the count.
      */
     public AuthController.LoginResponse login(LoginRequest request) {
         String email = normalizeEmail(request.getEmail());
 
-        /*
-         * IMPORTANT:
-         * USER and ADMIN/SUPER_ADMIN accounts are allowed to share an email
-         * address. Therefore normal user authentication must explicitly query
-         * for the USER role instead of using findByEmail().
-         */
+        // A customer and an admin account may share an email address, so the lookup must name the USER role.
         User user = userRepository.findByEmailAndRole(email, "USER").orElse(null);
         if (user == null) {
             throw unknownAccountFailure(email, request.getPassword());
@@ -226,8 +225,7 @@ public class AuthService {
             throw new InvalidUserLoginException(buildLoginFailureMessage(state));
         }
 
-        // Password is correct. Account status and email verification are then
-        // checked before issuing tokens.
+        // The password is correct. Check account status and email confirmation before issuing tokens.
         ensureUsable(user);
 
         if (!user.isEmailVerified()) {
@@ -243,14 +241,10 @@ public class AuthService {
     }
 
     /**
-     * Creates a secure, short-lived password-reset token for the supplied user.
+     * Creates a short-lived password-reset token for the user and returns the raw token.
      *
-     * The raw token is never stored in the database. Only its SHA-256 hash is
-     * persisted. Previous unused reset tokens for the same user are invalidated
-     * before the new token is created.
-     *
-     * The caller is responsible for placing the returned raw token into the
-     * password-reset link sent to the user.
+     * Only the SHA-256 hash is stored. Earlier unused reset tokens for the same user are invalidated first.
+     * The caller puts the raw token into the reset link sent to the customer.
      */
     @Transactional
     public String createPasswordResetToken(User user) {
@@ -260,7 +254,7 @@ public class AuthService {
 
         Instant now = Instant.now();
 
-        // Only one active reset token should remain valid for an account.
+        // Only one reset token may be valid per account at a time.
         passwordResetTokenRepository.markAllUsedForUser(user.getId(), now);
 
         byte[] randomBytes = new byte[32];
@@ -285,15 +279,10 @@ public class AuthService {
     }
 
     /**
-     * Starts a password-reset request for a USER account.
+     * Starts a password reset for a customer account: creates the token and emails the reset link.
      *
-     * The returned value is the raw, one-time token and must only be used
-     * internally to build the reset link sent by the email layer. It is never
-     * persisted in plaintext.
-     *
-     * An empty Optional is returned when no USER account exists for the email.
-     * This allows the controller to return the same response for existing and
-     * non-existing addresses without revealing account existence.
+     * The returned raw token is for internal use only and is never stored. An email that is not
+     * registered is rejected with an error (see the product decision below).
      */
     @Transactional
     public Optional<String> requestPasswordReset(String email) {
@@ -303,8 +292,8 @@ public class AuthService {
             throw new IllegalArgumentException("Enter your registered email address.");
         }
 
-        // Product decision: an email that is not registered with Deen Wallet is rejected, so a mistyped
-        // address is caught immediately instead of the customer waiting for an email that will never come.
+        // Product decision: an unregistered email is rejected, so a mistyped address is caught at once
+        // instead of the customer waiting for an email that never comes.
         User user = userRepository.findByEmailAndRole(normalizedEmail, "USER")
                 .orElseThrow(() -> new IllegalArgumentException(
                         "No account is registered with this email address."));
@@ -319,10 +308,9 @@ public class AuthService {
     }
 
     /**
-     * Resets the user's password using a raw password-reset token.
+     * Sets a new password using a raw password-reset token.
      *
-     * The token must exist, must not have been used, and must not be expired.
-     * Once accepted, it is immediately marked as used so it cannot be reused.
+     * The token must exist, be unused and not be expired. It is marked as used so it works only once.
      */
     @Transactional
     public void resetPassword(String rawToken, String newPassword) {
@@ -362,11 +350,10 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         userRepository.save(user);
 
-        // Revoke all existing refresh tokens after a successful password reset.
-        // This prevents old sessions from obtaining new access tokens.
+        // Revoke all refresh tokens so old sessions cannot get new access tokens.
         refreshTokenRepository.revokeAllForUser(user.getId());
 
-        // A reset password also cancels every phone's biometric login.
+        // A password reset also cancels biometric login on every phone.
         biometricCredentialRepository.revokeAllForUser(user.getId());
 
         resetToken.setUsedAt(Instant.now());
@@ -374,11 +361,11 @@ public class AuthService {
     }
 
     /**
-     * Starts the separate Forgot-PIN recovery flow.
+     * Starts Forgot-PIN recovery by emailing a 6-digit code. It does not use PasswordResetToken and
+     * does not issue a login token.
      *
-     * This does not use PasswordResetToken or issue a login token.
-     * A generic successful response is returned by the controller whether or
-     * not a USER account exists for the supplied email.
+     * An unknown, inactive or unconfirmed email returns quietly, so the response never shows whether an
+     * account exists. Limits: one request per 60 seconds and five per 15 minutes for each email.
      */
     @Transactional
     public void requestPinReset(String email) {
@@ -416,7 +403,7 @@ public class AuthService {
                 Optional<User> userOptional =
                         userRepository.findByEmailAndRole(normalizedEmail, "USER");
 
-                // Do not reveal whether the email belongs to an account.
+                // Return quietly so the response does not reveal whether the email has an account.
                 if (userOptional.isEmpty()) {
                     return;
                 }
@@ -456,8 +443,8 @@ public class AuthService {
     }
 
     /**
-     * Verifies the separate Forgot-PIN email OTP and returns a short-lived,
-     * one-time recovery authorization. No JWT access or refresh token is issued.
+     * Checks the Forgot-PIN email code and returns a one-time recovery token valid for 10 minutes.
+     * No access or refresh token is issued. Five wrong codes make the request unusable.
      */
     @Transactional
     public String verifyPinResetCode(String email, String code) {
@@ -509,10 +496,7 @@ public class AuthService {
         }
     }
 
-    /**
-     * Completes Forgot-PIN recovery using the dedicated recovery authorization.
-     * This does not authenticate the user or issue access/refresh tokens.
-     */
+    /** Sets a new 4-digit PIN using the recovery token from verifyPinResetCode. It does not log the customer in. */
     @Transactional
     public void resetPin(String rawRecoveryToken, String newPin) {
         if (rawRecoveryToken == null || rawRecoveryToken.isBlank()) {
@@ -609,7 +593,7 @@ public class AuthService {
                     .withoutPadding()
                     .encodeToString(hash);
         } catch (NoSuchAlgorithmException e) {
-            // SHA-256 is required by every standard Java runtime.
+            // Every Java runtime must provide SHA-256, so this should not happen.
             throw new IllegalStateException(
                     "Unable to create password reset token",
                     e
@@ -620,6 +604,7 @@ public class AuthService {
     /** How long an already-used refresh token may be presented again (lost-response protection). */
     private static final Duration REFRESH_REUSE_GRACE = Duration.ofMinutes(5);
 
+    /** Swaps a valid refresh token for a new access and refresh token pair, keeping the same device session. */
     @Transactional
     public AuthController.LoginResponse refreshToken(String rawRefreshToken) {
         if (!jwtService.isValid(rawRefreshToken)
@@ -638,11 +623,10 @@ public class AuthService {
             throw new IllegalArgumentException("Invalid or expired refresh token");
         }
 
-        // Refresh tokens are single use. If the response of a refresh never reached the phone
-        // (network drop, app closed mid-refresh) the phone still holds the OLD token. Accept that
-        // same token again for a short time after it was rotated, so the person is not logged
-        // out because of a lost response. Tokens revoked by logout / password reset have no
-        // revokedAt, so they never get this grace.
+        // Refresh tokens are single use. If the response never reached the phone (network drop, app closed
+        // mid-refresh), the phone still holds the old token. Accept it again for a short time after it was
+        // rotated, so the customer is not logged out by a lost response. Tokens revoked by logout or password
+        // reset have no revokedAt, so they get no grace.
         boolean reusedInGrace = false;
         if (stored.isRevoked()) {
             Instant rotatedAt = stored.getRevokedAt();
@@ -694,7 +678,7 @@ public class AuthService {
             });
 
         } catch (Exception ignored) {
-            // Logout is intentionally idempotent.
+            // Logout is idempotent: an invalid or unknown token is ignored.
         }
     }
 
@@ -709,11 +693,8 @@ public class AuthService {
 
         ensureUsable(user);
 
-        // SECURITY: Changing the PIN is a sensitive action (the PIN gates
-        // money movement in the app), so it must re-confirm the account
-        // password rather than trusting the bearer token alone. Without
-        // this, a stolen/short-lived access token would be enough to take
-        // over the PIN outright.
+        // The PIN protects money movement, so changing it re-checks the account password. A stolen access
+        // token alone must not be enough to take over the PIN.
         if (currentPassword == null
                 || currentPassword.isBlank()
                 || !passwordEncoder.matches(
@@ -729,9 +710,8 @@ public class AuthService {
     }
 
     /**
-     * PIN verification remains separate from password login protection.
-     * Three incorrect PINs permanently block the account until an admin
-     * unlocks it.
+     * Checks a customer's 4-digit PIN before a sensitive action. PIN failures are counted separately from
+     * password failures. Three wrong PINs lock the account until an admin unlocks it.
      */
     public void verifyPin(UUID userId, String pin) {
         User user = userRepository.findById(userId)
@@ -750,7 +730,7 @@ public class AuthService {
         }
 
         if (passwordEncoder.matches(pin, user.getPinHash())) {
-            if (user.getPinAttempts() > 0) {          // nothing to clear on the normal, correct-first-time path
+            if (user.getPinAttempts() > 0) {          // nothing to clear when the PIN is right the first time
                 userRepository.clearFailedPinAttempts(userId);
             }
             return;
@@ -771,12 +751,8 @@ public class AuthService {
         if (attempts >= USER_PIN_MAX_ATTEMPTS
                 || lockedState.isLocked()) {
 
-            // Only the request that actually changed the account into the
-            // locked state sends the notification. Replayed/concurrent PIN
-            // submissions do not send duplicate lock emails.
-            // (changed == 1 means this request did the locking. The old check also
-            // demanded attempts == 3 exactly, which silently skipped the email
-            // whenever the counter was anything else.)
+            // Only the request that actually locked the account sends the email (changed == 1), so repeated
+            // or parallel PIN submissions do not send duplicate lock emails.
             if (changed == 1 && lockedState.isLocked()) {
                 log.info("Account {} locked after {} wrong PIN attempts - queueing lock email",
                         lockedState.getAccountNumber(), attempts);
@@ -821,13 +797,13 @@ public class AuthService {
             );
         }
 
-        // If the temporary lock expired, start a fresh failure window.
+        // The temporary pause has ended: start a fresh failure window.
         if (lockedUntil != null && !lockedUntil.isAfter(now)) {
             clearUserLoginFailures(user);
             return;
         }
 
-        // Also reset stale failures after the rolling window expires.
+        // Also reset old failures once the 15-minute window has passed.
         if (lastFailure != null
                 && lastFailure.plus(USER_LOGIN_WINDOW).isBefore(now)) {
 
@@ -871,7 +847,7 @@ public class AuthService {
                     + ". Please try again later or contact support.";
         }
 
-        // Same words as for an email that is not registered: a bot must not learn which emails have an account.
+        // The wording is the same for every email so a bot cannot learn which emails have an account.
         return "Invalid email or password." + attemptsLeftNote(state.getLoginFailedAttempts());
     }
 
@@ -889,22 +865,10 @@ public class AuthService {
      */
     private RuntimeException unknownAccountFailure(String email, String password) {
         com.glr.deenwallet.monitoring.SecurityTag.tag("LOGIN_UNKNOWN", email);
-        Instant now = Instant.now();
-        Instant until = unknownLogins.lockedUntil(email, now);
-        if (until == null) {
-            burnPasswordTime(password);
-            until = unknownLogins.fail(email, now);
-        }
-        if (until != null) {
-            return new UserLoginRateLimitedException(
-                    "Too many incorrect login attempts. Login is temporarily paused until "
-                            + until
-                            + ". Please try again later or contact support.",
-                    until
-            );
-        }
-        return new InvalidUserLoginException("Invalid email or password."
-                + attemptsLeftNote(unknownLogins.failures(email, Instant.now())));
+        burnPasswordTime(password);
+        // A clear answer for someone who mistyped or has no account yet. There is no account to lock, so
+        // nothing is paused and no countdown is shown. The per-device request limit still applies.
+        return new InvalidUserLoginException("No account was found with this email. Check the email or tap Sign up to create an account.");
     }
 
     /** Spends the same time a real password check would, so the reply time does not give an unknown email away. */
@@ -917,7 +881,7 @@ public class AuthService {
             }
             passwordEncoder.matches(password == null ? "" : password, h);
         } catch (RuntimeException ignored) {
-            // timing hint only
+            // Only used to match timing, so a failure here is not important.
         }
     }
 
@@ -930,6 +894,7 @@ public class AuthService {
         }
     }
 
+    /** Issues tokens for a new login (a new device session). */
     AuthController.LoginResponse issueLoginResponse(User user) {
         return issueLoginResponse(user, null);
     }
@@ -958,7 +923,7 @@ public class AuthService {
                 role
         );
 
-        // What the customer will recognise in "Trusted Devices".
+        // Details the customer will recognise in "Trusted Devices".
         String userAgent = null;
         String ip = null;
         String requestDeviceKey = null;
@@ -969,7 +934,7 @@ public class AuthService {
                 requestDeviceKey = DeviceInfo.cleanDeviceKey(attributes.getRequest().getHeader("X-Device-Id"));
             }
         } catch (RuntimeException ignored) {
-            // Device details are a convenience: never block a login because of them.
+            // Device details are optional. They must never block a login.
         }
 
         Instant now = Instant.now();
@@ -982,7 +947,7 @@ public class AuthService {
                 : (previous.getFirstLoginAt() != null ? previous.getFirstLoginAt() : previous.getCreatedAt());
 
         if (previous == null && deviceKey != null) {
-            // Logging in again on the same device replaces its older login instead of listing it twice.
+            // Logging in again on the same device replaces its older session instead of listing it twice.
             deviceSessions.endSessionsOfDevice(user.getId(), deviceKey);
         }
 

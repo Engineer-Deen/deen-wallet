@@ -25,10 +25,7 @@ public class Transaction {
     @GeneratedValue
     private UUID id;
 
-    // ==============================================================
-    // ✅ HUMAN-READABLE TRANSACTION CODE
-    // Format: DW-YYYYMMDD-XXXXX (e.g., DW-20260905-A7B3C)
-    // ==============================================================
+    /** Human-readable code shown to customers, e.g. DW-20260905-A7B3C9X2 (DW, date, 8 random characters). */
     @Column(name = "transaction_code", nullable = false, unique = true)
     private String transactionCode;
 
@@ -149,9 +146,7 @@ public class Transaction {
         if (serviceType == null) {
             serviceType = TransactionServiceType.MOBILE_MONEY;
         }
-        // ==============================================================
-        // ✅ AUTO-GENERATE TRANSACTION CODE
-        // ==============================================================
+        // Safety net: the service normally sets the code before saving.
         if (transactionCode == null || transactionCode.isBlank()) {
             transactionCode = generateTransactionCode();
         }
@@ -162,17 +157,10 @@ public class Transaction {
         updatedAt = Instant.now();
     }
 
-    // ==============================================================
-    // ✅ GENERATE TRANSACTION CODE
-    // Format: DW-YYYYMMDD-XXXXX
-    // Example: DW-20260905-A7B3C
-    // ==============================================================
     private String generateTransactionCode() {
         String date = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        // 8 chars, matching TransactionService's generator: 5 chars (60M/day) could
-        // eventually collide with the unique constraint. This @PrePersist path is only
-        // a safety net (TransactionService always sets the code before save), but it
-        // must use the same length or it reintroduces the exact bug being fixed.
+        // 8 characters, the same length as TransactionService uses. A shorter code could eventually
+        // collide with the unique constraint.
         String random = generateRandomString(8);
         return "DW-" + date + "-" + random;
     }

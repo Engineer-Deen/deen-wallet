@@ -65,7 +65,7 @@ public class WalletMailer {
         send(admin.getEmail(), title + " " + reference, wrap(title, body));
     }
 
-    /** Transfer notice: to the receiving admin (received = true) and a receipt to the super admin. */
+    /** Transfer notice: to the receiving admin (received = true) and a receipt to the sending admin (received = false). */
     @Async("emailTaskExecutor")
     public void sendWalletTransferEmail(User to, boolean received, String otherName, String amount,
                                         String note, String newBalance) {
@@ -100,7 +100,7 @@ public class WalletMailer {
         return v == null ? "" : v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
-    private static String wrap(String title, String body) {
+    private String wrap(String title, String body) {
         return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"><title>" + esc(title) + "</title></head>"
                 + "<body style=\"margin:0;padding:0;background:#F3F4F6;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;\">"
                 + "<table cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;background:#F3F4F6;padding:32px 16px;\"><tr><td align=\"center\">"
@@ -108,10 +108,11 @@ public class WalletMailer {
                 + "<tr><td style=\"background:" + BRAND + ";padding:22px 24px;text-align:center;font-size:22px;font-weight:800;letter-spacing:1px;color:#FFFFFF;\">DEENWALLET TRANSFER</td></tr>"
                 + "<tr><td style=\"padding:32px 24px;background:#FFFFFF;\">" + body + "</td></tr>"
                 + "<tr><td style=\"padding:20px 24px;background:#F9FAFB;border-top:1px solid " + BORDER + ";text-align:center;color:" + MUTED + ";font-size:11px;\">"
-                + "DEEN WALLET LTD &middot; Need help? support@deenwallapp.com<br>This is an automated message, please do not reply.</td></tr>"
+                + "DEEN WALLET LTD &middot; Need help? " + esc(supportEmail) + "<br>This is an automated message, please do not reply.</td></tr>"
                 + "</table></td></tr></table></body></html>";
     }
 
+    /** Sends the message, retrying up to 3 times with a growing pause. Gives up quietly after logging. */
     private void send(String toEmail, String subject, String html) {
         if (toEmail == null || toEmail.isBlank()) {
             log.warn("Wallet email '{}' skipped: no recipient address", subject);

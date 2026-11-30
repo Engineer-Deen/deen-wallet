@@ -4,7 +4,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Monime Bank object for caph.2025-08-23.
+ * A bank as returned by Monime (API version caph.2025-08-23), with the payout, payment and
+ * account verification features it supports.
  */
 public record BankResult(
         String providerId,

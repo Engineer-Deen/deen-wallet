@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-/** Admin "KYC" section. /api/admin/** is already limited to ADMIN / SUPER_ADMIN; the role is checked again here. */
+/** Admin "KYC" section for reviewing identity submissions. /api/admin/** is already limited to ADMIN and SUPER_ADMIN; the role is checked again here. */
 @RestController
 @RequestMapping("/api/admin/kyc")
 public class KycAdminController {

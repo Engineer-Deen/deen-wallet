@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Database access for refresh tokens. Each login session is a group of tokens that share a session id. */
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
 
     @Transactional

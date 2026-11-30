@@ -27,7 +27,10 @@ public class DatabaseMetricsService {
     private static double d(Object o) { return o instanceof Number n ? n.doubleValue() : 0.0; }
     private static long l(Object o) { return o instanceof Number n ? n.longValue() : 0L; }
 
-    // No single transaction on purpose: if one statistic cannot be read, the others still work.
+    /**
+     * Returns database statistics for the admin monitoring page. If the first query fails the map only has up=false and an error.
+     * No single transaction is used on purpose: if one statistic cannot be read, the others still work.
+     */
     @SuppressWarnings("unchecked")
     public Map<String, Object> collect() {
         Map<String, Object> db = new LinkedHashMap<>();

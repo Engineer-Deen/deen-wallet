@@ -12,6 +12,14 @@ spring:
   jackson:
     use-jackson2-defaults: true
 
+  # About 30 background jobs (payout checks, wallet sweeps, expiries, send-abroad, mail...) used to share ONE thread, so a single slow
+  # provider call made every other job wait. Several threads let them run side by side (each job still never overlaps itself).
+  task:
+    scheduling:
+      pool:
+        size: 6
+      thread-name-prefix: deen-sched-
+
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/deenwallet_db}
     username: ${DB_USERNAME:}
@@ -36,6 +44,13 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    # db/migration holds one baseline script (V67) that builds the whole database from nothing.
+    # A database that already ran the old migrations V1 to V66 keeps their rows in its history:
+    # those scripts no longer exist as files, which is expected and ignored below.
+    # Checksum validation is ON: an applied script that is edited afterwards stops the server from starting.
+    # Never edit a script that has been applied; add a new one (V70, V71, ...) instead.
+    validate-on-migrate: true
+    ignore-migration-patterns: "*:missing"
 
   mail:
     host: ${MAIL_HOST:smtp.queensmtp.com}
@@ -56,6 +71,12 @@ server:
   port: ${SERVER_PORT:8082}
   forward-headers-strategy: native
 
+  # Pages and data are sent compressed (the app page is large), so screens open faster on slow phone networks.
+  compression:
+    enabled: true
+    min-response-size: 2048
+    mime-types: text/html,text/css,application/javascript,text/javascript,application/json,image/svg+xml
+
   tomcat:
     threads:
       max: 200
@@ -69,10 +90,10 @@ app:
     days: ${DATA_RETENTION_DAYS:90}
 
   mailbox:
-      retention-days: 1
+      retention-days: 90
 
   transaction-archive:
-    after-days: ${TRANSACTION_ARCHIVE_AFTER_DAYS:180}
+    after-days: ${TRANSACTION_ARCHIVE_AFTER_DAYS:30}
     enabled: ${TRANSACTION_ARCHIVE_ENABLED:true}
 
   rate-limit:
@@ -85,7 +106,7 @@ app:
 
   waec:
     encryption-key: ${WAEC_PIN_ENCRYPTION_KEY:}
-    unit-price-minor: ${WAEC_PIN_PRICE_MINOR:3500}
+    unit-price-minor: ${WAEC_PIN_PRICE_MINOR:100}
     fee-rate: ${WAEC_PIN_FEE_RATE:0.02}
     max-quantity: ${WAEC_MAX_QUANTITY:5}
 
@@ -142,6 +163,7 @@ app:
     default-financial-account-id: ${MONIME_DEFAULT_FINANCIAL_ACCOUNT_ID:}
     waec-financial-account-id: ${MONIME_WAEC_FINANCIAL_ACCOUNT_ID:}
     waec-account-since: ${MONIME_WAEC_ACCOUNT_SINCE:}
+    wallet-financial-account-id: ${MONIME_WALLET_FINANCIAL_ACCOUNT_ID:}
 
   pawapay:
     enabled: ${PAWAPAY_ENABLED:true}

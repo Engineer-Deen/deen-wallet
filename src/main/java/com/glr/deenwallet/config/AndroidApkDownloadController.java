@@ -13,6 +13,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+/**
+ * Serves the Android app update files (DeenWallet-*.apk) from the configured APK directory.
+ * The path is open to everyone in SecurityConfig, so the file name is strictly checked.
+ */
 @RestController
 public class AndroidApkDownloadController {
 
@@ -25,6 +29,7 @@ public class AndroidApkDownloadController {
             return ResponseEntity.notFound().build();
         }
 
+        // Block path traversal: the resolved file must stay inside the APK directory.
         Path directory = Path.of(apkDirectory).toAbsolutePath().normalize();
         Path path = directory.resolve(filename).normalize();
 

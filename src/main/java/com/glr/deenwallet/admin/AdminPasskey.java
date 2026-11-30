@@ -6,7 +6,10 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
-/** One passkey of an admin. Only the public key is stored (base64 of the X.509 form). */
+/**
+ * One passkey (WebAuthn credential) registered by an admin. Only the public key is stored
+ * (base64 of the X.509 form); signCount is the last counter value seen from the device.
+ */
 @Entity
 @Table(name = "admin_passkeys")
 @Getter

@@ -5,9 +5,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * JWT authentication and its dependent rate limiter belong in the Spring
- * Security chain only. Prevent Spring Boot from also registering them as
- * container-level servlet filters, which can otherwise run them too early.
+ * The JWT authentication filter and the rate limiter that depends on it run only inside the
+ * Spring Security chain. Spring Boot registers every Filter bean as a servlet filter by default,
+ * which would run them a second time and too early, so that registration is disabled here.
  */
 @Configuration
 public class SecurityFilterRegistrationConfig {

@@ -13,14 +13,12 @@ import java.io.IOException;
 
 /**
  * Initializes Firebase Admin (used for FCM push notifications) from a
- * service-account JSON key file. Download this file from
- * Firebase Console -> Project Settings -> Service Accounts -> Generate new
- * private key. NEVER commit it to git - point FIREBASE_SERVICE_ACCOUNT_PATH
- * at it from outside the repo (same treatment as .env).
+ * service-account JSON key file. The key is generated in the Firebase Console under
+ * Project Settings, Service Accounts. It must not be committed to git: keep it outside
+ * the repository and point FIREBASE_SERVICE_ACCOUNT_PATH at it, as with the .env file.
  *
- * This is intentionally non-fatal: if the key isn't configured, push
- * notifications are simply unavailable (PushNotificationService no-ops and
- * logs a warning per call) rather than the whole app failing to start.
+ * A missing or unreadable key is not fatal. Push notifications are then unavailable
+ * (PushNotificationService does nothing and logs a warning per call) and the app still starts.
  */
 @Slf4j
 @Configuration

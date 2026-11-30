@@ -81,6 +81,7 @@ final class LoginAbuseTracker {
         return null;
     }
 
+    /** Clears the history of an address, for example after it has been banned or cleared. */
     synchronized void forget(String ip) {
         byIp.remove(ip);
     }

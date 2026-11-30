@@ -9,9 +9,9 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Reconciles payouts that remain PAYING_OUT after a grace period.
- * The existing TransactionExpiryScheduler/TransactionService handles stale
- * AWAITING_PAYMENT and PAID_IN transactions, including safe payout resumption.
+ * Every 2 minutes, re-checks payouts that are still PAYING_OUT after a 2 minute grace period.
+ * Stale AWAITING_PAYMENT and PAID_IN transactions, including safe payout resumption,
+ * are handled by TransactionExpiryScheduler and TransactionService.
  */
 @Component
 @RequiredArgsConstructor
@@ -23,6 +23,7 @@ public class PayoutReconciliationScheduler {
 
     @Scheduled(fixedRate = 120_000)
     public void reconcileStalePayouts() {
+        // At most BATCH_SIZE transactions per run; the rest are picked up on the next run.
         Instant cutoff = Instant.now().minus(2, ChronoUnit.MINUTES);
 
         transactionRepository.findByStatusAndCreatedAtBefore(

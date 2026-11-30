@@ -1,0 +1,578 @@
+package com.glr.deenwallet.userwallet;
+
+import com.glr.deenwallet.email.EmailService;
+import com.glr.deenwallet.kyc.KycLimitService;
+import com.glr.deenwallet.kyc.KycRequiredException;
+import com.glr.deenwallet.monime.CheckoutSessionResult;
+import com.glr.deenwallet.monime.CreateCheckoutSessionRequest;
+import com.glr.deenwallet.monime.CreatePaymentCodeRequest;
+import com.glr.deenwallet.monime.Money;
+import com.glr.deenwallet.monime.MonimeClient;
+import com.glr.deenwallet.monime.MonimeProperties;
+import com.glr.deenwallet.monime.PaymentCodeResult;
+import com.glr.deenwallet.notification.NotificationService;
+import com.glr.deenwallet.notification.PushNotificationService;
+import com.glr.deenwallet.safety.MoneySafetyService;
+import com.glr.deenwallet.transaction.ConversionFee;
+import com.glr.deenwallet.transaction.TooManyRequestsException;
+import com.glr.deenwallet.user.User;
+import com.glr.deenwallet.user.UserRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * The customer's DeenWallet balance. Money is added by card or bank on the provider's hosted checkout page, or by mobile money
+ * with a USSD code the customer dials (a payment code), and is
+ * collected into a separate provider account (MONIME_WALLET_FINANCIAL_ACCOUNT_ID), so it never mixes with the other accounts.
+ * The balance is credited exactly once per top-up, and only after the provider itself confirms the payment.
+ * Off until WALLET_TOPUP_ENABLED=true.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class UserWalletService {
+
+    public static final String TOPUP = "TOPUP";
+    public static final String SPEND = "SPEND";
+    public static final String REFUND = "REFUND";
+    public static final String RECEIVE = "RECEIVE";
+    public static final String PENDING = "PENDING";
+    public static final String COMPLETED = "COMPLETED";
+    public static final String FAILED = "FAILED";
+
+    private final UserWalletRepository wallets;
+    private final WalletEntryRepository entries;
+    private final MonimeClient monime;
+    private final MonimeProperties props;
+    private final UserRepository users;
+    private final KycLimitService kyc;
+    private final MoneySafetyService safety;
+    private final NotificationService notifications;
+    private final PushNotificationService push;
+    private final TransactionTemplate tx;
+    private final WalletSweepService sweeps;
+    private final EmailService email;
+
+    @Value("${WALLET_TOPUP_ENABLED:false}")
+    private boolean topupEnabled;
+
+    /** Smallest and largest single top-up, in whole SLE. */
+    @Value("${WALLET_TOPUP_MIN_SLE:1}")
+    private long minSle;
+
+    public record EntryView(UUID id, String kind, String status, String method, long amountMinor, long feeMinor,
+                            String reference, Instant createdAt, Instant completedAt, String note) { }
+
+    public record Summary(boolean enabled, long balanceMinor, boolean firstTopupDone, long minTopupMinor, long maxTopupMinor,
+                          int topupFeePercent, boolean kycVerified, List<EntryView> entries, boolean canSpend) { }
+
+    /** redirectUrl is the hosted page (card, bank); ussdCode is the code to dial (mobile money). Only one of them is set. */
+    public record Started(EntryView entry, String redirectUrl, String ussdCode) { }
+
+    public record History(List<EntryView> entries, boolean hasMore) { }
+
+    private static final int HISTORY_PAGE = 30;
+
+    /** The whole wallet history, newest first, one page at a time. */
+    public History history(UUID userId, int page) {
+        int p = Math.max(0, Math.min(page, 500));
+        List<EntryView> rows = entries.findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(p, HISTORY_PAGE)).stream()
+                .map(UserWalletService::view).toList();
+        return new History(rows, rows.size() == HISTORY_PAGE);
+    }
+
+    /**
+     * Opens a payment that is still waiting again (the customer closed the screen before paying). The payment is checked first: if it was
+     * already paid or has ended, the answer says so and there is no page to open. Only the customer's own add-money entry can be opened.
+     */
+    public Started resumeTopup(UUID userId, UUID entryId) {
+        WalletEntry e = entries.findById(entryId)
+                .filter(x -> userId.equals(x.getUserId()) && TOPUP.equals(x.getKind()))
+                .orElseThrow(() -> new IllegalArgumentException("That payment was not found."));
+        if (!PENDING.equals(e.getStatus())) return new Started(view(e), null, null);
+        final boolean momo = "MOMO".equals(e.getMethod());
+        String sid = providerRef(e);
+        if (sid == null || sid.isBlank()) throw new IllegalStateException("This payment is not ready yet. Please try again in a moment.");
+        try {
+            settle(e, false);   // credits it if it was paid, closes it if it expired
+        } catch (RuntimeException ex) {
+            log.warn("Wallet top-up {} could not be checked: {}", e.getReference(), ex.toString());
+        }
+        WalletEntry fresh = entries.findById(entryId).orElse(e);
+        if (!PENDING.equals(fresh.getStatus())) return new Started(view(fresh), null, null);
+        if (momo) return new Started(view(fresh), null, fresh.getUssdCode());
+        CheckoutSessionResult s;
+        try {
+            s = monime.getCheckoutSession(sid);
+        } catch (RuntimeException ex) {
+            throw new IllegalStateException("Could not open the payment page right now. Please try again.");
+        }
+        if (s == null || s.redirectUrl() == null || s.redirectUrl().isBlank()) {
+            throw new IllegalStateException("Could not open the payment page right now. Please try again.");
+        }
+        return new Started(view(fresh), s.redirectUrl(), null);
+    }
+
+    private static EntryView view(WalletEntry e) {
+        return new EntryView(e.getId(), e.getKind(), e.getStatus(), e.getMethod(), e.getAmountMinor(), e.getFeeMinor(),
+                e.getReference(), e.getCreatedAt(), e.getCompletedAt(), e.getNote());
+    }
+
+    /** The provider's id for this top-up: the payment code for mobile money, the checkout page for card and bank. */
+    private static String providerRef(WalletEntry e) {
+        return "MOMO".equals(e.getMethod()) ? e.getPaymentCodeId() : e.getCheckoutSessionId();
+    }
+
+    private String walletAccount() {
+        String id = props.walletFinancialAccountId();
+        return id == null ? "" : id.trim();
+    }
+
+    /** Adding money is on only when it is switched on AND the separate provider account is set. */
+    public boolean enabled() {
+        return topupEnabled && !walletAccount().isEmpty();
+    }
+
+    /** The provider account the wallet money sits in (blank when not set). */
+    public String walletAccountId() {
+        return walletAccount();
+    }
+
+    /** Paying for services from the balance only needs the wallet account to be set, so a balance is never stranded if adding money is switched off. */
+    public boolean canSpend() {
+        return !walletAccount().isEmpty();
+    }
+
+    /** What the customer pays on top of the amount: the provider's collection fee (the 1% deposit part of the standard fee). */
+    static long topupFee(long amountMinor) {
+        return ConversionFee.calculate(amountMinor).monimeDepositFeeValue();
+    }
+
+    // Read
+    public Summary summary(UUID userId) {
+        try {
+            refreshPending(userId);
+        } catch (RuntimeException e) {
+            log.warn("Wallet refresh failed for {}: {}", userId, e.toString());
+        }
+        UserWallet w = wallets.findById(userId).orElse(null);
+        List<EntryView> recent = entries.findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(0, 30)).stream()
+                .map(UserWalletService::view).toList();
+        return new Summary(enabled(), w == null ? 0L : w.getBalanceMinor(), w != null && w.getFirstTopupAt() != null,
+                minSle * 100L, 0L, 1, kyc.isVerified(userId), recent,
+                w != null && w.getFirstTopupAt() != null && canSpend());
+    }
+
+    // Add money
+    /**
+     * Starts a top-up: saves a PENDING row, then creates either the provider's hosted checkout page (card or bank) or, for mobile money,
+     * a payment code whose USSD code the customer dials. Both settle into the wallet account. Nothing is credited here.
+     * Not @Transactional on purpose: the provider call is slow I/O.
+     */
+    public Started startTopup(UUID userId, String method, BigDecimal amount, String returnBase) {
+        safety.requireOpenForCustomers();
+        User u = users.findById(userId).orElseThrow(() -> new IllegalArgumentException("User not found"));
+        if (!u.isActive()) throw new IllegalStateException("Account is inactive. Please contact support.");
+        if (u.isLocked()) throw new IllegalStateException("Account is locked. Please contact support.");
+        if (!u.isEmailVerified()) throw new IllegalStateException("Please verify your email first.");
+        if (!enabled()) throw new IllegalStateException("Adding money is not available right now. Please try again later.");
+
+        String m = method == null ? "" : method.trim().toUpperCase(Locale.ROOT);
+        if (!m.equals("CARD") && !m.equals("BANK") && !m.equals("MOMO")) throw new IllegalArgumentException("Choose card, bank or mobile money.");
+        if (!kyc.isVerified(userId)) {
+            throw new KycRequiredException("Adding money is only available after you complete your KYC identity verification. Please verify your identity first.");
+        }
+
+        long minor = toMinor(amount);
+        if (minor < minSle * 100L) throw new IllegalArgumentException("The smallest amount you can add is SLE " + minSle + ".");
+        kyc.enforceGeneral(userId, minor);   // the customer's KYC daily limit is the only limit
+        long fee = topupFee(minor);
+
+        long open = entries.countByUserIdAndKindAndStatusAndCreatedAtAfter(userId, TOPUP, PENDING, Instant.now().minus(30, ChronoUnit.MINUTES));
+        if (open >= 3) throw new TooManyRequestsException("You have several payments waiting. Please finish or wait a few minutes before adding more.");
+
+        final UUID id = UUID.randomUUID();
+        final String reference = "wt-" + id;
+        tx.executeWithoutResult(s -> entries.save(WalletEntry.builder()
+                .id(id).userId(userId).kind(TOPUP).status(PENDING).method(m)
+                .amountMinor(minor).feeMinor(fee).reference(reference).build()));
+
+        if ("MOMO".equals(m)) return startMomo(id, reference, minor, fee);
+
+        final CheckoutSessionResult session;
+        try {
+            session = monime.createCheckoutSession(CreateCheckoutSessionRequest.walletTopup(
+                    "CARD".equals(m), "DeenWallet Transfer - Add money", returnBase + "?topup=1", returnBase + "?cancel=1",
+                    reference, minor, fee, walletAccount()), "wtopup-" + id);
+        } catch (org.springframework.web.client.RestClientResponseException | org.springframework.web.client.ResourceAccessException e) {
+            throw providerError(e, id, reference);
+        }
+        if (session == null || session.id() == null || session.id().isBlank()
+                || session.redirectUrl() == null || session.redirectUrl().isBlank()) {
+            tx.executeWithoutResult(s -> entries.markFailed(id, "No checkout page returned"));
+            throw new IllegalStateException("Adding money is not available right now. Please try again later.");
+        }
+        tx.executeWithoutResult(s -> entries.attachSession(id, session.id()));
+        WalletEntry saved = entries.findById(id).orElseThrow(() -> new IllegalStateException("Top-up disappeared"));
+        return new Started(view(saved), session.redirectUrl(), null);
+    }
+
+    /**
+     * Mobile money: creates a payment code in the wallet account and gives the customer its USSD code to dial. No paying number is
+     * set, so the code can be dialled from any Orange Money or Africell Money number and the provider asks for the number itself.
+     */
+    private Started startMomo(UUID id, String reference, long minor, long fee) {
+        final PaymentCodeResult code;
+        try {
+            code = monime.createPaymentCode(CreatePaymentCodeRequest.oneTime(
+                    "DeenWallet Transfer - Add money", new Money("SLE", minor + fee), null, reference)
+                    .withFinancialAccount(walletAccount()), "wtopup-" + id);
+        } catch (org.springframework.web.client.RestClientResponseException | org.springframework.web.client.ResourceAccessException e) {
+            throw providerError(e, id, reference);
+        }
+        if (code == null || code.id() == null || code.id().isBlank() || code.ussdCode() == null || code.ussdCode().isBlank()) {
+            tx.executeWithoutResult(s -> entries.markFailed(id, "No payment code returned"));
+            throw new IllegalStateException("Adding money is not available right now. Please try again later.");
+        }
+        tx.executeWithoutResult(s -> entries.attachPaymentCode(id, code.id(), code.ussdCode()));
+        WalletEntry saved = entries.findById(id).orElseThrow(() -> new IllegalStateException("Top-up disappeared"));
+        return new Started(view(saved), null, saved.getUssdCode());
+    }
+
+    /**
+     * What to tell the customer when the provider call failed. A clear refusal closes the entry. An unclear answer leaves it PENDING,
+     * because the provider may have created the payment: a payment made on it is still found by its reference.
+     */
+    private IllegalStateException providerError(RuntimeException e, UUID id, String reference) {
+        if (e instanceof org.springframework.web.client.RestClientResponseException r) {
+            int st = r.getStatusCode().value();
+            if (st == 429 || st == 408 || st == 409 || st >= 500) {
+                log.warn("Wallet top-up unclear for {}: status {}", reference, st);
+                return new IllegalStateException("Adding money is not available right now. Please try again in a moment.");
+            }
+            log.warn("Wallet top-up rejected for {}: status {} body {}", reference, st, r.getResponseBodyAsString());
+            tx.executeWithoutResult(s -> entries.markFailed(id, "Rejected by the payment provider"));
+            return new IllegalStateException("Adding money is not available right now. Please try again later.");
+        }
+        log.warn("Wallet top-up timed out for {}: {}", reference, e.getMessage());
+        return new IllegalStateException("Adding money is not available right now. Please try again in a moment.");
+    }
+
+    private static long toMinor(BigDecimal amount) {
+        if (amount == null) throw new IllegalArgumentException("Enter an amount.");
+        try {
+            return amount.setScale(2, java.math.RoundingMode.UNNECESSARY).movePointRight(2).longValueExact();
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException("Enter an amount with at most 2 decimals.");
+        }
+    }
+
+    // Confirming a payment
+    /**
+     * The provider says a hosted checkout page was paid. Returns true when that page belongs to a wallet top-up (so the caller must not
+     * treat it as a transfer), false when it is something else. Throws while the provider cannot yet confirm, so the webhook is retried.
+     */
+    public boolean onCheckoutCompleted(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) return false;
+        Optional<WalletEntry> found = entries.findByCheckoutSessionId(sessionId);
+        if (found.isEmpty()) {
+            // A top-up whose page was created but whose answer never reached us has no session id yet, so it is matched by its reference.
+            if (entries.countByKindAndStatusAndMethodNotAndCheckoutSessionIdIsNull(TOPUP, PENDING, "MOMO") == 0) return false;
+            try {
+                CheckoutSessionResult s = monime.getCheckoutSession(sessionId);
+                if (s == null || s.reference() == null || !s.reference().startsWith("wt-")) return false;
+                found = entries.findByReference(s.reference());
+                if (found.isEmpty()) return false;
+                final UUID id = found.get().getId();
+                tx.executeWithoutResult(st -> entries.attachSession(id, sessionId));
+                found = entries.findById(id);
+            } catch (RuntimeException e) {
+                log.warn("Could not look up checkout session {}: {}", sessionId, e.toString());
+                return false;
+            }
+        }
+        settle(found.get(), true);
+        return true;
+    }
+
+    /**
+     * The provider says a mobile money payment code was paid. Returns true when the code belongs to a wallet top-up (so the caller must
+     * not treat it as a transfer), false when it is something else. Throws while the provider cannot yet confirm, so the webhook is retried.
+     */
+    public boolean onPaymentCodeProcessed(String codeId) {
+        Optional<WalletEntry> found = findByPaymentCode(codeId);
+        if (found.isEmpty()) return false;
+        settle(found.get(), true);
+        return true;
+    }
+
+    /** The provider says a mobile money payment code failed, expired or was cancelled. Returns true when it belongs to a wallet top-up. */
+    public boolean onPaymentCodeEnded(String codeId) {
+        Optional<WalletEntry> found = findByPaymentCode(codeId);
+        if (found.isEmpty()) return false;
+        final UUID id = found.get().getId();
+        tx.executeWithoutResult(st -> entries.markFailed(id, "Payment was not completed"));
+        return true;
+    }
+
+    private Optional<WalletEntry> findByPaymentCode(String codeId) {
+        if (codeId == null || codeId.isBlank()) return Optional.empty();
+        Optional<WalletEntry> found = entries.findByPaymentCodeId(codeId);
+        if (found.isPresent()) return found;
+        // A top-up whose code was created but whose answer never reached us has no code id yet, so it is matched by its reference.
+        if (entries.countByKindAndStatusAndMethodAndPaymentCodeIdIsNull(TOPUP, PENDING, "MOMO") == 0) return Optional.empty();
+        try {
+            PaymentCodeResult c = monime.getPaymentCode(codeId);
+            if (c == null || c.reference() == null || !c.reference().startsWith("wt-")) return Optional.empty();
+            Optional<WalletEntry> byRef = entries.findByReference(c.reference());
+            if (byRef.isEmpty() || !"MOMO".equals(byRef.get().getMethod())) return Optional.empty();
+            final UUID id = byRef.get().getId();
+            tx.executeWithoutResult(st -> entries.attachPaymentCode(id, codeId, c.ussdCode()));
+            return entries.findById(id);
+        } catch (RuntimeException ex) {
+            log.warn("Could not look up payment code {}: {}", codeId, ex.toString());
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Reads the page back from the provider and credits the balance only when the provider itself says it was paid, for exactly
+     * the amount that was requested. strict = the webhook path: an unconfirmed page throws so the webhook is retried.
+     */
+    private void settle(WalletEntry e, boolean strict) {
+        if (COMPLETED.equals(e.getStatus())) return;
+        if ("MOMO".equals(e.getMethod())) { settleCode(e, strict); return; }
+        String sid = e.getCheckoutSessionId();
+        if (sid == null || sid.isBlank()) return;
+        CheckoutSessionResult s = monime.getCheckoutSession(sid);
+        if (s == null) {
+            if (strict) throw new IllegalStateException("The payment provider did not answer for wallet top-up " + e.getReference() + "; will retry.");
+            return;
+        }
+        String st = s.status() == null ? "" : s.status().toLowerCase(Locale.ROOT);
+        if (st.equals("completed")) {
+            if (amountMatches(e, s.total())) credit(e);
+        } else if (st.equals("cancelled") || st.equals("canceled") || st.equals("expired")) {
+            tx.executeWithoutResult(x -> entries.markFailed(e.getId(), "Payment " + st));
+        } else if (strict) {
+            throw new IllegalStateException("The payment provider does not yet confirm wallet top-up " + e.getReference()
+                    + " (status: " + (st.isEmpty() ? "unknown" : st) + "); will retry.");
+        }
+    }
+
+    /**
+     * Mobile money: reads the payment code back from the provider and credits the balance only when it says "processed", for exactly
+     * the amount that was requested. strict = the webhook path: an unconfirmed code throws so the webhook is retried.
+     */
+    private void settleCode(WalletEntry e, boolean strict) {
+        String pid = e.getPaymentCodeId();
+        if (pid == null || pid.isBlank()) return;
+        PaymentCodeResult c = monime.getPaymentCode(pid);
+        if (c == null) {
+            if (strict) throw new IllegalStateException("The payment provider did not answer for wallet top-up " + e.getReference() + "; will retry.");
+            return;
+        }
+        String st = c.status() == null ? "" : c.status().toLowerCase(Locale.ROOT);
+        if (st.equals("processed") || st.equals("completed")) {
+            if (amountMatches(e, c.amount())) credit(e);
+        } else if (st.equals("failed") || st.equals("expired") || st.equals("cancelled") || st.equals("canceled")) {
+            tx.executeWithoutResult(x -> entries.markFailed(e.getId(), "Payment " + st));
+        } else if (strict) {
+            throw new IllegalStateException("The payment provider does not yet confirm wallet top-up " + e.getReference()
+                    + " (status: " + (st.isEmpty() ? "unknown" : st) + "); will retry.");
+        } else if (e.getCreatedAt().isBefore(Instant.now().minus(60, ChronoUnit.MINUTES))) {
+            tx.executeWithoutResult(x -> entries.markFailed(e.getId(), "Payment was not received in time"));   // a code only lasts 10 minutes
+        }
+    }
+
+    /**
+     * True when the provider's total is exactly what was asked (amount plus fee, in SLE). A missing total passes: the provider only
+     * reports the amount of something it says was paid. Otherwise an alert is raised, nothing is credited and false is returned.
+     */
+    private boolean amountMatches(WalletEntry e, Money total) {
+        long expected = e.getAmountMinor() + e.getFeeMinor();
+        if (total != null && (total.value() != expected
+                || (total.currency() != null && !total.currency().equalsIgnoreCase("SLE")))) {
+            safety.alertOnce("wallet-amount:" + e.getId(), "WALLET_TOPUP_AMOUNT", "Wallet top-up amount does not match",
+                    "Wallet top-up " + e.getReference() + ": the payment provider shows " + total.value() + " " + total.currency()
+                            + " but we asked for " + expected + ". The balance was NOT credited. Check the Monime dashboard.");
+            return false;
+        }
+        return true;
+    }
+
+    /** Flips the row to COMPLETED and adds the money in ONE transaction; only the caller that flipped it credits. */
+    private void credit(WalletEntry e) {
+        final Instant now = Instant.now();
+        Boolean credited = tx.execute(s -> {
+            if (entries.markCompleted(e.getId(), now) != 1) return false;
+            wallets.ensure(e.getUserId());
+            wallets.credit(e.getUserId(), e.getAmountMinor());
+            sweeps.accrue("fee-" + e.getReference(), WalletSweepService.MAIN, e.getFeeMinor(), "Add money fee");   // the customer paid it on top; it is ours, not the balance
+            return true;
+        });
+        if (!Boolean.TRUE.equals(credited)) return;
+        log.info("Wallet top-up {} credited: {} minor units to user {}", e.getReference(), e.getAmountMinor(), e.getUserId());
+        try {
+            String msg = "SLE " + BigDecimal.valueOf(e.getAmountMinor(), 2).toPlainString() + " was added to your DeenWallet balance.";
+            notifications.create(e.getUserId(), "WALLET_TOPUP", "Money added", msg, null, null);
+            push.sendToUser(e.getUserId(), "Money added", msg, Map.of("type", "WALLET_TOPUP"));
+        } catch (RuntimeException ex) {
+            log.warn("Could not notify user {} about wallet top-up: {}", e.getUserId(), ex.toString());
+        }
+        String how = "BANK".equals(e.getMethod()) ? "bank" : "MOMO".equals(e.getMethod()) ? "mobile money" : "card";
+        emailActivity(e.getUserId(), "Money added to your DeenWallet balance", "Money added",
+                "Your DeenWallet balance was topped up successfully.", e.getAmountMinor(), "Added by " + how);
+    }
+
+    /** Emails the customer about a movement on the balance. Never throws: a mail problem must not touch the money. */
+    private void emailActivity(UUID userId, String subject, String headline, String lead, long amountMinor, String detail) {
+        try {
+            users.findById(userId).ifPresent(u -> email.sendWalletActivityEmail(u.getEmail(), subject, headline, lead,
+                    BigDecimal.valueOf(amountMinor, 2).toPlainString(), detail,
+                    wallets.findById(userId).map(w -> BigDecimal.valueOf(w.getBalanceMinor(), 2).toPlainString()).orElse(null)));
+        } catch (RuntimeException ex) {
+            log.warn("Could not queue the wallet email for user {}: {}", userId, ex.toString());
+        }
+    }
+
+    /**
+     * Tells the customer (in-app notification, push pop-up and email) that money was taken from the balance. Call it AFTER the
+     * database transaction that took the money has committed. Never throws.
+     */
+    public void notifySpend(UUID userId, long totalMinor, String note) {
+        String what = note == null || note.isBlank() ? "" : " " + clip(note) + ".";
+        String msg = "SLE " + BigDecimal.valueOf(totalMinor, 2).toPlainString() + " was taken from your DeenWallet balance." + what;
+        try {
+            notifications.create(userId, "WALLET_SPEND", "Paid from your balance", msg, null, null);
+            push.sendToUser(userId, "Paid from your balance", msg, Map.of("type", "WALLET_SPEND"));
+        } catch (RuntimeException ex) {
+            log.warn("Could not notify user {} about a wallet payment: {}", userId, ex.toString());
+        }
+        emailActivity(userId, "Paid from your DeenWallet balance", "Paid from your balance",
+                "Money was taken from your DeenWallet balance for a payment you made.", totalMinor, note);
+    }
+
+    /** Emails the customer that a refund went back to the balance (the in-app notice and push are sent by the caller). Never throws. */
+    public void emailRefund(UUID userId, long totalMinor, String note) {
+        emailActivity(userId, "Refund added to your DeenWallet balance", "Refund received",
+                "A payment was returned to your DeenWallet balance.", totalMinor, note);
+    }
+
+    // Paying for services
+    private static String clip(String s) {
+        if (s == null) return null;
+        String c = s.trim();
+        return c.length() > 200 ? c.substring(0, 200) : c;
+    }
+
+    /**
+     * Takes the money for a transfer out of the balance. MUST run inside the caller's transaction, so the debit and the transfer's
+     * "paid" mark commit together. Returns false when the balance is too low (nothing is changed). Safe to repeat for the same transfer.
+     */
+    public boolean debitForTransaction(UUID userId, UUID transactionId, long totalMinor, long feeMinor, String note) {
+        if (totalMinor <= 0) throw new IllegalArgumentException("Nothing to pay.");
+        final String ref = "ws-" + transactionId;
+        if (entries.findByReference(ref).isPresent()) return true;
+        wallets.ensure(userId);
+        if (wallets.debit(userId, totalMinor) != 1) return false;
+        entries.save(WalletEntry.builder().id(UUID.randomUUID()).userId(userId).kind(SPEND).status(COMPLETED).method("WALLET")
+                .amountMinor(totalMinor).feeMinor(Math.max(0L, feeMinor)).reference(ref).note(clip(note)).completedAt(Instant.now()).build());
+        return true;
+    }
+
+    /** True when the money for this transfer was taken from a balance. */
+    public boolean spendExists(UUID transactionId) {
+        return entries.findByReference("ws-" + transactionId).isPresent();
+    }
+
+    /** True when the ledger shows exactly this amount was taken for this transfer (the proof of payment for a wallet-funded transfer). */
+    public boolean spendMatches(UUID transactionId, long totalMinor) {
+        return entries.findByReference("ws-" + transactionId)
+                .filter(e -> SPEND.equals(e.getKind()) && COMPLETED.equals(e.getStatus()) && e.getAmountMinor() == totalMinor)
+                .isPresent();
+    }
+
+    /** Puts a transfer's money back into the balance, once. MUST run inside the caller's transaction. Returns false when it was already refunded. */
+    public boolean refundForTransaction(UUID userId, UUID transactionId, long totalMinor, String note) {
+        if (totalMinor <= 0) throw new IllegalArgumentException("Nothing to refund.");
+        final String ref = "wr-" + transactionId;
+        if (entries.findByReference(ref).isPresent()) return false;
+        wallets.ensure(userId);
+        wallets.credit(userId, totalMinor);
+        entries.save(WalletEntry.builder().id(UUID.randomUUID()).userId(userId).kind(REFUND).status(COMPLETED).method("WALLET")
+                .amountMinor(totalMinor).feeMinor(0L).reference(ref).note(clip(note)).completedAt(Instant.now()).build());
+        return true;
+    }
+
+    /**
+     * Adds the money of a payment link that pays into this balance, once per payment. MUST run inside the caller's transaction, so the
+     * credit and the payment's "completed" mark commit together. Returns false when it was already credited.
+     */
+    public boolean creditFromLink(UUID userId, UUID transactionId, long amountMinor, String note) {
+        if (amountMinor <= 0) throw new IllegalArgumentException("Nothing to add.");
+        final String ref = "wl-" + transactionId;
+        if (entries.findByReference(ref).isPresent()) return false;
+        wallets.ensure(userId);
+        wallets.credit(userId, amountMinor);
+        entries.save(WalletEntry.builder().id(UUID.randomUUID()).userId(userId).kind(RECEIVE).status(COMPLETED).method("LINK")
+                .amountMinor(amountMinor).feeMinor(0L).reference(ref).note(clip(note)).completedAt(Instant.now()).build());
+        return true;
+    }
+
+    // Catching up (missed webhooks)
+    /** The customer's own recent pending top-ups, checked when they open the wallet so a missed webhook never leaves them waiting. */
+    private final java.util.concurrent.ConcurrentHashMap<UUID, Long> lastRefresh = new java.util.concurrent.ConcurrentHashMap<>();
+
+    void refreshPending(UUID userId) {
+        // The wallet screen asks often while a payment is waiting: ask the payment provider at most once every 4 seconds per customer.
+        long nowMs = System.currentTimeMillis();
+        Long last = lastRefresh.get(userId);
+        if (last != null && nowMs - last < 4000) return;
+        if (lastRefresh.size() > 5000) lastRefresh.clear();
+        lastRefresh.put(userId, nowMs);
+        List<WalletEntry> pending = entries.findByUserIdAndKindAndStatusAndCreatedAtAfterOrderByCreatedAtDesc(
+                userId, TOPUP, PENDING, Instant.now().minus(30, ChronoUnit.MINUTES), PageRequest.of(0, 3));
+        for (WalletEntry e : pending) {
+            try {
+                settle(e, false);
+            } catch (RuntimeException ex) {
+                log.warn("Wallet top-up {} could not be checked: {}", e.getReference(), ex.toString());
+            }
+        }
+    }
+
+    /** Background catch-up for every customer's pending top-ups. */
+    public void reconcilePending() {
+        Instant now = Instant.now();
+        List<WalletEntry> pending = entries.findByKindAndStatusAndCreatedAtBeforeOrderByCreatedAtAsc(
+                TOPUP, PENDING, now.minus(1, ChronoUnit.MINUTES), PageRequest.of(0, 50));
+        for (WalletEntry e : pending) {
+            try {
+                String ref = providerRef(e);
+                if (ref == null || ref.isBlank()) {
+                    if (e.getCreatedAt().isBefore(now.minus(2, ChronoUnit.HOURS))) {
+                        tx.executeWithoutResult(x -> entries.markFailed(e.getId(), "No payment was created"));
+                    }
+                    continue;
+                }
+                settle(e, false);
+            } catch (RuntimeException ex) {
+                log.warn("Wallet top-up {} could not be reconciled: {}", e.getReference(), ex.toString());
+            }
+        }
+    }
+}

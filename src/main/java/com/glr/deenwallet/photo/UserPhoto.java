@@ -6,7 +6,7 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
-/** The profile photo of one account: a small square JPEG. */
+/** The profile photo of one account (keyed by user ID): a small square JPEG. */
 @Entity
 @Table(name = "user_photos")
 @Getter

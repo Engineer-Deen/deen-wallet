@@ -9,6 +9,11 @@ import java.time.Duration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
+/**
+ * Thin wrapper around Monime's REST API: payment codes, hosted checkout sessions, payouts,
+ * internal transfers, banks and provider name lookups. Amounts are in minor units.
+ * Calls that move money take an idempotency key so a retry cannot repeat the action.
+ */
 @Service
 @RequiredArgsConstructor
 public class MonimeClient {
@@ -34,10 +39,10 @@ public class MonimeClient {
     }
 
     /**
-     * Creates a one-time payment code so the sender can pay into
-     * Monime via USSD. The returned result includes the USSD string
-     * to show the user and the payment code's ID, which is saved on
-     * the transaction so the later webhook can be matched back to it.
+     * Creates a one-time payment code so the sender can pay into Monime via USSD.
+     * The result holds the USSD string to show the customer and the payment code id,
+     * which is saved on the transaction so the later webhook can be matched to it.
+     * This overload uses a random idempotency key, so a retry is not deduplicated.
      */
     public PaymentCodeResult createPaymentCode(CreatePaymentCodeRequest request) {
         return createPaymentCode(request, java.util.UUID.randomUUID().toString());
@@ -57,9 +62,8 @@ public class MonimeClient {
     }
 
     /**
-     Looks up the account holder's name for a given phone number and
-     provider, used to show the sender who they're about to send
-     money to before they confirm.
+     * Looks up the account holder's name for a phone number or bank account at a provider,
+     * so the sender can see who will be paid before confirming.
      */
     public ProviderKycResult getProviderKyc(String providerId, String accountId) {
         MonimeEnvelope<ProviderKycResult> response = kycClient().get()
@@ -73,8 +77,8 @@ public class MonimeClient {
 
     /**
      * Authoritative payment-code state, used when a webhook may have been missed.
-     * VERIFY against Monime's docs / a real call that GET /v1/payment-codes/{id} and the
-     * status value "processed" match your account before go-live.
+     * TODO: Confirm with a real call that GET /v1/payment-codes/{id} and the status value
+     * "processed" match the live Monime account.
      */
     public PaymentCodeResult getPaymentCode(String paymentCodeId) {
         if (paymentCodeId != null && paymentCodeId.startsWith(CHECKOUT_PREFIX)) {
@@ -131,7 +135,7 @@ public class MonimeClient {
         return response != null ? response.result() : null;
     }
 
-    /** Retrieves the current payout state for reconciliation after a missed webhook. */
+    /** Current payout state, used for reconciliation after a missed webhook. */
     public PayoutResult getPayout(String payoutId) {
         MonimeEnvelope<PayoutResult> response = monimeRestClient.get()
                 .uri("/v1/payouts/{id}", payoutId)
@@ -140,7 +144,7 @@ public class MonimeClient {
         return response != null ? response.result() : null;
     }
 
-    /** Retrieves a page of supported banks for a country. */
+    /** One page of supported banks for a country (50 per page). Pass the previous page's cursor as after. */
     public MonimeBankListResponse listBanks(String country, String after) {
         return monimeRestClient.get()
                 .uri(uriBuilder -> {
@@ -167,8 +171,8 @@ public class MonimeClient {
     }
 
     /**
-     * Sends the actual payout to the destination mobile money account,
-     * once the sender's payment code has been paid.
+     * Sends the payout to the destination mobile money or bank account once the
+     * sender's payment has been received.
      */
     public PayoutResult createPayout(CreatePayoutRequest request, String idempotencyKey) {
         MonimeEnvelope<PayoutResult> response = monimeRestClient.post()

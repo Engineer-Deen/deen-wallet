@@ -10,6 +10,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+/**
+ * Serves the Firebase web configuration JSON to the web pages. The file location
+ * comes from app.firebase.web-config-path; when it is not set or the file is
+ * missing, the endpoint returns 404.
+ */
 @RestController
 public class FirebaseWebConfigController {
 

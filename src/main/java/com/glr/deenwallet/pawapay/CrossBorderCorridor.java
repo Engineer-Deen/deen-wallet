@@ -50,12 +50,6 @@ public class CrossBorderCorridor {
     @Column(name = "fee_flat", nullable = false, precision = 20, scale = 2)
     private BigDecimal feeFlat = BigDecimal.ZERO;
 
-    @Column(name = "min_send", nullable = false, precision = 20, scale = 2)
-    private BigDecimal minSend = BigDecimal.TEN;
-
-    @Column(name = "max_send", nullable = false, precision = 20, scale = 2)
-    private BigDecimal maxSend = BigDecimal.valueOf(5000);
-
     @Column(nullable = false)
     private boolean enabled;
 

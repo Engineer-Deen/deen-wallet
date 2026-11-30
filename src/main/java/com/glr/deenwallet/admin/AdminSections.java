@@ -22,6 +22,7 @@ public final class AdminSections {
         LABELS.put("errors", "Error Logs");
         LABELS.put("payment-links", "Payment Links");
         LABELS.put("crypto", "Crypto Orders");
+        LABELS.put("send-abroad", "Send Abroad");
     }
 
     /** Which section a request belongs to, or null when it is open to every admin. */
@@ -31,6 +32,7 @@ public final class AdminSections {
         if (path.startsWith("/api/admin/failed-payouts")) return "failed-payouts";
         if (path.startsWith("/api/admin/payment-links")) return "payment-links";
         if (path.startsWith("/api/admin/crypto")) return "crypto";
+        if (path.startsWith("/api/admin/cross-border")) return "send-abroad";
         if (path.startsWith("/api/admin/waec")) return "waec";
         if (path.startsWith("/api/admin/wallet")) return "wallet";
         if (path.startsWith("/api/admin/mail") || path.equals("/api/admin/notifications")) return "messaging";
@@ -39,6 +41,7 @@ public final class AdminSections {
         return null;
     }
 
+    /** Reads a comma-separated list of section keys, dropping blanks, duplicates and unknown keys. */
     public static List<String> parse(String csv) {
         List<String> out = new ArrayList<>();
         if (csv == null || csv.isBlank()) return out;
@@ -49,6 +52,7 @@ public final class AdminSections {
         return out;
     }
 
+    /** Turns section keys back into the comma-separated form that is stored. */
     public static String join(List<String> keys) {
         return String.join(",", keys);
     }

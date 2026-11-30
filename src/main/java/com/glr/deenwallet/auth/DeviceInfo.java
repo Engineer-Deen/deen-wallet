@@ -14,6 +14,7 @@ public final class DeviceInfo {
 
     private DeviceInfo() { }
 
+    /** Never returns null. The name is cut to 120 characters to fit the refresh token column. */
     public static Parsed parse(String userAgent) {
         String ua = userAgent == null ? "" : userAgent.trim();
         if (ua.isEmpty()) {
@@ -61,7 +62,7 @@ public final class DeviceInfo {
             where = "unknown device";
         }
 
-        String name = (app ? "DeenWallet app" : browser) + " on " + where;
+        String name = (app ? "DeenWallet Transfer app" : browser) + " on " + where;
         if (name.length() > 120) {
             name = name.substring(0, 120);
         }

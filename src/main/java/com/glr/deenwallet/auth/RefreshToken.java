@@ -5,6 +5,10 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * A refresh token issued at login, stored by its JWT id (jti) so it can be revoked or rotated.
+ * It also records the device details shown to the customer as a trusted device.
+ */
 @Entity
 @Table(name="refresh_tokens", indexes=@Index(name="idx_refresh_tokens_user_id", columnList="user_id"))
 @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
@@ -14,7 +18,7 @@ public class RefreshToken {
     @Column(name="user_id", nullable=false) private UUID userId;
     @Column(name="expires_at", nullable=false) private Instant expiresAt;
     @Column(nullable=false) private boolean revoked;
-    /** Set only when a refresh ROTATED this token (not on logout/password reset). Used for the reuse grace window. */
+    /** Set only when a refresh rotated this token (not on logout or password reset). Used for the reuse grace window. */
     @Column(name="revoked_at") private Instant revokedAt;
     /** One login = one session. It stays the same while the refresh token rotates (shown as a "trusted device"). */
     @Column(name="session_id") private UUID sessionId;

@@ -22,12 +22,12 @@ import java.util.Properties;
  * Sends the support mailbox's emails (replies and emails an admin writes by hand) through the same Gmail account that
  * receives the support mail, so QueenSMTP is left for the automatic emails only (codes, receipts, alerts).
  *
- * Settings (server environment): it uses INBOX_IMAP_USER and INBOX_IMAP_PASSWORD (the Gmail app password) unless you set
- * INBOX_SMTP_USER / INBOX_SMTP_PASSWORD. Optional: INBOX_SMTP_HOST (default smtp.gmail.com), INBOX_SMTP_PORT (587),
+ * Settings (server environment): it uses INBOX_IMAP_USER and INBOX_IMAP_PASSWORD (the Gmail app password) unless
+ * INBOX_SMTP_USER / INBOX_SMTP_PASSWORD are set. Optional: INBOX_SMTP_HOST (default smtp.gmail.com), INBOX_SMTP_PORT (587),
  * INBOX_SMTP_FROM (the visible sender address, default the Gmail address itself), INBOX_SMTP_ENABLED=false to switch it off
  * (the mailbox then goes back to QueenSMTP).
  * The mail is sent FROM the Gmail address with the name "DeenWallet Transfer Support" and Reply-To the support address, so a
- * customer's answer reaches the support inbox, and your domain's own mail settings are never involved.
+ * customer's answer reaches the support inbox. The domain's own mail settings are not involved.
  */
 @Component
 public class MailboxSmtp {

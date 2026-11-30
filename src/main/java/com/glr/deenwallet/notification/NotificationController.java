@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
+/** In-app notifications of the signed-in customer: list, unread count and mark as read. */
 @RestController
 @RequestMapping("/api/notifications")
 @RequiredArgsConstructor

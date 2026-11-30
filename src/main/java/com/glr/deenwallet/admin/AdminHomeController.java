@@ -28,6 +28,7 @@ public class AdminHomeController {
 
     private static final long CACHE_MS = 20_000;
 
+    /** Home page figures. Volume and fee fields are SLE amounts, not minor units. */
     public record Home(long totalUsers, long emailVerifiedUsers, long kycVerifiedUsers,
                        long failedPayouts, long kycPending,
                        long waecAvailable, boolean waecOperational,
@@ -73,10 +74,11 @@ public class AdminHomeController {
         return ResponseEntity.ok(c.withOnline(presence.onlineCustomers(3)));
     }
 
+    /** Runs the aggregate queries. Raw sums are in minor units and are divided by 100 for the response. */
     private Home compute() {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         LocalDate monthStart = today.withDayOfMonth(1);
-        LocalDate liveFromDay = today.minusDays(1);               // yesterday and today are read live
+        LocalDate liveFromDay = today.minusDays(1);               // yesterday and today are read live from transactions
         Instant todayStart = today.atStartOfDay().toInstant(ZoneOffset.UTC);
         Instant liveFrom = (liveFromDay.isBefore(monthStart) ? monthStart : liveFromDay)
                 .atStartOfDay().toInstant(ZoneOffset.UTC);
@@ -118,6 +120,7 @@ public class AdminHomeController {
                 monthTx, monthVol / 100.0, monthFees / 100.0, 0L);
     }
 
+    /** Null-safe conversion of a native query value to long. */
     private static long n(Object o) {
         return o == null ? 0L : ((Number) o).longValue();
     }

@@ -6,6 +6,7 @@ import lombok.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/** One WAEC pin purchase, linked to the payment transaction. Amounts are in minor units (100 = SLE 1.00). */
 @Entity
 @Table(name = "waec_orders")
 @Getter

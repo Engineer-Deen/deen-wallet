@@ -52,11 +52,12 @@ public class CrossBorderController {
     private final KycCrypto crypto;
     private final UserRepository users;
     private final CrossBorderAvailability availability;
-    // Created here on purpose: this app has no ObjectMapper bean to inject (that is what stopped it starting).
+    private final CrossBorderCapacity capacity;
+    private final com.glr.deenwallet.userwallet.UserWalletService userWallet;
+    // Created here because the application does not provide an ObjectMapper bean to inject.
     private final ObjectMapper mapper = new ObjectMapper();
-    // (the design preview switch has been removed: Send Money Abroad only appears when pawaPay is live)
 
-    // ------------------------------------------------------------------ config for the screens
+    // Config for the screens.
     @GetMapping("/config")
     public ResponseEntity<?> config() {
         UUID uid = currentUserId();
@@ -69,7 +70,7 @@ public class CrossBorderController {
         for (CrossBorderCorridor c : corridors.findByEnabledTrueOrderBySortOrderAscCountryNameAscProviderNameAsc()) {
             if (c.getRate().signum() <= 0) continue;
             String live = availability.remittance(c.getProvider());
-            if (CrossBorderAvailability.blocks(live)) continue;   // pawaPay cannot pay this route right now: do not offer it
+            if (CrossBorderAvailability.blocks(live)) continue;   // pawaPay cannot pay this route right now, so it is not offered.
             int[] len = CrossBorderNumbers.length(c.getDialCode());
             Map<String, Object> o = new LinkedHashMap<>();
             o.put("id", c.getId());
@@ -79,8 +80,6 @@ public class CrossBorderController {
             o.put("provider", c.getProvider());
             o.put("providerName", c.getProviderName());
             o.put("currency", c.getCurrency());
-            o.put("minSend", c.getMinSend());
-            o.put("maxSend", c.getMaxSend());
             o.put("numberMin", len[0]);
             o.put("numberMax", len[1]);
             o.put("keepZero", CrossBorderNumbers.keepsZero(c.getDialCode()));
@@ -94,7 +93,7 @@ public class CrossBorderController {
         users.findById(uid).ifPresent(u -> m.put("phone", u.getPhone()));
         submissions.findByUserIdAndStatus(uid, KycStatus.APPROVED).ifPresent(s -> {
             m.put("senderName", s.getFullNameOnDocument());
-            // Nationality and address now come from the KYC form. Older approved customers who never gave them are asked once here.
+            // Nationality and address come from the KYC form. Customers approved before the form asked for them are asked once here.
             boolean has = notBlank(s.getNationality()) && notBlank(s.getAddressLine()) && notBlank(s.getCity());
             m.put("kycHasAddress", has);
             if (has) {
@@ -125,21 +124,33 @@ public class CrossBorderController {
         }
     }
 
-    // ------------------------------------------------------------------ start
+    // Start a transfer.
     public record StartRequest(UUID requestId, Long corridorId, BigDecimal amount, String payerPhone,
                                String recipientPhone, String recipientFirstName, String recipientLastName,
                                String nationality, String addressLine, String postalCode, String city,
-                               String purposeOfFunds, String sourceOfFunds, BigDecimal expectedTotal) { }
+                               String purposeOfFunds, String sourceOfFunds, BigDecimal expectedTotal,
+                               Boolean fromWallet) { }
 
     @PostMapping
     public ResponseEntity<?> start(@RequestBody StartRequest r) {
         if (!pricing.serviceOn()) return unavailable();
         UUID uid = currentUserId();
+        // One send-abroad start at a time per customer, so that the daily limit check, the "transfers in progress" check and the
+        // saving of the transfer cannot be raced by repeated taps or parallel requests (the limit could otherwise be passed).
+        synchronized (USER_LOCKS[uid.hashCode() & 1023]) {
+            return startLocked(r, uid);
+        }
+    }
+
+    private static final Object[] USER_LOCKS = new Object[1024];
+    static { for (int i = 0; i < USER_LOCKS.length; i++) USER_LOCKS[i] = new Object(); }
+
+    private ResponseEntity<?> startLocked(StartRequest r, UUID uid) {
         try {
             if (r.requestId() == null) throw new IllegalArgumentException("Please try again.");
             if (!kycLimits.isVerified(uid)) throw new IllegalArgumentException("Verify your identity (KYC) first.");
             Optional<CrossBorderTransfer> same = transfers.findByUserIdAndClientRequestId(uid, r.requestId());
-            if (same.isPresent()) return ResponseEntity.ok(userView(same.get()));   // a second tap: the same transfer
+            if (same.isPresent()) return ResponseEntity.ok(userView(same.get()));   // Repeated request: return the same transfer.
 
             User user = users.findById(uid).orElseThrow(() -> new IllegalArgumentException("Account not found."));
             if (!user.isActive() || user.isLocked()) throw new IllegalArgumentException("Your account cannot send money right now.");
@@ -151,16 +162,19 @@ public class CrossBorderController {
             if (r.expectedTotal() != null && r.expectedTotal().compareTo(q.total()) != 0) {
                 throw new IllegalArgumentException("The price changed. Go back and check the new amount.");
             }
+            final boolean wal = Boolean.TRUE.equals(r.fromWallet());
+            if (wal && !userWallet.canSpend()) throw new IllegalStateException("Paying from your DeenWallet balance is not available right now.");
             if (CrossBorderAvailability.blocks(availability.remittance(c.getProvider()))
-                    || CrossBorderAvailability.blocks(availability.deposit(PAYER_PROVIDER))) {
+                    || (!wal && CrossBorderAvailability.blocks(availability.deposit(PAYER_PROVIDER)))) {
                 throw new IllegalArgumentException("Sending to this country is not available right now. Please try again later.");
             }
+            if (wal) capacity.ensure(c, q.receiveAmount());   // Checks that pawaPay holds enough money to pay it out. If not, the customer gets a clear message and nothing is taken.
             long open = transfers.countByUserIdAndStatusIn(uid, EnumSet.of(CrossBorderStatus.CREATED, CrossBorderStatus.COLLECTING,
                     CrossBorderStatus.COLLECTED, CrossBorderStatus.REMITTING, CrossBorderStatus.REFUNDING));
             if (open >= MAX_OPEN_PER_USER) throw new IllegalArgumentException("You have transfers still in progress. Wait for them to finish.");
             kycLimits.enforceGeneral(uid, r.amount().multiply(BigDecimal.valueOf(100)).longValue());
 
-            String payer = payerMsisdn(r.payerPhone());
+            String payer = wal ? walletPayer(user) : payerMsisdn(r.payerPhone());
             String recipient = recipientMsisdn(c.getDialCode(), r.recipientPhone());
             boolean fromKyc = notBlank(kyc.getNationality()) && notBlank(kyc.getAddressLine()) && notBlank(kyc.getCity());
             String nat = fromKyc ? upper(kyc.getNationality()) : upper(r.nationality());
@@ -193,24 +207,24 @@ public class CrossBorderController {
             id.put("number", crypto.decryptText(kyc.getDocumentNumberEnc(), kyc.getId() + ":NUMBER"));
 
             CrossBorderTransferService.StartCommand cmd = new CrossBorderTransferService.StartCommand(
-                    uid, PAYER_PROVIDER, payer,
+                    uid, wal ? CrossBorderTransferService.WALLET_PAYER : PAYER_PROVIDER, payer,
                     q.amount(), "SLE", q.fee(),
                     q.receiveAmount(), q.receiveCurrency(), q.rate(),
                     c.getCountry(), c.getProvider(), recipient,
                     trim(r.recipientFirstName()), trim(r.recipientLastName()), sender,
                     r.purposeOfFunds(), r.sourceOfFunds());
-            CrossBorderTransfer t = service.start(cmd, r.requestId());
-            if (!fromKyc) saveProfile(uid, nat, line, postal, city);   // only after the transfer exists
+            CrossBorderTransfer t = wal ? service.startFromWallet(cmd, r.requestId()) : service.start(cmd, r.requestId());
+            if (!fromKyc) saveProfile(uid, nat, line, postal, city);   // Saved only after the transfer exists.
             return ResponseEntity.ok(userView(t));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         } catch (PawaPayUnavailableException e) {
-            // the transfer is saved; the 30-second job continues it. Tell the app to look at its status.
+            // The transfer is saved and the 30-second background job continues it. The app should check its status.
             return ResponseEntity.status(202).body(Map.of("message", "We are connecting to the payment network. Check your transfer status in a moment."));
         }
     }
 
-    // ------------------------------------------------------------------ saved recipients
+    // Saved recipients.
     private static final Pattern PERSON_NAME = Pattern.compile("^[\\p{L} .'-]{1,64}$");
     private static final int MAX_RECIPIENTS = 100;
 
@@ -302,7 +316,7 @@ public class CrossBorderController {
         return m;
     }
 
-    // ------------------------------------------------------------------ status
+    // Status.
     @GetMapping("/{id}")
     public ResponseEntity<?> one(@PathVariable UUID id) {
         return service.find(id).filter(t -> t.getUserId().equals(currentUserId()))
@@ -319,7 +333,7 @@ public class CrossBorderController {
         return ResponseEntity.ok(out);
     }
 
-    /** Nudges one of the customer's own transfers (the app calls this while the screen is open). */
+    /** Re-checks the status of one of the customer's own transfers. The app calls this while the status screen is open. */
     @PostMapping("/{id}/refresh")
     public ResponseEntity<?> refresh(@PathVariable UUID id) {
         Optional<CrossBorderTransfer> t = service.find(id).filter(x -> x.getUserId().equals(currentUserId()));
@@ -331,7 +345,7 @@ public class CrossBorderController {
         }
     }
 
-    // ------------------------------------------------------------------ helpers
+    // Helpers.
     /** What the customer may see: no internal ids, no pawaPay wording. */
     private Map<String, Object> userView(CrossBorderTransfer t) {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -394,11 +408,11 @@ public class CrossBorderController {
             p.setUpdatedAt(Instant.now());
             profiles.save(p);
         } catch (Exception ignored) {
-            // remembering the address is a convenience; the transfer must not fail because of it
+            // Remembering the address is a convenience. The transfer must not fail because of it.
         }
     }
 
-    /** Sierra Leone Orange number: accepts 076123456, 76123456, +23276123456 ... and returns 23276123456. */
+    /** Normalizes a Sierra Leone Orange number: accepts 076123456, 76123456 or +23276123456 and returns 23276123456. */
     static String payerMsisdn(String raw) {
         String d = raw == null ? "" : raw.replaceAll("[^0-9]", "");
         if (d.startsWith("232")) d = d.substring(3);
@@ -407,11 +421,18 @@ public class CrossBorderController {
         return "232" + d;
     }
 
+    /** The customer's own registered Sierra Leone number, used as the sender's phone when the balance pays. */
+    static String walletPayer(User user) {
+        String d = user.getPhone() == null ? "" : user.getPhone().replaceAll("[^0-9]", "");
+        if (!d.matches("^232[0-9]{8}$")) throw new IllegalArgumentException("Your registered phone number must be a Sierra Leone number to send money abroad.");
+        return d;
+    }
+
     static String recipientMsisdn(String dial, String raw) {
         return CrossBorderNumbers.normalize(dial, raw);   // digits only, the exact length of that country, no leading 0
     }
 
-    /** pawaPay needs a first and a last name; the KYC name is split at its last word. */
+    /** pawaPay needs a first and a last name, so the KYC name is split at its last word. */
     static String[] splitName(String full) {
         String n = full == null ? "" : full.trim().replaceAll("\\s+", " ");
         int i = n.lastIndexOf(' ');

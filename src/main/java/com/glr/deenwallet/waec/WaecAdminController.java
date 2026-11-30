@@ -164,7 +164,6 @@ public class WaecAdminController {
                 "deliveryEmail", fresh.getDeliveryEmail() == null ? "" : fresh.getDeliveryEmail()));
     }
 
-    // ---------- helpers ----------
 
     private User currentAdmin() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();

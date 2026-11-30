@@ -23,6 +23,7 @@ public class MailboxJob {
         this.service = service;
     }
 
+    /** Reads new mail from the support inbox. */
     @Scheduled(fixedDelay = 60_000, initialDelay = 45_000)
     public void poll() {
         try {
@@ -43,6 +44,7 @@ public class MailboxJob {
         }
     }
 
+    /** Runs daily at 03:30 server time and deletes mail older than the retention period. */
     @Scheduled(cron = "0 30 3 * * *")
     public void purge() {
         try {

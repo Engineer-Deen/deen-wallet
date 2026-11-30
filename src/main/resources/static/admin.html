@@ -5,14 +5,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>DeenWallet Transfer — Admin</title>
-    <link rel="preload" as="image" href="deenwallet-logo-md.png" />
+    <link rel="preload" as="image" href="assets/brand-logos/deenwallet-logo-md.png" />
     <style>html.dw-in #screen-login.active { display: none !important; }</style>
     <script>
         // Signed in already: never flash the login screen while the page is still loading.
         (function () { try { if (localStorage.getItem('deenwallet_admin_token')) document.documentElement.className += ' dw-in'; } catch (e) { } })();
     </script>
     <style>
-        /* ===== ADMIN SPLASH ===== */
+        /* ADMIN SPLASH */
         #admin-splash { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; background:linear-gradient(145deg,#FFFFFF 0%,#F1F8FA 100%); transition:opacity .35s ease,visibility .35s ease; }
         #admin-splash.hide { opacity:0; visibility:hidden; pointer-events:none; }
         .admin-splash-inner { text-align:center; animation:adminSplashIn .55s ease-out both; }
@@ -21,7 +21,7 @@
         .admin-splash-sub { margin-top:6px; font-size:13px; color:#6E7C82; }
         @keyframes adminSplashIn { from{opacity:0;transform:translateY(8px) scale(.97)} to{opacity:1;transform:none} }
 
-        /* ===== FULL CSS ===== */
+        /* FULL CSS */
         :root {
             --bg: #FFFFFF;
             --card: #F7FAFB;
@@ -90,7 +90,6 @@
             }
         }
 
-        /* ============================================================ */
         /* DESKTOP / WEB. Nothing below 769px changes - the admin app's
            mobile view (and the Capacitor admin app, which loads this exact
            page) keep the layout above untouched.
@@ -134,7 +133,7 @@
             display: flex;
         }
 
-        /* ===== Login ===== */
+        /* Login */
         .login-screen {
             padding: 40px 24px;
             display: flex;
@@ -264,7 +263,7 @@
             color: var(--muted);
         }
 
-        /* ===== Top Bar ===== */
+        /* Top Bar */
         .top-bar {
             display: grid;
             grid-template-columns: 38px 1fr 38px;
@@ -373,7 +372,7 @@
             background: var(--border);
         }
 
-        /* ===== ADMIN SIDE DRAWER ===== */
+        /* ADMIN SIDE DRAWER */
         body.drawer-open { overflow: hidden; }
         .menu-btn { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:0; }
         .menu-btn span { display:block; width:19px; height:2px; border-radius:4px; background:var(--text); }
@@ -405,7 +404,7 @@
         .messaging-coming-content { min-width:0; flex:1; }
         .messaging-coming-content .admin-card-sub { margin-bottom:8px; }
 
-        /* ===== RESPONSIVE MESSAGING PICKER ===== */
+        /* RESPONSIVE MESSAGING PICKER */
         .messaging-recipient-card { margin-top: 12px; }
         .messaging-recipient-summary { display:flex; align-items:center; gap:12px; min-width:0; }
         .messaging-recipient-icon { width:44px; height:44px; border-radius:14px; background:#EAF6F8; color:var(--primary); display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0; }
@@ -445,7 +444,7 @@
             .messaging-picker { max-height:min(760px,calc(100vh - 48px)); border-radius:22px; }
         }
 
-        /* ===== Nav Tabs ===== */
+        /* Nav Tabs */
         .nav-tabs {
             display: flex;
             gap: 4px;
@@ -494,7 +493,7 @@
             transform: scale(1.02);
         }
 
-        /* ===== Scrollable ===== */
+        /* Scrollable */
         .scroll {
             flex: 1;
             overflow-y: auto;
@@ -519,7 +518,7 @@
             background: var(--muted);
         }
 
-        /* ===== Cards ===== */
+        /* Cards */
         .admin-card {
             background: var(--card);
             border: 1px solid var(--border);
@@ -540,7 +539,7 @@
             margin: 0 0 12px;
         }
 
-        /* ===== Stats ===== */
+        /* Stats */
         .stats-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -633,7 +632,7 @@
             line-height: 1;
         }
 
-        /* ===== Wallet ===== */
+        /* Wallet */
         .wallet-hero {
             margin-top: 14px;
             padding: 18px 16px 16px;
@@ -1097,7 +1096,7 @@
             margin: 8px 0 4px;
         }
 
-        /* ===== Search ===== */
+        /* Search */
         .search-bar {
             display: flex;
             gap: 8px;
@@ -1120,7 +1119,7 @@
             border-color: var(--primary-light);
         }
 
-        /* ===== Item cards ===== */
+        /* Item cards */
         .item-card {
             background: #fff;
             border: 1px solid var(--border);
@@ -1183,7 +1182,7 @@
             flex-shrink: 0;
         }
 
-        /* ===== Badges ===== */
+        /* Badges */
         .badge {
             font-size: 10px;
             font-weight: 600;
@@ -1222,7 +1221,7 @@
             color: #fff;
         }
 
-        /* ===== Buttons ===== */
+        /* Buttons */
         .btn-primary {
             background: var(--primary-light);
             border: none;
@@ -1458,7 +1457,7 @@
         .am-card .am-actions .icon-btn:active { background: var(--primary-soft); border-color: var(--primary-light); transform: scale(.97); }
         .am-card .am-actions .icon-btn.danger { color: var(--error); background: #FDF3F2; border-color: #F3D2CE; }
 
-        /* ===== Support ===== */
+        /* Support */
         .support-lookup {
             display: flex;
             flex-direction: column;
@@ -1516,7 +1515,7 @@
             max-width: 60%;
         }
 
-        /* ===== WhatsApp ===== */
+        /* WhatsApp */
         .whatsapp-input-row {
             display: flex;
             gap: 8px;
@@ -1569,7 +1568,7 @@
             color: var(--success);
         }
 
-        /* ===== Errors ===== */
+        /* Errors */
         .loading-state,
         .empty-state {
             padding: 30px 20px;
@@ -1710,7 +1709,7 @@
         .mail-pill.bad { background: #FDE8E8; color: #B42318; }
         .mail-pill.wait { background: #FFF4DC; color: #8A5A00; }
 
-        /* ===== AUDIT ===== */
+        /* AUDIT */
         .audit-chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; margin: 0 -2px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
         .audit-chips::-webkit-scrollbar { display: none; }
         .audit-chip { flex: 0 0 auto; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--border); background: #fff; color: var(--muted); font-family: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
@@ -1733,7 +1732,7 @@
         .audit-sub { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.4; word-break: break-word; }
         .audit-time { flex-shrink: 0; font-size: 11px; color: var(--muted); text-align: right; max-width: 72px; line-height: 1.3; }
 
-        /* ===== BOTTOM APP NAVIGATION ===== */
+        /* BOTTOM APP NAVIGATION */
         .bottom-nav {
             position: fixed;
             left: 50%;
@@ -2044,7 +2043,7 @@
             }
         }
 
-        /* ===== MOBILE / WEB VIEWPORT SAFETY ===== */
+        /* MOBILE / WEB VIEWPORT SAFETY */
         @media (max-width: 768px) {
             html, body { width:100%; min-width:0; overflow:hidden; }
             #app { width:100%; max-width:none; min-width:0; height:100dvh; min-height:100dvh; max-height:100dvh; margin:0; border-radius:0; }
@@ -2060,7 +2059,7 @@
             .messaging-textarea { max-width:100%; min-height:110px; }
         }
 
-        /* ===== Toast ===== */
+        /* Toast */
         .toast {
             position: fixed;
             bottom: 24px;
@@ -2083,7 +2082,7 @@
             opacity: 1;
         }
 
-        /* ===== Modal ===== */
+        /* Modal */
         .modal-overlay {
             position: fixed;
             top: 0;
@@ -2184,7 +2183,7 @@
             background: #a93226;
         }
 
-        /* ===== User detail modal ===== */
+        /* User detail modal */
         .user-detail-row {
             display: flex;
             justify-content: space-between;
@@ -2219,7 +2218,7 @@
             flex: 1;
         }
 
-        /* ===== PIN MODAL (Admin) ===== */
+        /* PIN MODAL (Admin) */
         #pin-modal-overlay {
             position: fixed;
             top: 0;
@@ -2337,11 +2336,9 @@
             pointer-events: none;
         }
 
-        /* ============================================================ */
         /* PIN MODAL - same tightened layout as the customer app:        */
         /* fits any screen without scrolling; sizes follow the visible   */
         /* height (dvh). fitPinModal() only shrinks it on tiny screens.  */
-        /* ============================================================ */
         #pin-modal-overlay {
             height: 100vh;
             height: 100dvh;
@@ -2384,7 +2381,7 @@
         }
 
 
-        /* ===== Admin PIN / lock screen: takes the WHOLE screen ===== */
+        /* Admin PIN / lock screen: takes the WHOLE screen */
         #pin-modal-overlay { background: #fff !important; }
         #pin-modal-overlay .modal-box { background: transparent; box-shadow: none; border-radius: 0; max-width: 420px; animation: none; }
         #pin-modal-overlay.active { animation: pinScreenIn .22s ease-out; }
@@ -2392,7 +2389,7 @@
         #pin-modal-overlay .pin-keypad .pin-key { height: clamp(46px, 8dvh, 64px); font-size: clamp(20px, 3.1dvh, 26px); border-radius: 16px; }
         #pin-modal-overlay .pin-dot { width: clamp(44px, 7.2dvh, 54px); height: clamp(48px, 7.8dvh, 60px); }
 
-        /* ===== Admin biometric / screen-lock screen: dark "DeenWallet Transfer locked" ===== */
+        /* Admin biometric / screen-lock screen: dark "DeenWallet Transfer locked" */
         #pin-modal-overlay.pk-mode {
             background-color: #181818 !important;
             background-image: radial-gradient(circle at 86% 24%, rgba(255,255,255,.11), transparent 24%),
@@ -2410,7 +2407,7 @@
         #pin-modal-overlay.pk-mode .pk-lock .btn-primary:disabled { opacity: .6; }
         #pin-modal-overlay.pk-mode .pk-lock .btn-secondary { color: #a9a9a9; font-size: 14px; min-height: 40px; }
 
-        /* ===== Profile / Admin Management ===== */
+        /* Profile / Admin Management */
         .profile-row {
             display: flex;
             justify-content: space-between;
@@ -2484,7 +2481,7 @@
             margin-top: 8px;
         }
 
-        /* ===== Admin management ===== */
+        /* Admin management */
         .admin-management {
             margin-top: 24px;
             padding-top: 16px;
@@ -2515,7 +2512,7 @@
         .am-switch:checked { background: var(--primary); }
         .am-switch:checked::after { transform: translateX(20px); }
         [data-denied] { display: none !important; }
-        /* ===== Metrics tab ===== */
+        /* Metrics tab */
         .mx-live { display:inline-block; width:8px; height:8px; border-radius:50%; background:#22c55e; margin-left:6px; vertical-align:middle; animation:errorLivePulse 2s infinite; }
         .mx-health { border-radius:16px; padding:16px; margin-top:14px; border:1px solid var(--border); }
         .mx-health.ok { background:#E9F8F0; border-color:#BDE8D0; }
@@ -2580,7 +2577,7 @@
             cursor: default;
         }
 
-        /* ===== Dedicated admin sub-screens ===== */
+        /* Dedicated admin sub-screens */
         .profile-screen-scroll { padding-bottom: 28px; }
         .subscreen-heading { display:flex; align-items:center; gap:14px; margin:10px 0 18px; }
         .subscreen-icon { width:52px; height:52px; border-radius:17px; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--primary-soft,#EAF6F8); color:var(--primary); font-size:27px; font-weight:800; }
@@ -2603,7 +2600,7 @@
         .about-info-list strong { color:var(--text); text-align:right; }
         .about-description { color:var(--muted); font-size:12px; line-height:1.6; margin:0; }
 
-        /* ===== ADMIN PROFILE POLISH ===== */
+        /* ADMIN PROFILE POLISH */
         .profile-screen-scroll { padding-bottom: 40px; }
         .profile-hero-card { background:linear-gradient(135deg,var(--primary),var(--primary-light)); color:#fff; border:none; border-radius:24px; padding:22px; display:flex; align-items:center; gap:16px; box-shadow:0 12px 28px rgba(28,122,145,.18); }
         .profile-avatar-large { width:76px; height:76px; border-radius:50%; background:rgba(255,255,255,.94); color:var(--primary); display:flex; align-items:center; justify-content:center; font-size:30px; font-weight:800; flex:0 0 76px; border:4px solid rgba(255,255,255,.28); }
@@ -2622,7 +2619,7 @@
             .profile-row .label { flex-basis:34%; }
         }
 
-        /* ===== USER / ADMIN DETAIL SCREEN ===== */
+        /* USER / ADMIN DETAIL SCREEN */
         .account-detail-screen { background:linear-gradient(180deg,#f7fbfc 0%,#ffffff 48%); }
         .account-detail-scroll { padding-top:18px; padding-bottom:40px; }
         .account-detail-top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
@@ -2736,7 +2733,7 @@
         }
 
 
-        /* ===== Failed Payouts section ===== */
+        /* Failed Payouts section */
         .fp-toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
         .fp-toolbar .search-bar { flex:1; min-width:180px; margin:0; }
         .fp-check { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:4px; }
@@ -2767,7 +2764,7 @@
         .fp-actions button { flex:1; min-width:120px; }
         .fp-history { font-size:12px; margin-top:4px; }
         .fp-history div { padding:5px 0; border-bottom:1px dashed var(--border); }
-        /* ===== WAEC Pins section ===== */
+        /* WAEC Pins section */
         .wp-textarea { width:100%; box-sizing:border-box; padding:12px; border:1px solid var(--border); border-radius:10px; font-family:monospace; font-size:13px; line-height:1.5; resize:vertical; min-height:120px; }
         .wp-textarea:focus { outline:none; border-color:var(--primary, #1C7A91); }
         .wp-select { padding:9px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px; background:#fff; }
@@ -2779,7 +2776,7 @@
         .wp-reveal-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid var(--border); font-size:13px; }
         .wp-reveal-row .v { font-family:monospace; font-weight:700; font-size:15px; word-break:break-all; }
         .wp-err { margin-top:8px; font-size:12px; color:var(--error); min-height:16px; }
-            /* ===== KYC (admin) ===== */
+            /* KYC (admin) */
         .kc-chips { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 10px; }
         .kc-chip { border:1px solid var(--border); background:#fff; color:var(--muted); border-radius:999px; padding:6px 13px; font-size:12px; font-weight:700; cursor:pointer; }
         .kc-chip.on { background:var(--primary); border-color:var(--primary); color:#fff; }
@@ -2812,7 +2809,7 @@
 
 <div id="admin-splash" aria-label="DeenWallet Transfer loading">
     <div class="admin-splash-inner">
-        <img class="admin-splash-logo" src="deenwallet-logo-md.png" alt="DeenWallet Transfer" width="480" height="423" fetchpriority="high" onerror="this.onerror=null;this.src='deenwallet-logo.png'" />
+        <img class="admin-splash-logo" src="assets/brand-logos/deenwallet-logo-md.png" alt="DeenWallet Transfer" width="480" height="423" fetchpriority="high" onerror="this.onerror=null;this.src='assets/brand-logos/deenwallet-logo.png'" />
         <div class="admin-splash-name">DeenWallet Transfer</div>
         <div class="admin-splash-sub">Secure Administration</div>
     </div>
@@ -2820,10 +2817,10 @@
 
 <div id="app">
 
-    <!-- ===== LOGIN SCREEN ===== -->
+    <!-- LOGIN SCREEN -->
     <div class="screen active" id="screen-login">
         <div class="login-screen">
-            <img class="admin-login-logo" src="deenwallet-logo-md.png" alt="DeenWallet Transfer" onerror="this.onerror=null;this.src='deenwallet-logo.png'" />
+            <img class="admin-login-logo" src="assets/brand-logos/deenwallet-logo-md.png" alt="DeenWallet Transfer" onerror="this.onerror=null;this.src='assets/brand-logos/deenwallet-logo.png'" />
             <div class="brand">DeenWallet Transfer <span class="admin-badge">Admin</span></div>
             <p class="subtitle">Sign in to manage users, transactions, and support.</p>
             <label for="admin-email">Email</label>
@@ -2882,15 +2879,15 @@
         </div>
     </div>
 
-    <!-- ===== MAIN SCREEN ===== -->
+    <!-- MAIN SCREEN -->
     <div class="screen" id="screen-main">
         <div class="top-bar">
-            <div style="display:flex;align-items:center;gap:9px;"><img class="top-brand-logo" src="deenwallet-logo-sm.png" alt="DeenWallet Transfer" /><div><span class="brand">DeenWallet Transfer</span><span class="admin-badge">Admin</span></div></div>
+            <div style="display:flex;align-items:center;gap:9px;"><img class="top-brand-logo" src="assets/brand-logos/deenwallet-logo-sm.png" alt="DeenWallet Transfer" /><div><span class="brand">DeenWallet Transfer</span><span class="admin-badge">Admin</span></div></div>
             <button class="menu-btn" id="menu-btn" aria-label="Open admin menu" aria-expanded="false"><span></span><span></span><span></span></button>
             <button type="button" class="notif-btn" id="notif-btn" aria-label="Notifications"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="notif-badge hidden" id="notif-badge"></span></button>
         </div>
 
-        <!-- ===== ADMIN SIDE DRAWER ===== -->
+        <!-- ADMIN SIDE DRAWER -->
         <div class="admin-drawer-overlay" id="admin-drawer-overlay" aria-hidden="true"></div>
         <aside class="admin-drawer" id="admin-drawer" aria-hidden="true" aria-label="Admin menu">
             <div class="admin-drawer-profile" id="admin-drawer-profile">
@@ -2932,7 +2929,7 @@
             <button class="nav-tab" data-tab="support">Support</button>
         </div>
 
-        <!-- ===== DASHBOARD ===== -->
+        <!-- DASHBOARD -->
         <div class="scroll" id="tab-dashboard">
             <div class="home-alerts" id="home-alerts"></div>
             <div class="stats-grid">
@@ -2971,7 +2968,7 @@
             <div id="dashboard-error" class="error-state hidden"></div>
         </div>
 
-        <!-- ===== AUDIT ===== -->
+        <!-- AUDIT -->
         <div class="scroll hidden" id="tab-audit">
             <div id="audit-error" class="error-state hidden"></div>
             <div class="admin-card" style="margin-top:4px;padding:6px 12px 10px;">
@@ -2991,7 +2988,7 @@
             </div>
         </div>
 
-        <!-- ===== ADMIN MESSAGING ===== -->
+        <!-- ADMIN MESSAGING -->
         <div class="scroll hidden" id="tab-admin-messaging">
             <div id="messaging-hub">
                 <div class="admin-card messaging-card">
@@ -3107,7 +3104,7 @@
             </div>
         </div>
 
-        <!-- ===== WALLET ===== -->
+        <!-- WALLET -->
         <div class="scroll hidden" id="tab-wallet">
             <div id="wallet-error" class="error-state hidden"></div>
             <div class="wallet-hero">
@@ -3223,7 +3220,7 @@
             </div>
         </div>
 
-        <!-- ===== USERS ===== -->
+        <!-- USERS -->
         <div class="scroll hidden" id="tab-users">
             <div class="admin-card">
                 <p class="admin-card-title">Manage Users</p>
@@ -3237,7 +3234,7 @@
             </div>
         </div>
 
-        <!-- ===== SERVER METRICS (super admins) ===== -->
+        <!-- SERVER METRICS (super admins) -->
         <div class="scroll hidden" id="tab-metrics">
             <div class="admin-card">
                 <p class="admin-card-title">Server Metrics <span class="mx-live"></span></p>
@@ -3247,7 +3244,7 @@
             <div id="mx-body"><div class="admin-card"><p class="admin-card-sub" style="margin:0;">Loading…</p></div></div>
         </div>
 
-        <!-- ===== ERRORS ===== -->
+        <!-- ERRORS -->
         <div class="scroll hidden" id="tab-errors">
             <div class="admin-card">
                 <p class="admin-card-title">Error Logs <span id="error-live-dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#22c55e;margin-left:6px;vertical-align:middle;animation:errorLivePulse 2s infinite;"></span></p>
@@ -3285,7 +3282,7 @@
             </div>
         </div>
 
-        <!-- ===== SUPPORT ===== -->
+        <!-- SUPPORT -->
         <div class="scroll hidden" id="tab-support">
             <div class="admin-card">
                 <p class="admin-card-title">Support Lookup</p>
@@ -3335,7 +3332,7 @@
             </div>
         </div>
 
-        <!-- ===== FAILED PAYOUTS ===== -->
+        <!-- FAILED PAYOUTS -->
         <div class="scroll hidden" id="tab-failed-payouts">
             <div class="admin-card">
                 <p class="admin-card-title">Failed Payouts</p>
@@ -3351,7 +3348,7 @@
             </div>
         </div>
 
-        <!-- ===== PAYMENT LINKS ===== -->
+        <!-- PAYMENT LINKS -->
         <div class="scroll hidden" id="tab-payment-links">
             <div class="admin-card">
                 <p class="admin-card-title">Payment Links</p>
@@ -3374,11 +3371,15 @@
             </div>
         </div>
 
-        <!-- ===== CRYPTO ORDERS ===== -->
+        <!-- CRYPTO ORDERS -->
         <div class="scroll hidden" id="tab-crypto">
             <div class="admin-card">
                 <p class="admin-card-title">Crypto Orders</p>
-                <p class="admin-card-sub">Every "send to a crypto wallet" request. Search by reference, wallet address, transaction id, or the customer's name, email, account number or phone.</p>
+                <p class="admin-card-sub">Every "send to a crypto wallet" request and every "withdraw from crypto wallet" request (switch with the buttons below). Search by reference, wallet address, transaction id, or the customer's name, email, account number or phone.</p>
+                <div class="kc-chips" id="cxo-kinds">
+                    <button type="button" class="kc-chip on" data-cxo-kind="">Sent to wallets</button>
+                    <button type="button" class="kc-chip" data-cxo-kind="withdrawals">Withdrawals</button>
+                </div>
                 <div class="kc-chips" id="cxo-chips">
                     <button type="button" class="kc-chip on" data-cxo-filter="ALL">All</button>
                     <button type="button" class="kc-chip" data-cxo-filter="OPEN">Waiting</button>
@@ -3395,12 +3396,13 @@
             </div>
         </div>
 
-        <!-- ===== SEND ABROAD (super admin) ===== -->
+        <!-- SEND ABROAD (super admin) -->
         <div class="scroll hidden" id="tab-xborder">
             <div class="admin-card">
                 <p class="admin-card-title">Send Abroad</p>
-                <p class="admin-card-sub">Customers send money to mobile money wallets in other countries (through pawaPay). You set the exchange rate, the fees and the limits for every route. A route shows to customers only when it is turned on and has a rate.</p>
+                <p class="admin-card-sub">Customers send money to mobile money wallets in other countries (through pawaPay). You set the exchange rate and the fees for every route. The amount a customer can send follows their KYC daily limit. A route shows to customers only when it is turned on and has a rate.</p>
                 <div id="xbo-status" class="fp-sub" style="margin-bottom:10px;"></div>
+                <div id="xbo-float" class="fp-sub hidden" style="margin-bottom:10px;white-space:normal;padding:10px 12px;border-radius:12px;background:#FFF7E6;color:#7A4B00;border:1px solid #F3D9A4;"></div>
                 <div class="fp-actions">
                     <button class="btn-sm refresh" id="xbo-switch">…</button>
                     <button class="btn-sm refresh" id="xbo-add">Add route</button>
@@ -3417,7 +3419,7 @@
             </div>
         </div>
 
-        <!-- ===== KYC ===== -->
+        <!-- KYC -->
         <div class="scroll hidden" id="tab-kyc">
             <div class="stats-grid">
                 <div class="stat-card warning"><div class="number" id="kc-stat-pending">—</div><div class="label">Waiting for review</div></div>
@@ -3443,7 +3445,7 @@
             </div>
         </div>
 
-        <!-- ===== WAEC PINS ===== -->
+        <!-- WAEC PINS -->
         <div class="scroll hidden" id="tab-waec-pins">
             <div class="stats-grid">
                 <div class="stat-card success">
@@ -3493,7 +3495,7 @@
             </div>
         </div>
 
-        <!-- ===== CUSTOMER RECIPIENT PICKER ===== -->
+        <!-- CUSTOMER RECIPIENT PICKER -->
         <div class="messaging-picker-overlay" id="messaging-picker-overlay" aria-hidden="true">
             <section class="messaging-picker" role="dialog" aria-modal="true" aria-labelledby="messaging-picker-title">
                 <div class="messaging-picker-header">
@@ -3536,7 +3538,7 @@
             </div>
         </div>
 
-        <!-- ===== FIXED BOTTOM NAVIGATION ===== -->
+        <!-- Bottom navigation bar (stays fixed at the bottom of the screen) -->
         <nav class="bottom-nav" id="bottom-nav" aria-label="Admin navigation">
             <button type="button" class="bottom-nav-btn active" data-bottom-tab="home" aria-label="Home">
                 <span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h3.5v-6h5v6H18a1 1 0 0 0 1-1V9.5"/></svg></span>
@@ -3557,7 +3559,7 @@
         </nav>
     </div>
 
-    <!-- ===== ADMIN PROFILE SCREEN ===== -->
+    <!-- ADMIN PROFILE SCREEN -->
     <div class="screen" id="screen-profile">
         <div class="scroll profile-screen-scroll">
             <button class="ussd-back" id="profile-back-btn" style="padding-left:0;font-size:22px;background:none;border:none;cursor:pointer;">&#8592; Back</button>
@@ -3572,7 +3574,7 @@
         </div>
     </div>
 
-    <!-- ===== CHANGE PIN SCREEN ===== -->
+    <!-- CHANGE PIN SCREEN -->
     <div class="screen" id="screen-pin">
         <div class="scroll profile-screen-scroll">
             <button class="ussd-back" id="pin-back-btn" style="padding-left:0;font-size:22px;background:none;border:none;cursor:pointer;">&#8592; Back</button>
@@ -3587,7 +3589,7 @@
         </div>
     </div>
 
-    <!-- ===== ADMIN MANAGEMENT SCREEN ===== -->
+    <!-- ADMIN MANAGEMENT SCREEN -->
     <div class="screen" id="screen-admin-management">
         <div class="scroll profile-screen-scroll">
             <button class="ussd-back" id="admin-management-back-btn" style="padding-left:0;font-size:22px;background:none;border:none;cursor:pointer;">&#8592; Back</button>
@@ -3602,7 +3604,7 @@
         </div>
     </div>
 
-    <!-- ===== ACCOUNT DETAIL SCREEN ===== -->
+    <!-- ACCOUNT DETAIL SCREEN -->
     <div class="screen account-detail-screen" id="screen-account-detail">
         <div class="scroll account-detail-scroll">
             <div class="account-detail-top">
@@ -3615,7 +3617,7 @@
         </div>
     </div>
 
-    <!-- ===== ABOUT SCREEN ===== -->
+    <!-- ABOUT SCREEN -->
     <div class="screen" id="screen-about">
         <div class="scroll profile-screen-scroll">
             <button class="ussd-back" id="about-back-btn" style="padding-left:0;font-size:22px;background:none;border:none;cursor:pointer;">&#8592; Back</button>
@@ -3627,7 +3629,7 @@
                 </div>
             </div>
             <div class="admin-card about-card">
-                <div class="about-logo-wrap"><img src="deenwallet-logo-sm.png" alt="DeenWallet Transfer" /></div>
+                <div class="about-logo-wrap"><img src="assets/brand-logos/deenwallet-logo-sm.png" alt="DeenWallet Transfer" /></div>
                 <h2>DeenWallet Transfer Admin</h2>
                 <p class="about-version">Secure Administration</p>
                 <div class="about-info-list">
@@ -3641,7 +3643,7 @@
         </div>
     </div>
 
-    <!-- ===== MODAL: USER DETAIL ===== -->
+    <!-- MODAL: USER DETAIL -->
     <div class="modal-overlay" id="user-modal-overlay">
         <div class="modal">
             <h3 id="user-modal-title">User Details</h3>
@@ -3654,7 +3656,7 @@
         </div>
     </div>
 
-    <!-- ===== PIN MODAL (same layout as the customer app) ===== -->
+    <!-- PIN MODAL (same layout as the customer app) -->
     <div class="modal-overlay" id="pin-modal-overlay">
         <div class="modal-box">
             <div class="pk-lock" id="pk-lock">
@@ -3709,7 +3711,7 @@
         </div>
     </div>
 
-    <!-- ===== MODAL: CONFIRM ===== -->
+    <!-- MODAL: CONFIRM -->
     <!-- Failed payout detail -->
     <div class="modal-overlay" id="fp-modal-overlay">
         <div class="fp-modal" id="fp-modal"></div>
@@ -3749,13 +3751,11 @@
         </div>
     </div>
 
-    <!-- ===== TOAST ===== -->
+    <!-- TOAST -->
     <div class="toast" id="toast"></div>
 
     <script>
-        // ==============================================================
         // ADMIN PANEL – FINAL VERSION
-        // ==============================================================
 
         // SECURITY: Every value below can originate from untrusted input -
         // a user's registered full name/username, a saved recipient's
@@ -3823,9 +3823,7 @@
 
             console.log('=== Admin page loaded ===');
 
-            // ==============================================================
             // CONSTANTS & STATE
-            // ==============================================================
             var API_BASE_URL = window.DEENWALLET_API_BASE_URL || (window.location.protocol === 'http:' || window.location.protocol === 'https:' ? window.location.origin : 'http://localhost:8080');
 
             window.dwOpenUserApp = function () {
@@ -3858,9 +3856,7 @@
                 return inactive > SESSION_TIMEOUT_MS;
             }
 
-            // ==============================================================
             // ELEMENTS
-            // ==============================================================
             var loginScreen = document.getElementById('screen-login');
             var mainScreen = document.getElementById('screen-main');
             var profileScreen = document.getElementById('screen-profile');
@@ -3925,9 +3921,7 @@
             var adminOtpRequestInFlight = false;
             var adminOtpCooldownTimer = null;
 
-            // ==============================================================
             // TOAST / HELPERS
-            // ==============================================================
             function showToast(msg) {
                 if (window.__adminReloading) {
                     // The page is about to reload; show the message on the fresh login screen.
@@ -3954,9 +3948,7 @@
                 } catch (e) { /* optional */ }
             })();
 
-            // ==============================================================
             // TOKEN FUNCTIONS
-            // ==============================================================
             function getToken() { return localStorage.getItem(TOKEN_KEY); }
 
             function setToken(token) { localStorage.setItem(TOKEN_KEY, token); }
@@ -3993,9 +3985,7 @@
                 sessionStorage.removeItem('deenwallet_admin_profile');
             }
 
-            // ==============================================================
             // ADMIN API
-            // ==============================================================
             async function adminApiRequest(path, options) {
                 // Wraps the ENTIRE function so a bug anywhere in here (URL building, token
                 // parsing, etc.) is reported with a full stack instead of failing silently -
@@ -4104,9 +4094,7 @@
                 }
             }
 
-            // ==============================================================
             // BROWSER ERROR CAPTURE
-            // ==============================================================
             function reportErrorToBackend(errorType, message, stack, url, line, col, extra) {
                 var payload = {
                     errorType: errorType || 'JS_ERROR',
@@ -4159,9 +4147,7 @@
                 originalConsoleError.apply(console, args);
             };
 
-            // ==============================================================
             // SESSION PIN MANAGEMENT (with backend verification)
-            // ==============================================================
             var pinModalOverlay = document.getElementById('pin-modal-overlay');
             var pinHiddenInput = document.getElementById('pin-hidden-input');
             var pinDots = document.querySelectorAll('#pin-dots .pin-dot');
@@ -4186,7 +4172,7 @@
                 applyLockMethod(true);
             }
 
-            // ---- App lock method: PIN keypad (default) or the phone's passkey / screen lock ----
+            // App lock method: PIN keypad (default) or the phone's passkey / screen lock
             function getLockMethod() {
                 try { return localStorage.getItem('dw_admin_lock_method') === 'passkey' ? 'passkey' : 'pin'; } catch (e) { return 'pin'; }
             }
@@ -4531,9 +4517,7 @@
                 window.location.href = 'admin-reset-password.html';
             });
 
-            // ==============================================================
             // SESSION CHECKER
-            // ==============================================================
             function checkAdminSession() {
                 if (getToken() && isAdminSessionExpired() && !pinModalActive) {
                     showAdminPinModal('Your session timed out. Enter your PIN to continue.');
@@ -4595,10 +4579,8 @@
             document.addEventListener('keydown', resetAdminIdle);
             document.addEventListener('touchstart', resetAdminIdle);
 
-            // ==============================================================
             // ADMIN LOGIN + RECOVERY
-            // ==============================================================
-            // ---- Passkeys (WebAuthn): helpers shared by the login card and the Change PIN screen ----
+            // Passkeys (WebAuthn): helpers shared by the login card and the Change PIN screen
             function pkB64u(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
             function pkFromB64u(s) { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var bin = atob(s), b = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b.buffer; }
             function pkSupported() { return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create && navigator.credentials.get); }
@@ -4845,9 +4827,7 @@
                 if (e.key === 'Enter') loginBtn.click();
             });
 
-            // ==============================================================
             // TABS
-            // ==============================================================
             var tabs = document.querySelectorAll('.nav-tab');
             var tabContents = {
                 dashboard: document.getElementById('tab-dashboard'),
@@ -4867,8 +4847,8 @@
             };
 
             function showMainSection(section) {
-                if ((section === 'audit' || section === 'metrics' || section === 'xborder') && !isSuperAdmin()) section = 'dashboard';
-                var amKey = { 'kyc': 'kyc', 'failed-payouts': 'failed-payouts', 'payment-links': 'payment-links', 'crypto': 'crypto', 'waec-pins': 'waec', 'users': 'users', 'errors': 'errors', 'wallet': 'wallet', 'messaging': 'messaging' }[section];
+                if ((section === 'audit' || section === 'metrics') && !isSuperAdmin()) section = 'dashboard';
+                var amKey = { 'kyc': 'kyc', 'failed-payouts': 'failed-payouts', 'payment-links': 'payment-links', 'crypto': 'crypto', 'waec-pins': 'waec', 'users': 'users', 'errors': 'errors', 'wallet': 'wallet', 'messaging': 'messaging', 'xborder': 'send-abroad' }[section];
                 if (amKey && adminDeniedSections().indexOf(amKey) >= 0) { showToast('You do not have access to that section. Ask a super admin.'); section = 'dashboard'; }
                 applyRoleNav();
                 Object.keys(tabContents).forEach(function (key) {
@@ -4936,9 +4916,7 @@
                 });
             });
 
-            // ==============================================================
             // ADMIN SIDE DRAWER
-            // ==============================================================
             var adminDrawer = document.getElementById('admin-drawer');
             var adminDrawerOverlay = document.getElementById('admin-drawer-overlay');
             var adminMenuBtn = document.getElementById('menu-btn');
@@ -4970,7 +4948,7 @@
                 return r === 'SUPER_ADMIN';
             }
             // Sections a super admin switched off for this admin are hidden (the server blocks them too).
-            var AM_NAV = [['kyc', '[data-drawer-action="kyc"]'], ['failed-payouts', '[data-drawer-action="failed-payouts"]'], ['failed-payouts', '#card-failed-payouts'], ['payment-links', '[data-drawer-action="payment-links"]'], ['crypto', '[data-drawer-action="crypto"]'],
+            var AM_NAV = [['kyc', '[data-drawer-action="kyc"]'], ['failed-payouts', '[data-drawer-action="failed-payouts"]'], ['failed-payouts', '#card-failed-payouts'], ['payment-links', '[data-drawer-action="payment-links"]'], ['send-abroad', '#xbo-drawer-item'], ['crypto', '[data-drawer-action="crypto"]'],
                 ['waec', '[data-drawer-action="waec-pins"]'], ['users', '[data-drawer-action="users"]'], ['errors', '[data-drawer-action="errors"]'],
                 ['wallet', '[data-bottom-tab="wallet"]'], ['messaging', '[data-bottom-tab="messaging"]']];
             function adminDeniedSections() {
@@ -4986,8 +4964,8 @@
                 var mxItem = document.getElementById('metrics-drawer-item');
                 if (mxItem) mxItem.style.display = sup ? '' : 'none';
                 var xboItem = document.getElementById('xbo-drawer-item');
-                if (xboItem) xboItem.style.display = sup ? '' : 'none';
                 var denied = adminDeniedSections();
+                if (xboItem) xboItem.style.display = (sup || (currentAdminUser && currentAdminUser.role === 'ADMIN' && denied.indexOf('send-abroad') < 0)) ? '' : 'none';
                 AM_NAV.forEach(function (p) {
                     document.querySelectorAll(p[1]).forEach(function (el) {
                         if (denied.indexOf(p[0]) >= 0) el.setAttribute('data-denied', '1'); else el.removeAttribute('data-denied');
@@ -5038,9 +5016,7 @@
             document.addEventListener('keydown',function(e){ if(e.key==='Escape' && adminDrawer.classList.contains('open')) closeAdminDrawer(); });
 
 
-            // ==============================================================
             // SEND ABROAD (super admin): switch, routes with rate / fees / limits, transfers
-            // ==============================================================
             var xboData = null;
             var xboFound = null;   // search result (null = show the latest transfers)
             var xboSearchTimer = null;
@@ -5078,8 +5054,24 @@
                 var msg = !d.pawapayConfigured ? 'pawaPay is not switched on in the server settings yet (PAWAPAY_ENABLED).'
                     : (d.live ? 'Live: customers can see Send Money Abroad.' : 'Off: customers cannot see Send Money Abroad.');
                 st.textContent = msg; // status line
+                // Money for transfers paid from DeenWallet balances sits in the Monime wallet account: keep pawaPay funded.
+                var fl = document.getElementById('xbo-float');
+                if (d.pawapayConfigured) {
+                    var rows = (d.walletFunded || []).map(function (w) {
+                        return '<div><b>' + xboEsc(w.currency) + '</b>: last 24 hours ' + xboEsc(w.sent24h == null ? 0 : w.sent24h) + ' (' + xboEsc(w.count24h || 0) + ' transfers) · last 7 days ' + xboEsc(w.sent7d == null ? 0 : w.sent7d) + ' (' + xboEsc(w.count7d || 0) + ')</div>';
+                    }).join('');
+                    var bals = (d.pawapayBalances || []).map(function (b) {
+                        return '<div style="' + (b.low ? 'color:#B42318;font-weight:700;' : '') + '"><b>' + xboEsc(b.currency) + '</b> (' + xboEsc(b.countryName) + '): in pawaPay ' + xboEsc(b.balance) + ' · reserved ' + xboEsc(b.reserved) + ' · free ' + xboEsc(b.free) + (b.low ? ' · LOW - add funds' : '') + '</div>';
+                    }).join('');
+                    fl.innerHTML = '<b>Funding check.</b> Transfers paid from customers\' DeenWallet balances are paid out from your pawaPay wallet, but their money stays in your Monime wallet account. Keep the pawaPay balance of each currency below funded for the coming days (move money from the Monime wallet account, never customers\' unspent balances). If pawaPay runs out, transfers are refunded to the customer after about 5 minutes.'
+                        + (bals ? '<div style="margin-top:6px;">Live pawaPay balances (customers are told the limit is reached when a payout would not be covered):</div>' + bals : '')
+                        + (rows ? '<div style="margin-top:6px;">Sent abroad from balances:</div>' + rows : '<div style="margin-top:6px;">No transfers paid from balances yet.</div>');
+                    show(fl);
+                } else { hide(fl); }
                 var sw = document.getElementById('xbo-switch');
                 sw.textContent = d.switchOn ? 'Turn off for customers' : 'Turn on for customers';
+                // Only a super admin sets the on/off switch, the rates and the fees.
+                ['xbo-switch', 'xbo-add', 'xbo-catalog'].forEach(function (id) { var b = document.getElementById(id); if (b) b.style.display = isSuperAdmin() ? '' : 'none'; });
                 var list = document.getElementById('xbo-corridors');
                 list.innerHTML = '';
                 if (!d.corridors.length) list.innerHTML = '<div class="empty-state">No routes yet. Tap "Find routes" or "Add route".</div>';
@@ -5089,10 +5081,10 @@
                     card.innerHTML =
                         '<div class="fp-card-top"><span class="fp-amount">' + xboEsc(c.countryName) + ' · ' + xboEsc(c.providerName) + '</span><span class="fp-status ' + (c.enabled && Number(c.rate) > 0 ? 'done' : 'muted') + '">' + (c.enabled && Number(c.rate) > 0 ? 'On' : 'Off') + '</span></div>' +
                         '<div class="fp-sub">1 SLE = ' + xboEsc(c.rate) + ' ' + xboEsc(c.currency) + ' · fee ' + xboEsc(c.feePercent) + '% + ' + xboEsc(c.feeFlat) + ' SLE</div>' +
-                        '<div class="fp-sub">Min ' + xboEsc(c.minSend) + ' · Max ' + xboEsc(c.maxSend) + ' SLE · ' + xboEsc(c.provider) + '</div>' +
+                        '<div class="fp-sub">' + xboEsc(c.provider) + '</div>' +
                         '<div class="fp-sub">Recipient number: ' + (c.numberMin === c.numberMax ? xboEsc(c.numberMin) : xboEsc(c.numberMin) + ' to ' + xboEsc(c.numberMax)) + ' digits after +' + xboEsc(c.dialCode) + '</div>' +
                         '<div class="fp-sub" style="' + (c.live === 'OPERATIONAL' ? '' : 'color:#B45309;') + '">' + xboEsc(xboLiveLabel(c.live)) + '</div>';
-                    card.addEventListener('click', function () { xboEditor(c); });
+                    if (isSuperAdmin()) card.addEventListener('click', function () { xboEditor(c); });
                     list.appendChild(card);
                 });
                 var tl = document.getElementById('xbo-transfers');
@@ -5120,7 +5112,7 @@
             }
 
             function xboEditor(c, seed) {
-                c = c || seed || { enabled: false, receiveDecimals: 2, rate: '', feePercent: '1', feeFlat: '0', minSend: '10', maxSend: '5000', sortOrder: 0 };
+                c = c || seed || { enabled: false, receiveDecimals: 2, rate: '', feePercent: '1', feeFlat: '0', sortOrder: 0 };
                 var overlay = document.getElementById('xbo-modal-overlay'), box = document.getElementById('xbo-modal');
                 var h = '<div class="fp-card-top"><h3 style="margin:0;font-size:17px;">' + (c.id ? 'Edit route' : 'Add route') + '</h3></div>';
                 h += xboField('Country name', 'xbo-f-cname', c.countryName || '', 'maxlength="60" placeholder="Ghana"');
@@ -5133,8 +5125,6 @@
                 h += xboField('Exchange rate: 1 SLE = ? of that currency', 'xbo-f-rate', c.rate || '', 'inputmode="decimal" placeholder="0.00"');
                 h += xboField('Fee in percent (for example 1.5)', 'xbo-f-pct', c.feePercent == null ? '' : c.feePercent, 'inputmode="decimal"');
                 h += xboField('Flat fee in SLE (added to the percent fee)', 'xbo-f-flat', c.feeFlat == null ? '' : c.feeFlat, 'inputmode="decimal"');
-                h += xboField('Smallest amount a customer can send (SLE)', 'xbo-f-min', c.minSend == null ? '' : c.minSend, 'inputmode="decimal"');
-                h += xboField('Largest amount a customer can send (SLE)', 'xbo-f-max', c.maxSend == null ? '' : c.maxSend, 'inputmode="decimal"');
                 h += xboField('Order in the list (0 first)', 'xbo-f-sort', c.sortOrder || 0, 'inputmode="numeric" maxlength="3"');
                 h += '<label class="fp-section-title" style="display:flex;gap:8px;align-items:center;text-transform:none;font-size:14px;"><input type="checkbox" id="xbo-f-on" ' + (c.enabled ? 'checked' : '') + ' /> Show this route to customers</label>';
                 h += '<div class="fp-section-title">Example: customer sends 100 SLE</div><div class="fp-sub" id="xbo-f-preview"></div>';
@@ -5165,10 +5155,10 @@
                         id: c.id || null, countryName: v('xbo-f-cname'), country: v('xbo-f-country'), dialCode: v('xbo-f-dial'),
                         providerName: v('xbo-f-pname'), provider: v('xbo-f-provider'), currency: v('xbo-f-cur'),
                         receiveDecimals: parseInt(v('xbo-f-dec'), 10), rate: v('xbo-f-rate') || '0', feePercent: v('xbo-f-pct') || '0',
-                        feeFlat: v('xbo-f-flat') || '0', minSend: v('xbo-f-min'), maxSend: v('xbo-f-max'),
+                        feeFlat: v('xbo-f-flat') || '0',
                         sortOrder: parseInt(v('xbo-f-sort'), 10) || 0, enabled: document.getElementById('xbo-f-on').checked
                     };
-                    ['rate', 'feePercent', 'feeFlat', 'minSend', 'maxSend'].forEach(function (k) { body[k] = Number(body[k]); });
+                    ['rate', 'feePercent', 'feeFlat'].forEach(function (k) { body[k] = Number(body[k]); });
                     adminApiRequest('/api/admin/cross-border/corridors', { method: 'POST', body: body })
                         .then(function () { xboClose(); loadXborder(); showToast('Route saved.'); })
                         .catch(function (e) { btn.disabled = false; err.textContent = e.message || 'Could not save.'; show(err); });
@@ -5191,7 +5181,7 @@
                     box.querySelectorAll('[data-xbo-pick]').forEach(function (el) {
                         el.addEventListener('click', function () {
                             var r = rows[Number(el.getAttribute('data-xbo-pick'))];
-                            xboEditor(null, { country: r.country, countryName: r.countryName, dialCode: r.dialCode, provider: r.provider, providerName: r.providerName, currency: r.currency, enabled: false, receiveDecimals: (r.decimals == null ? 2 : r.decimals), rate: '', feePercent: '1', feeFlat: '0', minSend: '10', maxSend: '5000', sortOrder: 0 });
+                            xboEditor(null, { country: r.country, countryName: r.countryName, dialCode: r.dialCode, provider: r.provider, providerName: r.providerName, currency: r.currency, enabled: false, receiveDecimals: (r.decimals == null ? 2 : r.decimals), rate: '', feePercent: '1', feeFlat: '0', sortOrder: 0 });
                         });
                     });
                 }).catch(function (e) {
@@ -5230,9 +5220,7 @@
             });
             document.getElementById('xbo-modal-overlay').addEventListener('click', function (e) { if (e.target === this) xboClose(); });
 
-            // ==============================================================
             // SERVER METRICS (super admins): server, app, database, attacks, weak spots
-            // ==============================================================
             var metricsTimer = null, metricsBusy = false;
 
             function mxBytes(n) {
@@ -5774,9 +5762,7 @@
                 if (metricsTimer) { clearInterval(metricsTimer); metricsTimer = null; }
             }
 
-            // ==============================================================
             // FAILED PAYOUTS (customer paid, payout failed / rejected)
-            // ==============================================================
             var fpCurrent = null;
 
             function fpMoney(v) { return 'SLE ' + Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -5793,9 +5779,7 @@
                 return ((providerId ? window.dwProviderName(providerId) : '') + ' ' + (phone || '')).trim() || '\u2014';
             };
             function fpTime(v) { return v ? new Date(v).toLocaleString() : '—'; }
-            // ==============================================================
             // PAYMENT LINKS (customers' payment links and the payments made through them)
-            // ==============================================================
             var plkFilter = 'ALL', plkTimer = null, plkCurrent = null, plkReq = 0;
             function plkStatusInfo(s, problems) {
                 if (problems > 0) return { label: 'Needs attention', cls: '' };
@@ -5894,12 +5878,11 @@
             });
             document.getElementById('plk-modal-overlay').addEventListener('click', function (e) { if (e.target === this) closePaymentLinkModal(); });
 
-            // ==============================================================
             // CRYPTO ORDERS (send to a crypto wallet)
-            // ==============================================================
-            var cxoFilter = 'ALL', cxoTimer = null, cxoReq = 0;
+            var cxoFilter = 'ALL', cxoTimer = null, cxoReq = 0, cxoKind = '';
+            function cxoBase() { return '/api/admin/crypto' + (cxoKind ? '/' + cxoKind : ''); }
             function cxoStatusInfo(s) {
-                if (s === 'SUCCESSFUL') return { label: 'Sent', cls: 'done' };
+                if (s === 'SUCCESSFUL') return { label: cxoKind ? 'Paid out' : 'Sent', cls: 'done' };
                 if (s === 'FAILED') return { label: 'Failed', cls: '' };
                 return { label: 'Waiting', cls: 'muted' };
             }
@@ -5909,18 +5892,18 @@
                 var q = (document.getElementById('cxo-search').value || '').trim();
                 var req = ++cxoReq;
                 show(loading); hide(error); list.innerHTML = '';
-                adminApiRequest('/api/admin/crypto', { params: { q: q || undefined, status: cxoFilter === 'ALL' ? undefined : cxoFilter } })
+                adminApiRequest(cxoBase(), { params: { q: q || undefined, status: cxoFilter === 'ALL' ? undefined : cxoFilter } })
                     .then(function (rows) {
                         if (req !== cxoReq) return;
                         hide(loading);
-                        if (!rows || rows.length === 0) { list.innerHTML = '<div class="empty-state">' + (q || cxoFilter !== 'ALL' ? 'No crypto order matches.' : 'No crypto orders yet.') + '</div>'; return; }
+                        if (!rows || rows.length === 0) { list.innerHTML = '<div class="empty-state">' + (q || cxoFilter !== 'ALL' ? 'No crypto order matches.' : (cxoKind ? 'No crypto withdrawals yet.' : 'No crypto orders yet.')) + '</div>'; return; }
                         rows.forEach(function (o) {
                             var info = cxoStatusInfo(o.status);
                             var card = document.createElement('div');
                             card.className = 'fp-card' + (info.cls ? ' ' + info.cls : '');
                             card.innerHTML =
                                 '<div class="fp-card-top"><span class="fp-code">' + escapeHtml(o.reference) + '</span><span class="fp-status ' + info.cls + '">' + escapeHtml(info.label) + '</span></div>' +
-                                '<div class="fp-card-top" style="margin-top:6px;"><span class="fp-amount">' + escapeHtml(fpMoney(o.amountMinor / 100)) + '</span><span class="fp-sub" style="margin:0;">' + escapeHtml(o.asset + ' · ' + o.chain) + '</span></div>' +
+                                '<div class="fp-card-top" style="margin-top:6px;"><span class="fp-amount">' + escapeHtml(o.kind === 'WITHDRAWAL' ? (o.amount + ' ' + o.asset) : fpMoney(o.amountMinor / 100)) + '</span><span class="fp-sub" style="margin:0;">' + escapeHtml(o.kind === 'WITHDRAWAL' ? o.chain : (o.asset + ' · ' + o.chain)) + '</span></div>' +
                                 '<div class="fp-sub">Customer: ' + escapeHtml(o.ownerName || '—') + ' · ' + escapeHtml(o.ownerEmail || '') + '</div>' +
                                 '<div class="fp-sub">' + escapeHtml(cxoOp(o.operator)) + ' · ' + escapeHtml(fpTime(o.createdAt)) + '</div>' +
                                 (o.failureReason ? '<div class="fp-reason">' + escapeHtml(o.failureReason) + '</div>' : '');
@@ -5935,13 +5918,14 @@
                 var overlay = document.getElementById('cxo-modal-overlay'), box = document.getElementById('cxo-modal');
                 box.innerHTML = '<div class="loading-state"><div class="spinner"></div>Loading…</div>';
                 overlay.classList.add('active');
-                adminApiRequest('/api/admin/crypto/' + encodeURIComponent(id)).then(renderCryptoOrder).catch(function (e) {
+                adminApiRequest(cxoBase() + '/' + encodeURIComponent(id)).then(renderCryptoOrder).catch(function (e) {
                     box.innerHTML = '<div class="error-state">' + escapeHtml(e.message || 'Could not load.') + '</div><div class="fp-actions"><button class="btn-outline" id="cxo-x">Close</button></div>';
                     document.getElementById('cxo-x').addEventListener('click', closeCryptoModal);
                 });
             }
             function renderCryptoOrder(o) {
                 var info = cxoStatusInfo(o.status);
+                if (o.kind === 'WITHDRAWAL') { renderCryptoWithdrawal(o, info); return; }
                 var h = '<div class="fp-card-top"><h3 style="margin:0;font-size:17px;">Crypto order</h3><span class="fp-status ' + info.cls + '">' + escapeHtml(info.label) + '</span></div>';
                 h += '<div class="fp-code" style="margin-top:6px;">' + escapeHtml(o.reference) + '</div>';
                 h += '<div class="fp-section-title">The order</div>' + fpRow('Amount paid', fpMoney(o.amountMinor / 100)) + fpRow('Paid with', cxoOp(o.operator) + ' ' + (o.phone || '')) +
@@ -5959,11 +5943,42 @@
                 var cb = document.getElementById('cxo-check');
                 if (cb) cb.addEventListener('click', function () {
                     cb.disabled = true; cb.textContent = 'Checking…';
-                    adminApiRequest('/api/admin/crypto/' + encodeURIComponent(o.id) + '/check', { method: 'POST', body: {} })
+                    adminApiRequest(cxoBase() + '/' + encodeURIComponent(o.id) + '/check', { method: 'POST', body: {} })
                         .then(function (v) { showToast('Checked with the provider.'); renderCryptoOrder(v); loadCryptoOrders(); })
                         .catch(function (e) { cb.disabled = false; cb.textContent = 'Check with provider'; showToast(e.message || 'Could not check.'); });
                 });
             }
+            function renderCryptoWithdrawal(o, info) {
+                var h = '<div class="fp-card-top"><h3 style="margin:0;font-size:17px;">Crypto withdrawal</h3><span class="fp-status ' + info.cls + '">' + escapeHtml(info.label) + '</span></div>';
+                h += '<div class="fp-code" style="margin-top:6px;">' + escapeHtml(o.reference) + '</div>';
+                h += '<div class="fp-section-title">The withdrawal</div>' + fpRow('Coin to send', o.amount + ' ' + o.asset) + fpRow('Network', o.chain) +
+                    fpRow('Deposit address', o.depositAddress || '—') + fpRow('Exact amount asked', o.expectedAmount || '—') +
+                    fpRow('Paid to', cxoOp(o.operator) + ' ' + (o.phone || '')) + fpRow('Account name sent', o.accountName || '—') +
+                    fpRow('Refund address', o.refundAddress || 'The sending address') + fpRow('Status', o.status) +
+                    fpRow('Created', fpTime(o.createdAt)) + fpRow('Updated', fpTime(o.updatedAt)) + (o.completedAt ? fpRow('Finished', fpTime(o.completedAt)) : '');
+                h += '<div class="fp-section-title">Provider</div>' + fpRow('Provider transaction id', o.providerTxId || '—') + fpRow('Deposit transaction', o.depositTxId || '—') +
+                    fpRow('Refund transaction', o.refundTxId || (o.status === 'FAILED' && o.depositTxId ? 'None yet. Contact HoneyCoin if it stays empty.' : '—')) +
+                    (o.failureReason ? fpRow('Reason', o.failureReason) : '');
+                h += '<div class="fp-section-title">Customer</div>' + fpRow('Name', o.ownerName) + fpRow('Email', o.ownerEmail) + fpRow('Account number', o.ownerAccount);
+                h += '<div class="fp-sub" style="margin-top:8px;">DeenWallet never holds the crypto or the money. HoneyCoin pays the customer after the coin arrives and refunds failed payouts. A refund is confirmed only when a refund transaction appears.</div>';
+                h += '<div class="fp-actions">' + (o.status === 'SUCCESSFUL' ? '' : '<button class="btn-outline" id="cxo-check">Check with provider</button>') +
+                    '<button class="btn-outline" id="cxo-x">Close window</button></div>';
+                document.getElementById('cxo-modal').innerHTML = h;
+                document.getElementById('cxo-x').addEventListener('click', closeCryptoModal);
+                var cb = document.getElementById('cxo-check');
+                if (cb) cb.addEventListener('click', function () {
+                    cb.disabled = true; cb.textContent = 'Checking…';
+                    adminApiRequest(cxoBase() + '/' + encodeURIComponent(o.id) + '/check', { method: 'POST', body: {} })
+                        .then(function (v) { showToast('Checked with the provider.'); renderCryptoOrder(v); loadCryptoOrders(); })
+                        .catch(function (e) { cb.disabled = false; cb.textContent = 'Check with provider'; showToast(e.message || 'Could not check.'); });
+                });
+            }
+            document.getElementById('cxo-kinds').addEventListener('click', function (e) {
+                var b = e.target.closest('[data-cxo-kind]'); if (!b) return;
+                cxoKind = b.getAttribute('data-cxo-kind') || '';
+                document.querySelectorAll('#cxo-kinds .kc-chip').forEach(function (x) { x.classList.toggle('on', x === b); });
+                loadCryptoOrders();
+            });
             document.getElementById('cxo-search').addEventListener('input', function () { clearTimeout(cxoTimer); cxoTimer = setTimeout(loadCryptoOrders, 350); });
             document.getElementById('cxo-refresh').addEventListener('click', loadCryptoOrders);
             document.getElementById('cxo-chips').addEventListener('click', function (e) {
@@ -6157,9 +6172,7 @@
             });
             document.getElementById('fp-modal-overlay').addEventListener('click', function (e) { if (e.target === this) closeFailedPayout(); });
 
-            // ==============================================================
             // KYC VERIFICATION (review identity documents, approve / reject)
-            // ==============================================================
             var kcFilter = 'PENDING';
             var kcCurrent = null;
             var kcLoadSeq = 0;
@@ -6381,9 +6394,7 @@
             });
             document.getElementById('kc-modal-overlay').addEventListener('click', function (e) { if (e.target === this) closeKyc(); });
 
-            // ==============================================================
             // WAEC PINS (stock, purchased-pin trace, reveal / resend)
-            // ==============================================================
             var wpPurchases = {};
             var wpRevealTimer = null;
 
@@ -6610,9 +6621,7 @@
             });
             document.getElementById('wp-modal-overlay').addEventListener('click', function (e) { if (e.target === this) wpCloseModal(); });
 
-            // ==============================================================
             // DASHBOARD
-            // ==============================================================
             // keeps the "online now" number fresh while the Home tab is on screen
             setInterval(function () {
                 if (document.hidden || !getToken()) return;
@@ -6683,9 +6692,7 @@
                     });
             }
 
-            // ==============================================================
             // WALLET
-            // ==============================================================
             var walletState = { summary: null, tab: 'activity', rows: [], next: null, pages: 0, timer: null, loading: false, options: null, admins: [], seq: 0, query: '', account: 'main' };
 
             function wFmt(minor) {
@@ -7019,9 +7026,7 @@
                 if (ov) ov.addEventListener('click', function (e) { if (e.target === ov) walletCloseSheet(n); });
             });
 
-            // ==============================================================
             // AUDIT (what every admin did; an admin only sees their own lines)
-            // ==============================================================
             var AUDIT_CATS = [['', 'All'], ['USERS', 'Users'], ['KYC', 'KYC'], ['WAEC', 'WAEC'], ['ADMINS', 'Admins'], ['WALLET', 'Wallet'], ['LINKS', 'Payment links'], ['CRYPTO', 'Crypto orders'],
                 ['MESSAGING', 'Messaging'], ['PAYOUTS', 'Payouts'], ['SECURITY', 'Security'], ['SYSTEM', 'System']];
             var auditState = { cat: '', q: '', rows: [], more: false, seq: 0, loading: false, timer: null, built: false };
@@ -7553,9 +7558,7 @@
                 });
             });
 
-            // ==============================================================
             // USERS (list)
-            // ==============================================================
             var allUsers = [];
 
             function loadUsers() {
@@ -7910,9 +7913,7 @@
                 renderUsers(filtered);
             });
 
-            // ==============================================================
             // ADMIN MESSAGING
-            // ==============================================================
             var messagingUsers = [];
             var messagingSelectedUserIds = new Set();
             var messagingPickerSnapshot = new Set();
@@ -7941,9 +7942,7 @@
                 if (backBtn) backBtn.addEventListener('click', function () { showMessagingView('hub'); });
             })();
 
-            // ==============================================================
             // EMAIL (shared support inbox: customer emails in, replies out)
-            // ==============================================================
             var mailState = { tab: 'inbox', q: '', rows: [], more: false, seq: 0, loading: false, timer: null, summary: null, openId: null,
                 replyRid: null, composeRid: null, pollTries: 0, pollTimer: null, lastSig: '' };
             var mailPicked = new Set();
@@ -8550,9 +8549,7 @@
                 });
             }
 
-            // ==============================================================
             // ADMIN NOTIFICATIONS (bell: emails sent, new KYC submissions - same notification system the customers use)
-            // ==============================================================
             var adminNotif = { unread: null, listenersOn: false, pushBusy: false, pushDone: false, sentToken: null, open: false, seen: false };
             var ADMIN_FCM_KEY = 'dw_admin_fcm_token';
             var ADMIN_PUSH_ENABLED = true;
@@ -8785,9 +8782,7 @@
                 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') notifPoll(); });
             })();
 
-            // ==============================================================
             // WHATSAPP SETTINGS
-            // ==============================================================
             function loadWhatsApp() {
                 adminApiRequest('/api/admin/support/whatsapp')
                     .then(function (data) {
@@ -8839,9 +8834,7 @@
                     });
             });
 
-            // ==============================================================
             // SUPPORT LOOKUP
-            // ==============================================================
             document.getElementById('support-lookup-btn').addEventListener('click', function () {
                 var query = document.getElementById('support-search').value.trim();
                 var result = document.getElementById('support-result');
@@ -8917,9 +8910,7 @@
                 }
             });
 
-            // ==============================================================
             // ERRORS
-            // ==============================================================
             var allErrors = [];
             var knownErrorIds = {};
             var errorSourceFilter = 'all';
@@ -9116,9 +9107,7 @@
                 });
             });
 
-            // ==============================================================
             // MODAL – Generic
-            // ==============================================================
             var modalResolve = null;
 
             function showModal(title, message, onConfirm) {
@@ -9141,9 +9130,7 @@
                 }
             });
 
-            // ==============================================================
             // ADMIN PROFILE / PIN / ADMIN MANAGEMENT / ABOUT SCREENS
-            // ==============================================================
             function openSubScreen(screenEl) {
                 closeAdminDrawer();
                 mainScreen.classList.remove('active');
@@ -9155,7 +9142,7 @@
                 screenEl.classList.add('active');
             }
 
-            // ---- Profile photos ----
+            // Profile photos
             var dwPh = { idx: null, idxAt: 0, cache: {}, busy: false, again: false, timer: null };
             (function () {
                 var st = document.createElement('style');
@@ -9466,7 +9453,7 @@
                 adminLockMethodCard(content);
                 adminPasscodeCard(content);
                 adminPasskeyCard(content);
-                adminFreezeCard(content);
+                if (isSuperAdmin()) adminFreezeCard(content);   // Emergency freeze: super admin only
                 document.getElementById('update-pin-btn').addEventListener('click', function () {
                     var newPin = document.getElementById('new-pin-input').value.trim();
                     var confirmPin = document.getElementById('confirm-pin-input').value.trim();
@@ -9622,15 +9609,14 @@
                 load();
             }
 
-            // ==============================================================
             // ADMIN MANAGEMENT (Admins / Super admins, edit details, choose what an admin can open)
-            // ==============================================================
             var AM_SECTIONS = [
                 { key: 'users', label: 'Users', sub: 'See and manage customer accounts' },
                 { key: 'kyc', label: 'KYC Verification', sub: 'Review customer ID documents' },
                 { key: 'failed-payouts', label: 'Failed Payouts', sub: 'Resend or refund failed transfers' },
                 { key: 'payment-links', label: 'Payment Links', sub: 'See customers\' payment links and close one' },
                 { key: 'crypto', label: 'Crypto Orders', sub: 'See crypto wallet requests and check their status' },
+                { key: 'send-abroad', label: 'Send Abroad', sub: 'Rates, countries, on/off switch and transfers abroad' },
                 { key: 'waec', label: 'WAEC Pins', sub: 'WAEC pin stock and sales' },
                 { key: 'wallet', label: 'Wallet', sub: 'Balance, payments in and out' },
                 { key: 'messaging', label: 'Messaging', sub: 'Email and in-app messages to customers' },
@@ -9913,9 +9899,7 @@
                 }
             }
 
-            // ==============================================================
             // AUTO LOGIN CHECK
-            // ==============================================================
             if (getToken()) {
                 try { currentAdminUser = JSON.parse(sessionStorage.getItem('deenwallet_admin_profile') || 'null'); } catch (e) { currentAdminUser = null; }
                 if (currentAdminUser) currentUserRole = currentAdminUser.role || 'ADMIN';
@@ -9942,9 +9926,7 @@
                 setInterval(checkAdminSession, 10000);
             }
 
-            // ==============================================================
             // NETWORK STATUS (mirrors the user app's banner)
-            // ==============================================================
             function isNetworkError(error) {
                 if (!error) return false;
                 if (typeof error.status !== 'undefined') return false;
@@ -9997,9 +9979,7 @@
               probe();
             })();
 
-            // ==============================================================
             // ANDROID BACK BUTTON (Capacitor only - no-ops on plain web)
-            // ==============================================================
             (function () {
                 if (!window.Capacitor || !window.Capacitor.isNativePlatform || !window.Capacitor.isNativePlatform()) return;
                 var AppPlugin = window.Capacitor.Plugins && window.Capacitor.Plugins.App;
@@ -10050,9 +10030,7 @@
                 });
             })();
 
-            // ==============================================================
             // PULL TO REFRESH
-            // ==============================================================
             window.dwOnPullToRefresh = function () {
                 var visible = Object.keys(tabContents).find(function (key) {
                     return tabContents[key] && !tabContents[key].classList.contains('hidden');

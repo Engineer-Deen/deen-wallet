@@ -46,8 +46,7 @@ public class BiometricService {
     private final UserRepository userRepository;
     private final AuthService authService;
 
-    private final Map<String, FailureState> failures = new ConcurrentHashMap<>();
-
+    /** Starts enabling biometric login: returns a challenge the phone signs with its new key. */
     @Transactional
     public ChallengeResponse createRegistrationChallenge(UUID userId) {
         User user = userRepository.findById(userId).orElseThrow(() -> new IllegalArgumentException("User not found"));
@@ -55,6 +54,10 @@ public class BiometricService {
         return createChallenge(user, null, "REGISTRATION");
     }
 
+    /**
+     * Saves the phone's public key after it signs the registration challenge.
+     * A credential id can belong to one account only.
+     */
     @Transactional
     public RegistrationResponse register(UUID userId, RegistrationRequest request) {
         User user = userRepository.findById(userId).orElseThrow(() -> new IllegalArgumentException("User not found"));
@@ -106,6 +109,7 @@ public class BiometricService {
         return new RegistrationResponse(credential.getId(), credential.getCredentialId(), credential.getDeviceName(), describe(user));
     }
 
+    /** Issues a login challenge for an active credential, after checking it belongs to the chosen account. */
     @Transactional
     public ChallengeResponse createLoginChallenge(LoginChallengeRequest request) {
         String credentialId = request.credentialId();
@@ -141,12 +145,15 @@ public class BiometricService {
             throw e;
         }
 
-        failures.remove(request.credentialId());
+        credential.setFailedAttempts(0);
+        credential.setFirstFailedAt(null);
+        credential.setBlockedUntil(null);
         credential.setLastUsedAt(Instant.now());
         credentialRepository.save(credential);
         return authService.issueLoginResponse(user);
     }
 
+    /** Disables one of the customer's own credentials. */
     @Transactional
     public void revoke(UUID userId, UUID credentialId) {
         BiometricCredential credential = credentialRepository.findByIdAndUserId(credentialId, userId)
@@ -161,8 +168,6 @@ public class BiometricService {
                 .toList();
     }
 
-    // ------------------------------------------------------------------
-
     private ChallengeResponse createChallenge(User user, String credentialId, String purpose) {
         byte[] bytes = new byte[32];
         new java.security.SecureRandom().nextBytes(bytes);
@@ -173,6 +178,7 @@ public class BiometricService {
         return new ChallengeResponse(challenge, CHALLENGE_LIFETIME.toSeconds(), describe(user));
     }
 
+    /** Marks a matching, unexpired challenge as used so it can never be replayed. */
     private BiometricChallenge consumeChallenge(String rawChallenge, String purpose) {
         BiometricChallenge challenge = challengeRepository.findByChallengeAndUsedFalse(rawChallenge)
                 .orElseThrow(() -> new IllegalArgumentException("Invalid or expired biometric challenge"));
@@ -184,6 +190,7 @@ public class BiometricService {
         return challenge;
     }
 
+    /** Checks an ECDSA (SHA-256) signature over the challenge text; keys and signatures are URL-safe Base64. */
     private void verifySignature(String publicKeyBase64, String signatureBase64, String challenge) {
         try {
             byte[] keyBytes = Base64.getUrlDecoder().decode(publicKeyBase64);
@@ -214,39 +221,31 @@ public class BiometricService {
         if (!user.isEmailVerified()) throw new IllegalStateException("Please verify your email before logging in.");
     }
 
+    /** Rejects the request while the credential is temporarily blocked after repeated failures. */
     private void ensureNotBlocked(String credentialId) {
         if (credentialId == null) return;
-        FailureState state = failures.get(credentialId);
-        if (state == null) return;
-        synchronized (state) {
-            if (state.blockedUntil != null && state.blockedUntil.isAfter(Instant.now())) {
+        credentialRepository.findByCredentialId(credentialId).ifPresent(c -> {
+            if (c.getBlockedUntil() != null && c.getBlockedUntil().isAfter(Instant.now())) {
                 throw new AuthService.UserLoginRateLimitedException(
                         "Too many biometric attempts. Please wait a few minutes or log in with your password.",
-                        state.blockedUntil);
+                        c.getBlockedUntil());
             }
-        }
+        });
     }
 
+    /** Counts a failed proof inside the time window and blocks the credential when the limit is reached. The counters live in the database, so a restart does not reset them. */
     private void recordFailure(String credentialId) {
         if (credentialId == null) return;
-        FailureState state = failures.computeIfAbsent(credentialId, k -> new FailureState());
-        synchronized (state) {
-            Instant now = Instant.now();
-            while (!state.times.isEmpty() && state.times.peekFirst().isBefore(now.minus(FAILURE_WINDOW))) {
-                state.times.pollFirst();
-            }
-            state.times.addLast(now);
-            if (state.times.size() >= MAX_FAILED_ATTEMPTS) {
-                state.blockedUntil = now.plus(BLOCK_DURATION);
-                state.times.clear();
-            }
-        }
+        Instant now = Instant.now();
+        credentialRepository.countFailure(credentialId, now.minus(FAILURE_WINDOW), now);
+        credentialRepository.blockIfTooMany(credentialId, MAX_FAILED_ATTEMPTS, now.plus(BLOCK_DURATION));
     }
 
     private AccountInfo describe(User user) {
         return new AccountInfo(user.getId(), user.getFirstName(), maskEmail(user.getEmail()), user.getAccountNumber());
     }
 
+    /** Keeps only the first letter and the domain, for example "a***@example.com". */
     static String maskEmail(String email) {
         if (email == null) return "";
         int at = email.indexOf('@');
@@ -257,11 +256,6 @@ public class BiometricService {
     private String normalizeDeviceName(String name) {
         if (name == null || name.isBlank()) return "Android device";
         return name.trim().substring(0, Math.min(name.trim().length(), 150));
-    }
-
-    private static final class FailureState {
-        final Deque<Instant> times = new ArrayDeque<>();
-        Instant blockedUntil;
     }
 
     public record AccountInfo(UUID id, String firstName, String maskedEmail, String accountNumber) {}

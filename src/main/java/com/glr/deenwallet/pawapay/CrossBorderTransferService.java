@@ -61,6 +61,8 @@ public class CrossBorderTransferService {
     private final KycCrypto crypto;
     private final PlatformTransactionManager txManager;
     private final CrossBorderNotifier notifier;
+    private final com.glr.deenwallet.userwallet.UserWalletService wallet;
+    private final com.glr.deenwallet.userwallet.WalletSweepService sweeps;
     private final ObjectMapper mapper = new ObjectMapper();
 
     private TransactionTemplate tt;
@@ -69,8 +71,6 @@ public class CrossBorderTransferService {
         if (tt == null) tt = new TransactionTemplate(txManager);
         return tt;
     }
-
-    // =============================================================== start
 
     /**
      * What the caller provides. The amounts are the QUOTE: they must come from the server's own pricing, never from the
@@ -89,11 +89,38 @@ public class CrossBorderTransferService {
         return start(c, null);
     }
 
+    /**
+     * Starts a transfer paid by an Orange Money deposit. The transfer is saved before pawaPay is called. A repeated
+     * clientRequestId from the same user returns the transfer already created instead of making a second one.
+     */
     public CrossBorderTransfer start(StartCommand c, UUID clientRequestId) {
         if (!props.enabled()) throw new IllegalStateException("International transfers are not available yet.");
         if (!crypto.isConfigured()) throw new IllegalStateException("International transfers are temporarily unavailable.");
         validate(c);
 
+        CrossBorderTransfer t = build(c, clientRequestId);
+        try {
+            repo.save(t);   // saved BEFORE the first call to pawaPay
+        } catch (org.springframework.dao.DataIntegrityViolationException dup) {
+            if (clientRequestId != null) {   // the same request arrived twice at once: use the first one
+                Optional<CrossBorderTransfer> same = repo.findByUserIdAndClientRequestId(c.userId(), clientRequestId);
+                if (same.isPresent()) return same.get();
+            }
+            throw dup;
+        }
+
+        return advance(t.getId());
+    }
+
+    /** The payer marker of a transfer paid from the customer's DeenWallet balance (no deposit and no Orange Money prompt). */
+    public static final String WALLET_PAYER = "WALLET";
+
+    /** True when the customer paid from the DeenWallet balance, so there is no pawaPay deposit to refund. */
+    public static boolean paidFromWallet(CrossBorderTransfer t) {
+        return WALLET_PAYER.equals(t.getPayerProvider());
+    }
+
+    private CrossBorderTransfer build(StartCommand c, UUID clientRequestId) {
         ObjectNode stored = mapper.createObjectNode();
         stored.set("senderDetails", c.senderDetails());
         stored.put("purposeOfFunds", c.purposeOfFunds());
@@ -121,16 +148,43 @@ public class CrossBorderTransferService {
         t.setRefundId(UUID.randomUUID());
         t.setSenderEnc(crypto.encryptText(stored.toString(), "xb:" + t.getId()));
         t.setClientRequestId(clientRequestId);
+        return t;
+    }
+
+    /**
+     * Starts a transfer paid from the customer's DeenWallet balance. The balance is debited and the transfer is saved as
+     * already collected in ONE database transaction, so money is never taken without a transfer, and a transfer is never
+     * made without payment. A failed transfer is returned to the balance (see driveRefund). Wallet amounts are in minor
+     * units (100 = SLE 1.00); the transfer amounts are in SLE.
+     */
+    public CrossBorderTransfer startFromWallet(StartCommand c, UUID clientRequestId) {
+        if (!props.enabled()) throw new IllegalStateException("International transfers are not available yet.");
+        if (!crypto.isConfigured()) throw new IllegalStateException("International transfers are temporarily unavailable.");
+        validate(c);
+        require(WALLET_PAYER.equals(c.payerProvider()), "Invalid payer.");
+        final CrossBorderTransfer t = build(c, clientRequestId);
+        t.setStatus(CrossBorderStatus.COLLECTED);
+        t.setDepositStatus("WALLET");
+        final long totalMinor = paid(t).movePointRight(2).longValueExact();
+        final long feeMinor = t.getFeeAmount().movePointRight(2).longValueExact();
+        final String note = "Send abroad to " + t.getRecipientFirstName() + " " + t.getRecipientLastName();
         try {
-            repo.save(t);   // saved BEFORE the first call to pawaPay
+            Boolean ok = tt().execute(s -> {
+                if (!wallet.debitForTransaction(c.userId(), t.getId(), totalMinor, feeMinor, note)) return false;
+                repo.saveAndFlush(t);
+                return true;
+            });
+            if (!Boolean.TRUE.equals(ok)) {
+                throw new IllegalStateException("Your DeenWallet balance is too low for this. Please add money first.");
+            }
         } catch (org.springframework.dao.DataIntegrityViolationException dup) {
-            if (clientRequestId != null) {   // the same request arrived twice at once: use the first one
+            if (clientRequestId != null) {   // the same request arrived twice at once: use the first one (this attempt took nothing)
                 Optional<CrossBorderTransfer> same = repo.findByUserIdAndClientRequestId(c.userId(), clientRequestId);
                 if (same.isPresent()) return same.get();
             }
             throw dup;
         }
-
+        wallet.notifySpend(c.userId(), totalMinor, note);
         return advance(t.getId());
     }
 
@@ -169,8 +223,6 @@ public class CrossBorderTransferService {
         if (!ok) throw new IllegalArgumentException(message);
     }
 
-    // =============================================================== the state machine
-
     /** Moves one transfer as far as it can right now. Safe to call any number of times, from callbacks and from the job. */
     public CrossBorderTransfer advance(UUID id) {
         for (int step = 0; step < 4; step++) {   // a few steps in one go (collected -> remitting), never an endless loop
@@ -195,6 +247,7 @@ public class CrossBorderTransferService {
         return repo.findById(id).orElseThrow();
     }
 
+    /** Asks pawaPay to collect the sender's payment. A temporary problem is retried a few times; a refusal ends the transfer. */
     private void startDeposit(CrossBorderTransfer t) {
         PawaPayResponse r = client.initiateDeposit(t.getDepositId(), t.getPayerProvider(), t.getPayerPhone(),
                 amount(paid(t)), t.getSendCurrency(), t.getId().toString(), "DeenWallet Transfer");
@@ -241,6 +294,7 @@ public class CrossBorderTransferService {
         }
     }
 
+    /** Asks pawaPay to pay the recipient. If it cannot be done, the sender is refunded. */
     private void sendRemittance(CrossBorderTransfer t) {
         PawaPayResponse r = client.initiateRemittance(buildRemittance(t));
         if (r.accepted()) {
@@ -282,6 +336,9 @@ public class CrossBorderTransferService {
                 x.setRemittanceStatus(s);
                 x.setRemittanceProviderTxnId(txn);
                 x.setCompletedAt(Instant.now());
+                if (paidFromWallet(x)) {   // delivered: what the sender paid leaves the customers' wallet account (same database transaction)
+                    sweeps.accrue("xb-" + x.getId(), com.glr.deenwallet.userwallet.WalletSweepService.MAIN, paid(x).movePointRight(2).longValueExact(), "Transfer abroad");
+                }
             });
             case "FAILED" -> apply(t.getId(), EnumSet.of(CrossBorderStatus.REMITTING), x -> {
                 x.setRemittanceStatus(s);
@@ -291,7 +348,21 @@ public class CrossBorderTransferService {
         }
     }
 
+    /** A transfer paid from the balance is refunded to the balance, in the same database transaction that marks it refunded. */
+    private void refundToWallet(CrossBorderTransfer t) {
+        final long totalMinor = paid(t).movePointRight(2).longValueExact();
+        apply(t.getId(), EnumSet.of(CrossBorderStatus.REFUNDING), x -> {
+            wallet.refundForTransaction(x.getUserId(), x.getId(), totalMinor,
+                    "Refund: send abroad to " + x.getRecipientFirstName() + " " + x.getRecipientLastName());
+            x.setStatus(CrossBorderStatus.REFUNDED);
+            x.setRefundStatus("COMPLETED");
+            x.setCompletedAt(Instant.now());
+        });
+    }
+
+    /** Starts and follows the refund of a failed transfer. If it cannot be completed, the transfer goes to REVIEW for an admin. */
     private void driveRefund(CrossBorderTransfer t) {
+        if (paidFromWallet(t)) { refundToWallet(t); return; }
         if (t.getRefundStatus() == null) {
             PawaPayResponse r = client.initiateRefund(t.getRefundId(), t.getDepositId(), amount(paid(t)), t.getSendCurrency());
             if (r.accepted()) {
@@ -327,8 +398,6 @@ public class CrossBorderTransferService {
             default -> apply(t.getId(), EnumSet.of(CrossBorderStatus.REFUNDING), x -> x.setRefundStatus(s));
         }
     }
-
-    // =============================================================== helpers
 
     /** Everything the sender paid: the amount sent plus our fee. A refund gives all of it back. */
     private static BigDecimal paid(CrossBorderTransfer t) {
@@ -424,8 +493,6 @@ public class CrossBorderTransferService {
         return b;
     }
 
-    // =============================================================== callbacks + background check
-
     /** A callback only says "look at this one": the real status is read from pawaPay by advance(). */
     public void onCallback(String kind, UUID resourceId, String claimedStatus, String eventKey) {
         if (!events.existsByEventKey(eventKey)) {
@@ -463,8 +530,7 @@ public class CrossBorderTransferService {
         }
     }
 
-    // =============================================================== read
-
+    /** The fields the apps and the admin page show for a transfer. Sender details are never included. */
     public Map<String, Object> view(CrossBorderTransfer t) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", t.getId());

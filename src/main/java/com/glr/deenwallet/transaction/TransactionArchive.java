@@ -11,9 +11,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Same shape as {@link Transaction}. A row here means the original transaction was
- * moved out of the hot `transactions` table because it is old and in a final state -
- * nothing is deleted, see TransactionArchiveJob and the RUNBOOK for the retention policy.
+ * Archived copy of a {@link Transaction}, with the same fields plus archivedAt. A transaction is moved here from the
+ * main transactions table when it is old and in a final state; nothing is deleted. Amounts are in minor units.
+ * See TransactionArchiveJob and the RUNBOOK for the retention policy.
  */
 @Entity
 @Table(name = "transactions_archive")

@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
 
+/** Creates the unique 9-digit account number given to each customer. */
 @Component
 public class AccountNumberGenerator {
 

@@ -90,7 +90,7 @@
         <div class="brand-name">DeenWallet Transfer</div>
         <h1>Recover your PIN securely.</h1>
         <p>We will verify your registered email with a one-time six-digit code before allowing you to choose a new four-digit PIN.</p>
-        <div class="security">🔒 Your recovery code is short-lived and can only be used once.</div>
+        <div class="security">Your recovery code is short-lived and can only be used once.</div>
     </section>
 
     <section class="form-panel">
@@ -106,6 +106,7 @@
                         <label for="email">Email address</label>
                         <input id="email" type="email" autocomplete="email" placeholder="Enter your registered email" required>
                     </div>
+                    <div id="email-human" data-human-check></div>
                     <div id="email-message" class="message" role="alert"></div>
                     <button class="primary" id="email-btn" type="submit">Send verification code</button>
                 </form>
@@ -157,6 +158,7 @@
     </section>
 </main>
 
+<script src="human-check.js"></script>
 <script>
     (function () {
         'use strict';
@@ -266,7 +268,7 @@
             try {
                 await api('/api/auth/forgot-pin', {
                     method: 'POST',
-                    body: { email: email }
+                    body: { email: email, turnstileToken: DWHuman.token('email-human') }
                 });
 
                 submittedEmail = email;

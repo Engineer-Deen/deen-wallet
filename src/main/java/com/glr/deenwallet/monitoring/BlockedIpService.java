@@ -16,7 +16,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
-/** The list of addresses an admin blocked. The check on each request is a plain in-memory lookup. */
+/**
+ * The list of IP addresses an admin blocked, stored in blocked_ips. The list is reloaded into memory every minute
+ * and after each change, so the per-request check never touches the database. Also keeps the "dismissed" list
+ * that hides addresses from the Metrics attack lists.
+ */
 @Service
 public class BlockedIpService {
 
@@ -31,12 +35,14 @@ public class BlockedIpService {
     @PersistenceContext
     private EntityManager em;
 
+    /** True while the address has an active block (permanent, or not yet expired). */
     public boolean isBlocked(String ip) {
         if (ip == null) return false;
         Long until = blocked.get(ip);
         return until != null && System.currentTimeMillis() < until;
     }
 
+    /** Counts a request refused because of a block. Counters live in memory only and are cleared when there are too many addresses. */
     public void countHit(String ip) {
         if (hits.size() > 20_000) hits.clear();
         hits.computeIfAbsent(ip, k -> new AtomicLong()).incrementAndGet();
@@ -69,6 +75,7 @@ public class BlockedIpService {
             "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
             "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32"};
 
+    /** True when the address lies inside one of the Cloudflare ranges above (IPv4 or IPv6 prefix match). */
     public static boolean isCloudflare(String ip) {
         try {
             byte[] a = InetAddress.getByName(ip).getAddress();
@@ -111,6 +118,10 @@ public class BlockedIpService {
         return null;
     }
 
+    /**
+     * Blocks up to 200 addresses. {@code hours} null means permanent; otherwise 1 to 8760 hours (one year).
+     * Addresses that fail {@link #refusal} are skipped and returned with the reason.
+     */
     @Transactional
     public Map<String, Object> block(List<String> ips, Integer hours, String reason, String by, String yourIp) {
         int done = 0;
@@ -146,6 +157,7 @@ public class BlockedIpService {
         return out;
     }
 
+    /** Removes blocks (and any dismissal) for the given addresses. Returns how many blocks were removed. */
     @Transactional
     public int unblock(List<String> ips) {
         int n = 0;
@@ -158,6 +170,7 @@ public class BlockedIpService {
         return n;
     }
 
+    /** Hides the address from the Metrics attack lists and deletes its recorded security events. */
     private void dismissOne(String ip) {
         em.createNativeQuery("INSERT INTO dismissed_ips (ip) VALUES (?1) ON CONFLICT (ip) DO UPDATE SET created_at = now()").setParameter(1, ip).executeUpdate();
         em.createNativeQuery("DELETE FROM security_events WHERE ip = ?1").setParameter(1, ip).executeUpdate();
@@ -177,6 +190,7 @@ public class BlockedIpService {
 
     @SuppressWarnings("unchecked")
     @Transactional(readOnly = true)
+    /** Addresses dismissed in the last 30 days. */
     public java.util.Set<String> dismissedSet() {
         java.util.Set<String> out = new java.util.HashSet<>();
         try {
@@ -185,6 +199,7 @@ public class BlockedIpService {
         return out;
     }
 
+    /** Nightly: forgets dismissals older than 30 days. */
     @Scheduled(cron = "0 40 3 * * *")
     @Transactional
     public void cleanup() {
@@ -193,6 +208,7 @@ public class BlockedIpService {
 
     @SuppressWarnings("unchecked")
     @Transactional(readOnly = true)
+    /** Active blocks for the admin screen, newest first (at most 500), with the number of refused requests since startup. */
     public List<Map<String, Object>> list() {
         List<Map<String, Object>> out = new ArrayList<>();
         try {

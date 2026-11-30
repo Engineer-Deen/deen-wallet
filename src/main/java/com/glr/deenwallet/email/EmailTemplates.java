@@ -1,5 +1,6 @@
 package com.glr.deenwallet.email;
 
+/** Builds the HTML bodies of the emails DeenWallet sends to customers and admins (verification code, welcome, account status, password reset, receipts, failed payouts, refunds, KYC decisions). */
 final class EmailTemplates {
 
     private static final String BRAND_COLOR = "#0F766E";
@@ -29,7 +30,7 @@ final class EmailTemplates {
         return wrap("Verify your request", body);
     }
 
-    // Backward-compatible overload for any existing callers that still use the original signature.
+    /** Welcome email using the default feedback address. */
     static String welcomeEmail(String firstName, String accountNumber) {
         return welcomeEmail(firstName, accountNumber, "ceofeedback@deenwallapp.com");
     }
@@ -37,7 +38,7 @@ final class EmailTemplates {
     static String welcomeEmail(String firstName, String accountNumber, String feedbackEmail) {
         String body = """
             <div>
-                <h2 style="margin: 0 0 16px 0; color: %1$s; font-size: 22px; font-weight: 700;">Welcome to DeenWallet Transfer, %2$s 👋</h2>
+                <h2 style="margin: 0 0 16px 0; color: %1$s; font-size: 22px; font-weight: 700;">Welcome to DeenWallet Transfer, %2$s</h2>
                 <p style="margin: 0 0 16px 0; color: %3$s; font-size: 15px; line-height: 1.6;">
                     Your email is verified and your account is now active. You're all set to start sending and converting money between mobile money providers — fast, secure, and without the usual back-and-forth.
                 </p>
@@ -50,11 +51,11 @@ final class EmailTemplates {
                         <td style="padding: 0 0 12px 0; color: %3$s; font-size: 14px; line-height: 1.5;">Convert instantly between Orange Money and Africell, with no need for either side to switch networks.</td>
                     </tr>
                     <tr>
-                        <td style="padding: 0 0 12px 0; color: %3$s; font-size: 14px; line-height: 1.5; vertical-align: top;">🔒</td>
+                        <td style="padding: 0 0 12px 0; color: %3$s; font-size: 14px; line-height: 1.5; vertical-align: top;">&bull;</td>
                         <td style="padding: 0 0 12px 0; color: %3$s; font-size: 14px; line-height: 1.5;">Every transfer is protected with PIN confirmation and a traceable reference code.</td>
                     </tr>
                     <tr>
-                        <td style="padding: 0; color: %3$s; font-size: 14px; line-height: 1.5; vertical-align: top;">👥</td>
+                        <td style="padding: 0; color: %3$s; font-size: 14px; line-height: 1.5; vertical-align: top;">&bull;</td>
                         <td style="padding: 0; color: %3$s; font-size: 14px; line-height: 1.5;">Save the people you send to often, so your next transfer takes seconds.</td>
                     </tr>
                 </table>
@@ -131,7 +132,7 @@ final class EmailTemplates {
                 </p>
 
                 <p style="margin: 0 0 16px 0; color: %2$s; font-size: 15px; line-height: 1.6;">
-                    Good news — your DeenWallet Transfer account has been reactivated and is in good standing.
+                    Your DeenWallet Transfer account has been reactivated and is in good standing.
                 </p>
 
                 <p style="margin: 0 0 24px 0; color: %2$s; font-size: 15px; line-height: 1.6;">
@@ -318,7 +319,7 @@ final class EmailTemplates {
         String body = """
             <div>
                 <div style="text-align: center; margin-bottom: 24px;">
-                    <h2 style="margin: 0; color: %1$s; font-size: 22px; font-weight: 700;">Transfer complete ✅</h2>
+                    <h2 style="margin: 0; color: %1$s; font-size: 22px; font-weight: 700;">Transfer complete</h2>
                     <p style="margin: 6px 0 0 0; color: %2$s; font-size: 14px;">
                         Reference: <span style="font-family: monospace; font-weight: 600; background: #F0FDFA; padding: 2px 8px; border-radius: 4px;">%3$s</span>
                     </p>
@@ -406,12 +407,12 @@ final class EmailTemplates {
         return wrap("Transfer not completed", body);
     }
 
-    // ---------------- Failed payout / refund emails ----------------
     static String payoutFailedEmail(String transactionCode, String amount, String totalCharged,
                                     String recipientLabel, String reason, String payerPhone) {
         // BANK / CARDIN are the markers of Withdraw from Bank / Card (money came from a bank account or card, not a phone number).
         String payerRef = "BANK".equals(payerPhone) ? "your bank account"
                 : "CARDIN".equals(payerPhone) ? "your card"
+                : payerPhone == null || payerPhone.startsWith("ANY") ? "the number you paid from"
                 : "the number you paid from (" + maskTail(payerPhone) + ")";
         String body = """
             <div>
@@ -444,7 +445,7 @@ final class EmailTemplates {
         String body = """
             <div>
                 <div style="text-align: center; margin-bottom: 24px;">
-                    <h2 style="margin: 0; color: %1$s; font-size: 22px; font-weight: 700;">You received a payment ✅</h2>
+                    <h2 style="margin: 0; color: %1$s; font-size: 22px; font-weight: 700;">You received a payment</h2>
                     <p style="margin: 6px 0 0 0; color: %2$s; font-size: 14px;">
                         Reference: <span style="font-family: monospace; font-weight: 600; background: #F0FDFA; padding: 2px 8px; border-radius: 4px;">%3$s</span>
                     </p>
@@ -509,6 +510,31 @@ final class EmailTemplates {
         return wrap("Refund sent", body);
     }
 
+    /** A movement on the customer's DeenWallet balance (money added, paid from the balance, refunded). Detail and balance are optional. */
+    static String walletActivityEmail(String headline, String lead, String amount, String detail, String balance) {
+        StringBuilder rows = new StringBuilder(row("Amount", "SLE " + escape(amount)));
+        if (detail != null && !detail.isBlank()) rows.append(row("Details", escape(detail)));
+        if (balance != null && !balance.isBlank()) rows.append(row("DeenWallet balance", "SLE " + escape(balance)));
+        String body = """
+            <div>
+                <div style="text-align: center; margin-bottom: 24px;">
+                    <h2 style="margin: 0; color: %1$s; font-size: 22px; font-weight: 700;">%2$s</h2>
+                </div>
+
+                <div style="border: 1px solid %3$s; border-radius: 12px; overflow: hidden; margin-bottom: 24px;">
+                    <table cellpadding="0" cellspacing="0" style="width: 100%%; border-collapse: collapse;">
+                        %4$s
+                    </table>
+                </div>
+
+                <p style="margin: 0; color: %5$s; font-size: 13px; line-height: 1.5; text-align: center;">
+                    %6$s If you do not recognise this, please contact support right away. Thank you for using DeenWallet Transfer.
+                </p>
+            </div>
+            """.formatted(TEXT_COLOR, escape(headline), BORDER_COLOR, rows.toString(), MUTED_COLOR, escape(lead));
+        return wrap(headline, body);
+    }
+
     static String crossBorderEmail(String reference, String headline, String lead, String sentTo,
                                    String amountSent, String totalPaid, String recipientGets) {
         StringBuilder rows = new StringBuilder();
@@ -535,8 +561,8 @@ final class EmailTemplates {
             case "APPROVED" -> {
                 title = "Identity verified";
                 color = BRAND_COLOR;
-                lead = "Good news: your identity has been verified. Your daily transaction limit is now <strong>SLE "
-                        + escape(dailyLimit) + "</strong> for all services except WAEC result pins.";
+                lead = "Your identity has been verified. Your daily transaction limit is now <strong>SLE "
+                        + escape(dailyLimit) + "</strong> for all services.";
             }
             case "REVOKED" -> {
                 title = "Verification withdrawn";
@@ -588,7 +614,7 @@ final class EmailTemplates {
         String body = """
             <div>
                 <div style="text-align: center; margin-bottom: 24px;">
-                    <h2 style="margin: 0; color: %1$s; font-size: 22px; font-weight: 700;">WAEC Result Pin purchase successful ✅</h2>
+                    <h2 style="margin: 0; color: %1$s; font-size: 22px; font-weight: 700;">WAEC Result Pin purchase successful</h2>
                     <p style="margin: 6px 0 0 0; color: %2$s; font-size: 14px;">
                         Trans. ID: <span style="font-family: monospace; font-weight: 600; background: #F0FDFA; padding: 2px 8px; border-radius: 4px;">%3$s</span>
                     </p>

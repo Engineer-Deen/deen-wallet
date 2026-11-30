@@ -22,6 +22,7 @@ public class WalletReconcileJob {
         this.wallet = wallet;
     }
 
+    /** Each step is isolated, so one failing item never stops the others. */
     @Scheduled(fixedDelay = 30_000, initialDelay = 60_000)
     public void run() {
         try {

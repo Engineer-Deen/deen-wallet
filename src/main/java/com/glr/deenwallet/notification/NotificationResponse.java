@@ -3,6 +3,7 @@ package com.glr.deenwallet.notification;
 import java.time.Instant;
 import java.util.UUID;
 
+/** A notification as returned to the app. The transaction fields are null when it is not about a transaction. */
 public record NotificationResponse(
         UUID id,
         String type,

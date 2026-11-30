@@ -11,7 +11,7 @@ import java.time.Instant;
 /**
  * Pays back money that was collected but could not be delivered. Safe to run repeatedly:
  * the refund uses a fixed idempotency key (refund-{transactionId}), so retries never double-refund.
- * NOTE: runs on every app instance. If you ever run more than one instance, add ShedLock.
+ * Note: this runs on every app instance, so running more than one instance would need a scheduler lock such as ShedLock.
  */
 @Slf4j
 @Component

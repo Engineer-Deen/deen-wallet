@@ -7,6 +7,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
+/** Entry point of the DeenWallet API. Scheduling is enabled for the app's background jobs. */
 @SpringBootApplication
 @EnableConfigurationProperties({MonimeProperties.class, PawaPayProperties.class})
 @EnableScheduling

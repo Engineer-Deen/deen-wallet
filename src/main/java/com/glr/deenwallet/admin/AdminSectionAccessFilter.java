@@ -55,6 +55,7 @@ public class AdminSectionAccessFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
+    /** Returns the signed-in user, or null if there is none or the lookup fails. */
     private User currentUser() {
         try {
             Authentication a = SecurityContextHolder.getContext().getAuthentication();

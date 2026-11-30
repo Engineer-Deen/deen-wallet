@@ -21,6 +21,7 @@ public class AuditMirrorJob {
         this.audit = audit;
     }
 
+    /** Runs every 5 minutes (first run after 90 seconds). A failure in one step does not stop the other. */
     @Scheduled(fixedDelay = 300_000, initialDelay = 90_000)
     public void run() {
         try {

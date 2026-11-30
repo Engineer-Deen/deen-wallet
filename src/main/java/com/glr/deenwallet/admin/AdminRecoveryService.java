@@ -71,7 +71,7 @@ public class AdminRecoveryService {
     /** Per-email request log. Keyed by the typed email whether or not it exists, so it leaks nothing. */
     private final Map<String, Deque<Instant>> requestLog = new ConcurrentHashMap<>();
 
-    // ------------------------------------------------------------------ password
+    // Password reset
 
     @Transactional
     public void requestPasswordReset(String email) {
@@ -118,8 +118,8 @@ public class AdminRecoveryService {
 
         admin.setPasswordHash(passwordEncoder.encode(newPassword));
 
-        // The emailed link proves ownership, like the existing recovery code. Clear the sign-in protection
-        // ONLY if wrong passwords caused it; a lock placed by a super admin on purpose must survive.
+        // The emailed link proves ownership, like the recovery code. Clear the sign-in protection
+        // only if wrong passwords caused it; a lock placed by a super admin on purpose must survive.
         boolean lockedByFailures = admin.getLoginFailedAttempts() >= LOCKOUT_FAILURES;
         admin.setLoginFailedAttempts(0);
         admin.setLoginLockedUntil(null);
@@ -140,7 +140,7 @@ public class AdminRecoveryService {
         log.info("Admin password reset completed");
     }
 
-    // ------------------------------------------------------------------ PIN
+    // PIN reset
 
     @Transactional
     public void requestPinReset(String email) {
@@ -226,7 +226,7 @@ public class AdminRecoveryService {
         log.info("Admin PIN recovery completed");
     }
 
-    // ------------------------------------------------------------------ housekeeping
+    // Housekeeping
 
     @Scheduled(fixedDelay = 900_000, initialDelay = 300_000)
     public void cleanup() {
@@ -240,14 +240,14 @@ public class AdminRecoveryService {
                     return e.getValue().isEmpty();
                 }
             });
-            if (requestLog.size() > 50_000) requestLog.clear();   // emergency brake against key flooding
+            if (requestLog.size() > 50_000) requestLog.clear();   // safety limit against flooding with made-up emails
             pinChallenges.deleteOlderThan(now.minus(Duration.ofDays(2)));
         } catch (Exception e) {
             log.warn("Admin recovery cleanup failed: {}", e.toString());
         }
     }
 
-    // ------------------------------------------------------------------ helpers
+    // Helpers
 
     private Optional<User> findAdmin(String email) {
         return userRepository.findByEmailAndRole(email, "SUPER_ADMIN")

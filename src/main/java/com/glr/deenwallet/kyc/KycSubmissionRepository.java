@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Queries for KYC submissions: a customer's open submission, the admin review queue and duplicate-document checks. */
 public interface KycSubmissionRepository extends JpaRepository<KycSubmission, UUID> {
 
     /** The customer's current DRAFT or PENDING submission (at most one: unique index). */

@@ -38,6 +38,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class MailboxImap {
 
     private static final Logger log = LoggerFactory.getLogger(MailboxImap.class);
+    // Limits: how many emails to load on the very first run, how many per check, and caps on stored text and bytes read per part.
     private static final int FIRST_RUN_MESSAGES = 200;
     private static final int PER_POLL = 100;
     private static final int MAX_TEXT = 60_000;
@@ -64,6 +65,7 @@ public class MailboxImap {
         this.alerts = alerts;
     }
 
+    /** True when the inbox user and password are set in the server environment. */
     public boolean configured() {
         return user != null && !user.isBlank() && password != null && !password.isBlank();
     }
@@ -118,6 +120,10 @@ public class MailboxImap {
         }
     }
 
+    /**
+     * One pass over the inbox. Remembers the last UID read (and the folder's UID validity) so only newer emails are fetched next time.
+     * Returns how many emails were stored. Admins are notified about new mail, but never about the backlog of a first run.
+     */
     private int doPoll() throws Exception {
         Properties props = new Properties();
         props.put("mail.imaps.ssl.enable", "true");
@@ -194,6 +200,7 @@ public class MailboxImap {
         }
     }
 
+    /** Turns one email into the plain-text record that is stored. Replies go to Reply-To when present, otherwise From. */
     private MailboxService.Incoming read(Message m, long uid) throws Exception {
         String[] ids = m.getHeader("Message-ID");
         String rfcId = ids == null || ids.length == 0 ? null : ids[0].trim();
@@ -207,6 +214,7 @@ public class MailboxImap {
         }
         java.util.Date sent = m.getSentDate() != null ? m.getSentDate() : m.getReceivedDate();
         Instant at = sent == null ? Instant.now() : sent.toInstant();
+        // a sent date more than a day in the future is not trusted
         if (at.isAfter(Instant.now().plus(1, ChronoUnit.DAYS))) at = Instant.now();
         String subject = m.getSubject();
 
@@ -270,6 +278,7 @@ public class MailboxImap {
         }
     }
 
+    /** Rough HTML-to-text conversion, used only when an email has no plain-text part. */
     static String htmlToText(String html) {
         String s = html == null ? "" : html;
         s = s.replaceAll("(?is)<(script|style|head)[^>]*>.*?</\\1>", " ");

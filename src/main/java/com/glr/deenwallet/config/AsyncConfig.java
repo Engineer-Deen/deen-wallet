@@ -7,6 +7,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.util.concurrent.Executor;
 
+/** Enables @Async and defines the small thread pool used to send emails without blocking requests. */
 @Configuration
 @EnableAsync
 public class AsyncConfig {

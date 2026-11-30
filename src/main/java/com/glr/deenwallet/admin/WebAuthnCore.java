@@ -25,9 +25,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/*
- Minimal WebAuthn (passkey) verification that uses only the JDK and Jackson, so it needs no extra library.
- Supports ES256 (-7) and RS256 (-257), attestation is not checked ("none"): the proof is the signature at every login.
+/**
+ * Minimal WebAuthn (passkey) verification that uses only the JDK and Jackson, so it needs no extra library.
+ * Supports ES256 (-7) and RS256 (-257). Attestation is not checked ("none"): the proof is the signature at every login.
  */
 final class WebAuthnCore {
 
@@ -51,8 +51,6 @@ final class WebAuthnCore {
             throw new IllegalArgumentException("Invalid passkey data");
         }
     }
-
-    // ---------------------------------------------------------------- registration
 
     static Registered verifyRegistration(String clientDataB64, String attestationObjectB64, byte[] expectedChallenge,
                                          String rpId, Set<String> origins) {
@@ -94,8 +92,6 @@ final class WebAuthnCore {
         return new Registered(a.credentialId, pk.getEncoded(), (int) alg, a.signCount);
     }
 
-    // ---------------------------------------------------------------- login
-
     /** Returns the new sign counter. Throws IllegalArgumentException when anything is wrong. */
     static long verifyAssertion(String clientDataB64, String authDataB64, String signatureB64, byte[] expectedChallenge,
                                 String rpId, Set<String> origins, byte[] spki, int alg, long storedCount) {
@@ -124,8 +120,6 @@ final class WebAuthnCore {
         }
         return a.signCount;
     }
-
-    // ---------------------------------------------------------------- helpers
 
     private static void checkClientData(byte[] clientData, String type, byte[] expectedChallenge, Set<String> origins) {
         JsonNode n;
