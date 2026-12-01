@@ -104,13 +104,65 @@ public class WebhookController {
     /** A paid payment code names the number that paid; it is saved on transfers made without a paying number. Best effort: never fails the event. */
     private void recordPayer(JsonNode payload, String paymentCodeId) {
         try {
-            JsonNode channel = payload.path("data").path("processedPaymentData").path("channelData");
+            JsonNode data = payload.path("data");
+            JsonNode channel = data.path("processedPaymentData").path("channelData");
             String account = channel.path("accountId").asText(null);
-            if (account == null || account.isBlank()) return;
-            tx.recordPayerFromProvider(paymentCodeId, channel.path("providerId").asText(null), account);
+            String provider = channel.path("providerId").asText(null);
+            if (account == null || account.isBlank()) {   // the event is shaped differently than expected: look for the paying number anywhere in it
+                String[] found = findPayer(data, 0);
+                if (found == null) {
+                    java.util.List<String> names = new java.util.ArrayList<>();
+                    collectNames(data, "", 0, names);
+                    log.warn("Payment code {} was paid but the event names no paying number (fields seen: {})", paymentCodeId, names);
+                    return;
+                }
+                provider = found[0];
+                account = found[1];
+            }
+            tx.recordPayerFromProvider(paymentCodeId, provider, account);
         } catch (RuntimeException e) {
             log.warn("Could not save the paying number for payment code {}: {}", paymentCodeId, e.toString());
         }
+    }
+
+    private static final java.util.Set<String> PAYER_FIELDS =
+            java.util.Set.of("accountid", "phonenumber", "msisdn", "payerphone", "payernumber", "payeraccountid", "sourceaccount");
+
+    /** {providerId, number} of the first field that looks like a paying phone number (digits only, 8 to 15 long), searched through the event. */
+    private static String[] findPayer(JsonNode node, int depth) {
+        if (node == null || depth > 6) return null;
+        if (node.isObject()) {
+            java.util.Iterator<java.util.Map.Entry<String, JsonNode>> own = node.fields();
+            while (own.hasNext()) {
+                java.util.Map.Entry<String, JsonNode> e = own.next();
+                JsonNode v = e.getValue();
+                if (v.isTextual() && PAYER_FIELDS.contains(e.getKey().toLowerCase(java.util.Locale.ROOT))
+                        && v.asText().trim().matches("\\+?[0-9 ()-]{8,15}")) {
+                    return new String[]{node.path("providerId").asText(null), v.asText().trim()};
+                }
+            }
+            java.util.Iterator<java.util.Map.Entry<String, JsonNode>> kids = node.fields();
+            while (kids.hasNext()) {
+                String[] r = findPayer(kids.next().getValue(), depth + 1);
+                if (r != null) return r;
+            }
+        } else if (node.isArray()) {
+            for (JsonNode child : node) {
+                String[] r = findPayer(child, depth + 1);
+                if (r != null) return r;
+            }
+        }
+        return null;
+    }
+
+    /** Field names only (never values), so a log line can show the shape of an event without any personal data. */
+    private static void collectNames(JsonNode node, String prefix, int depth, java.util.List<String> out) {
+        if (node == null || !node.isObject() || depth > 3 || out.size() > 40) return;
+        node.fields().forEachRemaining(e -> {
+            String path = prefix.isEmpty() ? e.getKey() : prefix + "." + e.getKey();
+            out.add(path);
+            collectNames(e.getValue(), path, depth + 1, out);
+        });
     }
 
     private String extractFailureReason(JsonNode payload) {
