@@ -101,6 +101,7 @@ public class SecurityConfig {
                                 "/wallet-return.html",
                                 "/p/**",
                                 "/qr.js",
+                                "/human-check.js",
                                 "/api/public/pay/**",
                                 "/api/ussd/**",
                                 "/config.js",
