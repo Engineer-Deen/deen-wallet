@@ -5713,8 +5713,9 @@
             $('wl-add-cancel').addEventListener('click', leaveAdd);
             $('wl-add-back-btn').addEventListener('click', leaveAdd);
 
-            // ---- opening the hosted card / bank page. Inside the app it ALWAYS opens in a full-screen page of our own, inside the app's
-            // web view (Close returns to the app). On the website it opens in a new tab.
+            // ---- opening the hosted card / bank page. These pages do not allow themselves to be shown inside another page, so inside the app they
+            // open in the phone's own secure browser tab (closing it returns to the app). If that is not available, a full-screen page of our own
+            // is used. On the website it opens in a new tab.
             let coBox = null, coDone = null;
             function coClose() {
                 if (!coBox) return false;
@@ -5762,11 +5763,35 @@
                 document.body.appendChild(box);
                 coBox = box;
             }
+            let coFin = null;
+            function coUnlisten() {
+                const h = coFin; coFin = null;
+                try { if (h && typeof h.remove === 'function') h.remove(); } catch (_) { /* ignore */ }
+            }
+            // The phone's secure browser tab. onClosed runs once when the customer comes back from it. False when the app cannot do this.
+            function coExternal(url, onClosed) {
+                const Br = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser;
+                if (!Br || typeof Br.open !== 'function' || typeof Br.addListener !== 'function') return false;
+                coClose(); coUnlisten();
+                let fired = false;
+                const fire = () => {
+                    if (fired) return;
+                    fired = true; coUnlisten();
+                    if (typeof onClosed === 'function') { try { onClosed(); } catch (_) { /* ignore */ } }
+                };
+                try {
+                    Promise.resolve(Br.addListener('browserFinished', fire)).then((h) => {
+                        if (fired) { try { if (h && typeof h.remove === 'function') h.remove(); } catch (_) { /* ignore */ } } else coFin = h;
+                    }).catch(() => { /* ignore */ });
+                    Promise.resolve(Br.open({ url: url })).catch(() => { fired = true; coUnlisten(); coOverlay(url, onClosed); });
+                } catch (_) { fired = true; coUnlisten(); return false; }
+                return true;
+            }
             window.dwOpenCheckout = function (url, onClosed) {
                 if (!/^https:\/\//i.test(String(url || ''))) return false;     // only secure pages
                 const cap = window.Capacitor;
                 const native = !!(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform());
-                if (native) { coOverlay(url, onClosed); return true; }
+                if (native) { if (!coExternal(url, onClosed)) coOverlay(url, onClosed); return true; }
                 let w = null;
                 try { w = window.open(url, '_blank'); } catch (_) { w = null; }
                 if (!w) window.location.href = url;

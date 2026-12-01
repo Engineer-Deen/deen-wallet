@@ -149,11 +149,15 @@ public class WalletSweepService {
         final String src = clean(props.walletFinancialAccountId());
         final String main = clean(props.defaultFinancialAccountId());
         final String waec = clean(props.waecFinancialAccountId());
-        final String dst = WAEC.equals(r[1]) && !waec.isEmpty() ? waec : main;
+        final String dst = WAEC.equals(r[1]) ? waec : main;   // WAEC money only ever goes to the WAEC account
         final long amount = ((Number) r[2]).longValue();
         final String ref = String.valueOf(r[5]);
         if (src.isEmpty() || dst.isEmpty()) {
             log.warn("Wallet sweep {} waits: an account is not set up on the server", ref);
+            if (WAEC.equals(r[1]) && waec.isEmpty()) {
+                safety.alertOnce("sweep-waec-unset:" + java.time.LocalDate.now(), "WALLET_SWEEP_WAITING", "WAEC account is not set up",
+                        "WAEC pin money is waiting in the wallet account because MONIME_WAEC_FINANCIAL_ACCOUNT_ID is empty on the server. Set it and restart; it is then moved on its own.");
+            }
             return;
         }
         if (src.equals(dst)) {   // nothing to move
@@ -177,7 +181,9 @@ public class WalletSweepService {
             if (tries >= 20) {
                 safety.alertOnce("sweep-guard:" + java.time.LocalDate.now(), "WALLET_SWEEP_WAITING", "Wallet fees are waiting",
                         "Fees cannot be moved to the main account because the DeenWallet account would then hold less than the customers' balances. "
-                                + "Check the wallet account balance in the Monime dashboard against the total customer balances.");
+                                + "The wallet account holds SLE " + java.math.BigDecimal.valueOf(balance, 2).toPlainString()
+                                + " and customers are owed SLE " + java.math.BigDecimal.valueOf(owed.longValue(), 2).toPlainString()
+                                + " (this move: SLE " + java.math.BigDecimal.valueOf(amount, 2).toPlainString() + ").");
             }
             return;
         }

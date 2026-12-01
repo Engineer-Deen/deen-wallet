@@ -418,6 +418,12 @@ public class TransactionService {
         if (waecPinService.availableCount() < quantity) {
             throw new IllegalStateException("Not enough WAEC pins in stock right now. Please try again later.");
         }
+        String waecAccount = monimeProperties.waecFinancialAccountId();
+        if (!wallet && (waecAccount == null || waecAccount.isBlank())) {   // WAEC money must never be collected into the main account
+            safety.alertOnce("waec-unset:" + java.time.LocalDate.now(), "WAEC_ACCOUNT_MISSING", "WAEC account is not set up",
+                    "WAEC pin payments are paused because MONIME_WAEC_FINANCIAL_ACCOUNT_ID is empty on the server. Set it to the WAEC account id and restart.");
+            throw new IllegalStateException("WAEC pin sales are temporarily unavailable. Please try again later.");
+        }
 
         Money collectAmount = new Money("SLE", quote.totalMinor());
         String transactionCode = generateTransactionCode();
@@ -519,7 +525,7 @@ public class TransactionService {
         boolean first = userWallet.creditFromLink(transaction.getUserId(), transaction.getId(), transaction.getAmountValue(), "Payment link" + from);
         transaction.setStatus(TransactionStatus.COMPLETED);
         transactionRepository.save(transaction);
-        sweeps.accrue("wlfee-" + transaction.getId(), com.glr.deenwallet.userwallet.WalletSweepService.MAIN, transaction.getFeeValue(), "Payment link fee");   // the payer paid it on top; it is ours, not the balance
+        sweeps.accrue("wlfee-" + transaction.getId(), com.glr.deenwallet.userwallet.WalletSweepService.MAIN, ownFee(transaction), "Payment link fee");   // the payer paid 2% on top: 1% is Monime's collection fee, only DeenWallet's 1% is ours
         if (first) notifyLinkReceived(transaction);
     }
 
@@ -757,6 +763,12 @@ public class TransactionService {
         if (!userWallet.canSpend()) {
             throw new IllegalStateException("Paying from your DeenWallet balance is not available right now.");
         }
+    }
+
+    /** DeenWallet's own share of the fee (the part that is earned money). The parts paid to Monime are kept by Monime itself. */
+    private static long ownFee(Transaction t) {
+        Long v = t.getDeenWalletFeeValue();
+        return v == null ? 0L : Math.max(0L, v);
     }
 
     /** Paying from the balance: the 1% collection part was already paid when the money was added, so only the other two parts apply. */
@@ -1713,7 +1725,7 @@ public class TransactionService {
 
         transaction.setStatus(TransactionStatus.COMPLETED);
         transactionRepository.save(transaction);
-        if (isWalletFunded(transaction)) sweeps.accrue("wtfee-" + transaction.getId(), com.glr.deenwallet.userwallet.WalletSweepService.MAIN, transaction.getFeeValue(), "Transfer fee");   // paid from the balance: the fee leaves the wallet account
+        if (isWalletFunded(transaction)) sweeps.accrue("wtfee-" + transaction.getId(), com.glr.deenwallet.userwallet.WalletSweepService.MAIN, ownFee(transaction), "Transfer fee");   // paid from the balance: 2% leaves the balance, Monime keeps 1% at the payout, only DeenWallet's 1% is ours
 
         BigDecimal displayAmount = BigDecimal.valueOf(transaction.getAmountValue()).movePointLeft(2);
         boolean bankTransfer = transaction.getServiceType() == TransactionServiceType.BANK_TRANSFER;

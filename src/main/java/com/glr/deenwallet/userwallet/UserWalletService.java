@@ -63,7 +63,6 @@ public class UserWalletService {
     private final NotificationService notifications;
     private final PushNotificationService push;
     private final TransactionTemplate tx;
-    private final WalletSweepService sweeps;
     private final EmailService email;
 
     @Value("${WALLET_TOPUP_ENABLED:false}")
@@ -421,7 +420,7 @@ public class UserWalletService {
             if (entries.markCompleted(e.getId(), now) != 1) return false;
             wallets.ensure(e.getUserId());
             wallets.credit(e.getUserId(), e.getAmountMinor());
-            sweeps.accrue("fee-" + e.getReference(), WalletSweepService.MAIN, e.getFeeMinor(), "Add money fee");   // the customer paid it on top; it is ours, not the balance
+            // The fee the customer pays on top is Monime's own collection fee (Monime keeps it), so there is nothing of ours to move.
             return true;
         });
         if (!Boolean.TRUE.equals(credited)) return;
