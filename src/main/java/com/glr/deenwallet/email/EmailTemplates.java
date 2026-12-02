@@ -73,53 +73,6 @@ final class EmailTemplates {
         return wrap("Welcome to DeenWallet Transfer", body);
     }
 
-    static String passwordResetEmail(String firstName, String resetLink) {
-        String body = """
-            <div>
-                <div style="text-align: center; margin-bottom: 24px;">
-                    <h2 style="margin: 0; color: %1$s; font-size: 22px; font-weight: 700;">Reset your password</h2>
-                </div>
-
-                <p style="margin: 0 0 16px 0; color: %2$s; font-size: 15px; line-height: 1.6;">
-                    Hello %3$s,
-                </p>
-
-                <p style="margin: 0 0 16px 0; color: %2$s; font-size: 15px; line-height: 1.6;">
-                    We received a request to reset the password for your DeenWallet Transfer account.
-                </p>
-
-                <p style="margin: 0 0 24px 0; color: %2$s; font-size: 15px; line-height: 1.6;">
-                    Use the button below to choose a new password. This link expires in 30 minutes and can only be used once.
-                </p>
-
-                <div style="text-align: center; margin: 28px 0;">
-                    <a href="%4$s"
-                       style="display: inline-block; background-color: %1$s; color: #FFFFFF; text-decoration: none; font-size: 15px; font-weight: 700; padding: 13px 24px; border-radius: 8px;">
-                        Reset Password
-                    </a>
-                </div>
-
-                <div style="background-color: #F9FAFB; border-left: 4px solid %1$s; padding: 16px; border-radius: 4px; margin: 24px 0;">
-                    <p style="margin: 0; color: %2$s; font-size: 13px; line-height: 1.5;">
-                        If you didn't request a password reset, you can safely ignore this email. Your current password will remain unchanged.
-                    </p>
-                </div>
-
-                <p style="margin: 0; color: %2$s; font-size: 12px; line-height: 1.5; word-break: break-all;">
-                    If the button doesn't work, copy and paste this link into your browser:<br>
-                    <a href="%4$s" style="color: %1$s; text-decoration: none;">%4$s</a>
-                </p>
-            </div>
-            """.formatted(
-                BRAND_COLOR,
-                MUTED_COLOR,
-                escape(firstName),
-                escape(resetLink)
-        );
-
-        return wrap("Reset your password", body);
-    }
-
     static String accountActivatedEmail(String firstName) {
         String body = """
             <div>

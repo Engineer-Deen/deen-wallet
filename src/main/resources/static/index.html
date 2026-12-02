@@ -4191,9 +4191,9 @@
 
                 <div class="pin-form-divider"></div>
                 <div class="pin-form-title">Create a new PIN</div>
-                <p class="pin-form-subtitle">Confirm your account password, then choose a new 4-digit PIN.</p>
-                <label for="pin-current-password-input">Current account password</label>
-                <input class="pin-password-input" type="password" id="pin-current-password-input" placeholder="Enter current password" autocomplete="current-password" />
+                <p class="pin-form-subtitle">Enter your current PIN, then choose a new 4-digit PIN.</p>
+                <label for="pin-current-password-input">Current PIN</label>
+                <input class="pin-password-input" type="password" id="pin-current-password-input" maxlength="4" placeholder="••••" inputmode="numeric" autocomplete="off" />
                 <div class="pin-two-fields">
                     <div>
                         <label for="new-pin-input">New PIN</label>
@@ -4490,6 +4490,11 @@
             <div class="hidden" id="wl-services">
                 <div class="svc-label">Pay from your balance</div>
                 <div class="wl-tiles">
+                    <button type="button" class="wl-tile" data-svc="dw">
+                        <span class="service-card-icon ic-green" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M17 8h4"/><path d="M19 6l2 2-2 2"/></svg></span>
+                        <span class="wl-tile-name">Send to DeenWallet</span>
+                        <span class="wl-tile-sub">Free &middot; instant</span>
+                    </button>
                     <button type="button" class="wl-tile" data-svc="mm">
                         <span class="service-card-icon ic-teal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 7h10l-2.5-2.5"/><path d="M17 7l-2.5 2.5"/><path d="M17 17H7l2.5 2.5"/><path d="M7 17l2.5-2.5"/></svg></span>
                         <span class="wl-tile-name">Send to mobile money</span>
@@ -4614,6 +4619,14 @@
                     </div>
                     <label class="wl-field-label" for="wl-p-phone">Their phone number</label>
                     <div class="wl-phone"><span>+232</span><input class="wl-input" id="wl-p-phone" type="tel" inputmode="numeric" maxlength="14" placeholder="76 123456" autocomplete="off" /></div>
+                </div>
+
+                <div id="wl-p-dw" class="hidden">
+                    <label class="wl-field-label" for="wl-p-dwto">Their phone number or account number</label>
+                    <input class="wl-input" id="wl-p-dwto" type="text" inputmode="numeric" maxlength="16" placeholder="76 123456 or 9-digit account number" autocomplete="off" />
+                    <div class="wl-holder hidden" id="wl-p-dwname"></div>
+                    <label class="wl-field-label" for="wl-p-dwnote">Note (optional)</label>
+                    <input class="wl-input" id="wl-p-dwnote" type="text" maxlength="60" placeholder="What is it for?" autocomplete="off" />
                 </div>
 
                 <div id="wl-p-bank" class="hidden">
@@ -5481,6 +5494,8 @@
             function numText(minor) { return Number(minor / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
             function rowInfo(e) {
                 const spend = e.kind === 'SPEND', refund = e.kind === 'REFUND', recv = e.kind === 'RECEIVE';
+                if (e.kind === 'TRANSFER_OUT') return { name: e.note || 'DeenWallet transfer', label: 'Sent', cls: 'completed', sign: '-', tap: false };
+                if (e.kind === 'TRANSFER_IN') return { name: e.note || 'DeenWallet transfer', label: 'Received', cls: 'completed', sign: '+', tap: false };
                 if (spend) return { name: e.note || 'Payment', label: 'Paid', cls: 'completed', sign: '-', tap: false };
                 if (refund) return { name: e.note || 'Refund', label: 'Refunded', cls: 'canceled', sign: '+', tap: false };
                 if (recv) return { name: e.note || 'Payment link', label: 'Received', cls: 'completed', sign: '+', tap: false };
@@ -5949,6 +5964,7 @@
 
             // PAY FOR A SERVICE FROM THE BALANCE (send to mobile money, send to bank, WAEC pin)
             const SVC = {
+                dw:   { title: 'Send to DeenWallet' },
                 mm:   { title: 'Send to mobile money' },
                 bank: { title: 'Send to bank' },
                 waec: { title: 'WAEC result pin' }
@@ -5957,6 +5973,8 @@
             let provider = 'm17';
             let banks = null;
             let holder = null;            // { ok, name, msg } for the typed bank account
+            let dwTarget = null;          // { ok, name } for the typed DeenWallet number
+            let dwTimer = null, dwSeq = 0;
             let quote = null;             // WAEC quote
             let spendFee = null;          // { amount, fee, total } in SLE numbers
             let paying = false;
@@ -5983,6 +6001,7 @@
             }
             function currentTotalMinor() {
                 if (svc === 'waec') return quote ? toMinor(quote.subtotal) : null;   // the pin price only
+                if (svc === 'dw') { const n = payAmount(); return n === null ? null : toMinor(n); }   // free: nothing is added on top
                 return spendFee ? toMinor(spendFee.total) : null;
             }
             function refreshPay() {
@@ -5990,6 +6009,7 @@
                 const total = currentTotalMinor();
                 let ready = false;
                 if (svc === 'mm') ready = !!normPhone($('wl-p-phone').value) && payAmount() !== null;
+                else if (svc === 'dw') ready = !!dwTarget && dwTarget.ok && payAmount() !== null;
                 else if (svc === 'bank') ready = !!$('wl-p-bankname').value && !!holder && holder.ok && payAmount() !== null;
                 else ready = !!quote && quote.inStock && !!$('wl-p-qty').value;
                 const fee = $('wl-p-fee');
@@ -6002,8 +6022,9 @@
                     } else {
                         $('wl-p-f-fee').parentNode.classList.remove('hidden');
                         $('wl-p-l-amount').textContent = 'Amount';
-                        $('wl-p-f-amount').textContent = money(toMinor(spendFee.amount));
-                        $('wl-p-f-fee').textContent = money(toMinor(spendFee.fee));
+                        const sf = svc === 'dw' ? { amount: payAmount(), fee: 0 } : spendFee;
+                        $('wl-p-f-amount').textContent = money(toMinor(sf.amount));
+                        $('wl-p-f-fee').textContent = svc === 'dw' ? 'Free' : money(toMinor(sf.fee));
                     }
                     $('wl-p-f-total').textContent = money(total);
                     $('wl-p-f-after').textContent = balText(Math.max(0, cfg.balanceMinor - total));
@@ -6106,6 +6127,34 @@
                 }, 500);
             }
 
+            // Looks the typed phone or account number up, so the sender sees WHO will get the money before sending.
+            function checkDw() {
+                clearTimeout(dwTimer);
+                dwTarget = null;
+                const box = $('wl-p-dwname');
+                hide(box);
+                refreshPay();
+                const q = $('wl-p-dwto').value.replace(/[\s+-]/g, '');
+                if (!/^(\d{8}|\d{9}|232\d{8})$/.test(q)) return;
+                dwTimer = setTimeout(async () => {
+                    const seq = ++dwSeq;
+                    box.className = 'wl-holder'; box.textContent = 'Checking\u2026'; show(box);
+                    try {
+                        const r = await apiRequest('/api/my-wallet/lookup', { method: 'POST', body: { to: $('wl-p-dwto').value.trim() } });
+                        if (seq !== dwSeq) return;
+                        dwTarget = { ok: true, name: r.name };
+                        box.className = 'wl-holder'; box.textContent = 'Send to ' + r.name;
+                    } catch (e) {
+                        if (seq !== dwSeq) return;
+                        if (authFail(e)) return;
+                        dwTarget = { ok: false };
+                        box.className = 'wl-holder bad'; box.textContent = e.message || 'We could not find that account.';
+                    }
+                    show(box);
+                    refreshPay();
+                }, 450);
+            }
+
             function setProvider(p) {
                 provider = p;
                 $('wl-p-m17').classList.toggle('active', p === 'm17');
@@ -6118,8 +6167,8 @@
                 refreshPay();
             }
             function closePay() {
-                clearTimeout(feeTimer); clearTimeout(holderTimer);
-                svc = null; spendFee = null; quote = null; holder = null; paying = false;
+                clearTimeout(feeTimer); clearTimeout(holderTimer); clearTimeout(dwTimer); dwSeq++;
+                svc = null; spendFee = null; quote = null; holder = null; dwTarget = null; paying = false;
                 const p = $('wl-pay'); if (p) hide(p);
             }
             // True (and tells the customer why) when the balance cannot be used yet.
@@ -6159,6 +6208,7 @@
                 closeAdd(); hide($('wl-wait')); hide($('wl-done')); clearTimeout(doneTimer);
                 svc = which; spendFee = null; quote = null; quoteMsg = ''; holder = null; paying = false;
                 $('wl-pay-title').textContent = SVC[which].title;
+                $('wl-p-dw').classList.toggle('hidden', which !== 'dw');
                 $('wl-p-mm').classList.toggle('hidden', which !== 'mm');
                 $('wl-p-bank').classList.toggle('hidden', which !== 'bank');
                 $('wl-p-waec').classList.toggle('hidden', which !== 'waec');
@@ -6167,6 +6217,7 @@
                 hide($('wl-p-fee')); perr('');
                 $('wl-p-go').disabled = true;
                 $('wl-p-go').textContent = 'Pay';
+                if (which === 'dw') { clearTimeout(dwTimer); dwSeq++; dwTarget = null; $('wl-p-dwto').value = ''; $('wl-p-dwnote').value = ''; hide($('wl-p-dwname')); }
                 if (which === 'mm') { setProvider('m17'); $('wl-p-phone').value = ''; }
                 if (which === 'bank') { $('wl-p-acct').value = ''; hide($('wl-p-holder')); loadBanks(); }
                 if (which === 'waec') {
@@ -6196,6 +6247,7 @@
                 spendFee = null; refreshPay();
                 clearTimeout(feeTimer); feeTimer = setTimeout(fetchFee, 350);
             });
+            $('wl-p-dwto').addEventListener('input', (e) => { const c = e.target.value.replace(/[^0-9+ ]/g, ''); if (c !== e.target.value) e.target.value = c; checkDw(); });
             $('wl-p-bankname').addEventListener('change', checkHolder);
             $('wl-p-acct').addEventListener('input', (e) => { const c = e.target.value.replace(/[^0-9 ]/g, ''); if (c !== e.target.value) e.target.value = c; checkHolder(); });
             $('wl-p-qminus').addEventListener('click', () => stepQty(-1));
@@ -6215,6 +6267,7 @@
                 if (!$('screen-wallet-pay').classList.contains('active')) goSub('screen-wallet-pay');
             }
             function describe(t, which) {
+                if (which === 'dw') return ['ok', 'Money sent', 'SLE ' + Number(t.amountMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' sent to ' + t.toName + ' - no fee.'];
                 const s = t && t.status;
                 if (s === 'COMPLETED') {
                     if (which === 'waec') return ['ok', 'Pin purchased', 'Your WAEC result pin was sent to your email. You can also find it in your history.'];
@@ -6254,6 +6307,10 @@
                     body = { destinationProviderId: provider, destinationPhone: phone, amount: payAmount() };
                     path = '/api/my-wallet/pay/mobile-money';
                     who = (provider === 'm17' ? 'Orange Money ' : 'Africell ') + phone;
+                } else if (which === 'dw') {
+                    body = { to: $('wl-p-dwto').value.trim(), amount: payAmount(), note: $('wl-p-dwnote').value.trim() || null };
+                    path = '/api/my-wallet/send';
+                    who = dwTarget && dwTarget.name ? dwTarget.name : 'this account';
                 } else if (which === 'bank') {
                     body = { bankProviderId: $('wl-p-bankname').value, bankAccountNumber: $('wl-p-acct').value.replace(/\s+/g, ''), amount: payAmount() };
                     path = '/api/my-wallet/pay/bank';
@@ -6263,7 +6320,9 @@
                     path = '/api/my-wallet/pay/waec';
                     who = null;
                 }
-                const text = which === 'waec'
+                const text = which === 'dw'
+                    ? 'Send ' + money(total) + ' to ' + who + ' on DeenWallet. It is free.'
+                    : which === 'waec'
                     ? 'Pay ' + money(total) + ' from your DeenWallet balance for ' + quote.quantity + (quote.quantity === 1 ? ' WAEC result pin.' : ' WAEC result pins.')
                     : 'Pay ' + money(total) + ' from your DeenWallet balance to send ' + money(toMinor(spendFee.amount)) + ' to ' + who + '.';
                 // Same as the other money screens: the PIN is asked before anything is paid.
@@ -8414,13 +8473,13 @@
         updatePinBtn.addEventListener('click', async function () {
             const newPin = newPinInput.value.trim();
             const confirmPin = confirmPinInput.value.trim();
-            const currentPassword = pinCurrentPasswordInput ? pinCurrentPasswordInput.value : '';
+            const currentPin = pinCurrentPasswordInput ? pinCurrentPasswordInput.value.trim() : '';
 
             pinUpdateError.classList.add('hidden');
             pinUpdateSuccess.classList.add('hidden');
 
-            if (!currentPassword) {
-                pinUpdateError.textContent = 'Enter your current account password to change your PIN.';
+            if (!/^\d{4}$/.test(currentPin)) {
+                pinUpdateError.textContent = 'Enter your current 4-digit PIN to change it.';
                 pinUpdateError.classList.remove('hidden');
                 return;
             }
@@ -8438,7 +8497,7 @@
             }
 
             try {
-                await apiRequest('/api/users/me/pin', { method: 'POST', body: { pin: newPin, currentPassword: currentPassword } });
+                await apiRequest('/api/users/me/pin', { method: 'POST', body: { pin: newPin, currentPin: currentPin } });
             } catch (error) {
                 pinUpdateError.textContent = error.message || 'Failed to update PIN.';
                 pinUpdateError.classList.remove('hidden');

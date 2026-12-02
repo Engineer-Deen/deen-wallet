@@ -42,12 +42,11 @@ public class AuthService {
     private static final Duration USER_LOGIN_WINDOW = Duration.ofMinutes(15);
     private static final Duration USER_LOGIN_LOCK_DURATION = Duration.ofMinutes(5);
 
-    // Password-reset tokens are short-lived, single-use and stored only as a hash. The raw token goes
-    // only into the reset link emailed to the customer.
-    private static final Duration PASSWORD_RESET_TOKEN_LIFETIME = Duration.ofMinutes(30);
-    private static final SecureRandom PASSWORD_RESET_RANDOM = new SecureRandom();
+    // Customers have no password: they sign in with an emailed code. Their password column holds a random
+    // value that nobody knows, so it can never be used to sign in.
+    private static final SecureRandom UNUSABLE_PASSWORD_RANDOM = new SecureRandom();
 
-    // Forgot-PIN recovery uses its own code and token, separate from password reset.
+    // Forgot-PIN recovery uses its own code and token.
     private static final SecureRandom PIN_RESET_OTP_RANDOM = new SecureRandom();
     private static final int PIN_RESET_OTP_LENGTH = 6;
     private static final int PIN_RESET_OTP_MAX_ATTEMPTS = 5;
@@ -66,7 +65,6 @@ public class AuthService {
     private final EmailService emailService;
     private final OtpService otpService;
     private final RefreshTokenRepository refreshTokenRepository;
-    private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final PinResetChallengeRepository pinResetChallengeRepository;
     private final BiometricCredentialRepository biometricCredentialRepository;
     private final DeviceSessionService deviceSessions;
@@ -93,7 +91,7 @@ public class AuthService {
                 return;
             }
             // Same email with different details, still unconfirmed: never overwrite the waiting account,
-            // because that would let a stranger replace someone's pending password. Point to the confirmation step.
+            // because that would let a stranger replace someone's pending sign-up. Point to the confirmation step.
             throw new IllegalArgumentException(PENDING_CONFIRMATION_MESSAGE);
         }
 
@@ -111,7 +109,7 @@ public class AuthService {
                 .username(username)
                 .phone(phone)
                 .email(email)
-                .passwordHash(passwordEncoder.encode(request.getPassword()))
+                .passwordHash(passwordEncoder.encode(unusablePassword()))
                 .pinHash(passwordEncoder.encode(request.getPin()))
                 .accountNumber(accountNumberGenerator.generate())
                 .active(true)
@@ -133,14 +131,19 @@ public class AuthService {
     public static final String PENDING_CONFIRMATION_MESSAGE =
             "This email is registered but not confirmed yet. Enter the confirmation code we emailed you, or request a new code.";
 
-    /** Exactly the same submission as the waiting, unconfirmed account (name, username, phone, password and PIN). */
+    /** A long random value that is never shown or stored anywhere else: customers sign in with an emailed code. */
+    private static String unusablePassword() {
+        byte[] bytes = new byte[32];
+        UNUSABLE_PASSWORD_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    /** Exactly the same submission as the waiting, unconfirmed account (name, username, phone and PIN). */
     private boolean isSameUnconfirmedRegistration(User existing, RegisterRequest request, String username, String phone) {
         return !existing.isEmailVerified()
                 && username.equals(existing.getUsername())
                 && phone.equals(existing.getPhone())
                 && request.getFullName().trim().equals(existing.getFullName())
-                && existing.getPasswordHash() != null
-                && passwordEncoder.matches(request.getPassword(), existing.getPasswordHash())
                 && existing.getPinHash() != null
                 && passwordEncoder.matches(request.getPin(), existing.getPinHash());
     }
@@ -253,126 +256,6 @@ public class AuthService {
 
         com.glr.deenwallet.monitoring.SecurityTag.good();
         return issueLoginResponse(user);
-    }
-
-    /**
-     * Creates a short-lived password-reset token for the user and returns the raw token.
-     *
-     * Only the SHA-256 hash is stored. Earlier unused reset tokens for the same user are invalidated first.
-     * The caller puts the raw token into the reset link sent to the customer.
-     */
-    @Transactional
-    public String createPasswordResetToken(User user) {
-        if (user == null || user.getId() == null) {
-            throw new IllegalArgumentException("User is required");
-        }
-
-        Instant now = Instant.now();
-
-        // Only one reset token may be valid per account at a time.
-        passwordResetTokenRepository.markAllUsedForUser(user.getId(), now);
-
-        byte[] randomBytes = new byte[32];
-        PASSWORD_RESET_RANDOM.nextBytes(randomBytes);
-
-        String rawToken = Base64.getUrlEncoder()
-                .withoutPadding()
-                .encodeToString(randomBytes);
-
-        String tokenHash = hashPasswordResetToken(rawToken);
-
-        PasswordResetToken resetToken = PasswordResetToken.builder()
-                .userId(user.getId())
-                .tokenHash(tokenHash)
-                .expiresAt(now.plus(PASSWORD_RESET_TOKEN_LIFETIME))
-                .usedAt(null)
-                .build();
-
-        passwordResetTokenRepository.save(resetToken);
-
-        return rawToken;
-    }
-
-    /**
-     * Starts a password reset for a customer account: creates the token and emails the reset link.
-     *
-     * The returned raw token is for internal use only and is never stored. An email that is not
-     * registered is rejected with an error (see the product decision below).
-     */
-    @Transactional
-    public Optional<String> requestPasswordReset(String email) {
-        String normalizedEmail = normalizeEmail(email);
-
-        if (normalizedEmail.isBlank()) {
-            throw new IllegalArgumentException("Enter your registered email address.");
-        }
-
-        // Product decision: an unregistered email is rejected, so a mistyped address is caught at once
-        // instead of the customer waiting for an email that never comes.
-        User user = userRepository.findByEmailAndRole(normalizedEmail, "USER")
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "No account is registered with this email address."));
-
-        String rawToken = createPasswordResetToken(user);
-
-        emailService.sendPasswordResetEmail(user, rawToken);
-
-        log.info("Password reset requested for USER account: {}", normalizedEmail);
-
-        return Optional.of(rawToken);
-    }
-
-    /**
-     * Sets a new password using a raw password-reset token.
-     *
-     * The token must exist, be unused and not be expired. It is marked as used so it works only once.
-     */
-    @Transactional
-    public void resetPassword(String rawToken, String newPassword) {
-        if (rawToken == null || rawToken.isBlank()) {
-            throw new IllegalArgumentException("Invalid or expired password reset token");
-        }
-
-        if (newPassword == null || newPassword.isBlank()) {
-            throw new IllegalArgumentException("Password is required");
-        }
-        if (newPassword.length() < 8 || newPassword.length() > 128) {
-            throw new IllegalArgumentException("Password must be between 8 and 128 characters");
-        }
-
-        String tokenHash = hashPasswordResetToken(rawToken.trim());
-
-        PasswordResetToken resetToken =
-                passwordResetTokenRepository.findByTokenHash(tokenHash)
-                        .orElseThrow(() ->
-                                new IllegalArgumentException(
-                                        "Invalid or expired password reset token"));
-
-        if (resetToken.isUsed() || resetToken.isExpired()) {
-            throw new IllegalArgumentException("Invalid or expired password reset token");
-        }
-
-        User user = userRepository.findById(resetToken.getUserId())
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Invalid or expired password reset token"));
-
-        if (!"USER".equals(user.getRole())) {
-            throw new IllegalArgumentException(
-                    "Invalid or expired password reset token");
-        }
-
-        user.setPasswordHash(passwordEncoder.encode(newPassword));
-        userRepository.save(user);
-
-        // Revoke all refresh tokens so old sessions cannot get new access tokens.
-        refreshTokenRepository.revokeAllForUser(user.getId());
-
-        // A password reset also cancels biometric login on every phone.
-        biometricCredentialRepository.revokeAllForUser(user.getId());
-
-        resetToken.setUsedAt(Instant.now());
-        passwordResetTokenRepository.save(resetToken);
     }
 
     /**
@@ -597,25 +480,6 @@ public class AuthService {
         }
     }
 
-    private String hashPasswordResetToken(String rawToken) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(
-                    rawToken.getBytes(StandardCharsets.UTF_8)
-            );
-
-            return Base64.getUrlEncoder()
-                    .withoutPadding()
-                    .encodeToString(hash);
-        } catch (NoSuchAlgorithmException e) {
-            // Every Java runtime must provide SHA-256, so this should not happen.
-            throw new IllegalStateException(
-                    "Unable to create password reset token",
-                    e
-            );
-        }
-    }
-
     /** How long an already-used refresh token may be presented again (lost-response protection). */
     private static final Duration REFRESH_REUSE_GRACE = Duration.ofMinutes(5);
 
@@ -697,27 +561,20 @@ public class AuthService {
         }
     }
 
-    @Transactional
-    public void setPin(UUID userId, String pin, String currentPassword) {
+    /**
+     * Changes the PIN. The CURRENT PIN is required, so a stolen access token alone cannot take over the PIN.
+     * Not transactional on purpose: a wrong current PIN is counted (three wrong locks the account) and that
+     * count must survive the exception.
+     */
+    public void setPin(UUID userId, String pin, String currentPin) {
         if (pin == null || !pin.matches("\\d{4}")) {
             throw new IllegalArgumentException("PIN must be exactly 4 digits");
         }
 
+        verifyPin(userId, currentPin);
+
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
-
-        ensureUsable(user);
-
-        // The PIN protects money movement, so changing it re-checks the account password. A stolen access
-        // token alone must not be enough to take over the PIN.
-        if (currentPassword == null
-                || currentPassword.isBlank()
-                || !passwordEncoder.matches(
-                currentPassword,
-                user.getPasswordHash())) {
-
-            throw new IllegalArgumentException("Current password is incorrect");
-        }
 
         user.setPinHash(passwordEncoder.encode(pin));
         user.setPinAttempts(0);

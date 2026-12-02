@@ -48,12 +48,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("logincode", "POST", "/api/auth/email-code", 5, 900, false),
             new Rule("register", "POST", "/api/auth/register", 5, 3600, false),
             new Rule("otp", "POST", "/api/auth/resend-otp", 5, 900, false),
-            new Rule("forgotpw", "POST", "/api/auth/forgot-password", 5, 900, false),
             new Rule("forgotpin", "POST", "/api/auth/forgot-pin", 5, 900, false),
             new Rule("confirm", "POST", "/api/auth/confirm-email", 10, 900, false),
             new Rule("pinreset", "POST", "/api/auth/verify-pin-reset-code", 10, 900, false),
             new Rule("pinreset2", "POST", "/api/auth/reset-pin", 10, 900, false),
-            new Rule("pwreset", "POST", "/api/auth/reset-password", 10, 900, false),
             new Rule("refresh", "POST", "/api/auth/refresh", 30, 60, false),
             new Rule("bio", "POST", "/api/auth/biometric", 20, 60, false),
 
@@ -80,6 +78,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
             // Wallet money, payment links and transfers abroad
             new Rule("wlpay", "POST", "/api/my-wallet/pay", 6, 60, true),
+            new Rule("wlsend", "POST", "/api/my-wallet/send", 6, 60, true),
+            new Rule("wllookup", "POST", "/api/my-wallet/lookup", 12, 300, true),
             new Rule("wltopup", "POST", "/api/my-wallet/topup", 6, 60, true),
             new Rule("wlresume", "GET", "/api/my-wallet/topup", 20, 60, true),
             new Rule("wlfee", "GET", "/api/my-wallet/fee", 60, 60, true),

@@ -124,6 +124,25 @@ public class UserWalletController {
         return ResponseEntity.ok(transactions.initiateWaecPurchaseFromWallet(currentUserId(), req));
     }
 
+    public record LookupRequest(@NotBlank @Size(max = 40) String to) { }
+
+    public record SendRequest(
+            @NotBlank @Size(max = 40) String to,
+            @NotNull @DecimalMin(value = "1.00", message = "Amount must be at least 1.00") @Digits(integer = 12, fraction = 2) BigDecimal amount,
+            @Size(max = 60) String note) { }
+
+    /** Who a DeenWallet number belongs to (first name and last initial), shown before sending. */
+    @PostMapping("/lookup")
+    public ResponseEntity<UserWalletService.TransferTarget> lookup(@Valid @RequestBody LookupRequest r) {
+        return ResponseEntity.ok(service.lookupTransferRecipient(currentUserId(), r.to()));
+    }
+
+    /** Free, instant transfer to another DeenWallet customer. The app asks for the PIN before calling this. */
+    @PostMapping("/send")
+    public ResponseEntity<UserWalletService.Transferred> send(@Valid @RequestBody SendRequest r) {
+        return ResponseEntity.ok(service.transfer(currentUserId(), r.to(), r.amount(), r.note()));
+    }
+
     private UUID currentUserId() {
         String userId = (String) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         return UUID.fromString(userId);

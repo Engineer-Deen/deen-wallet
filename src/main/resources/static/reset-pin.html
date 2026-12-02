@@ -106,7 +106,6 @@
                         <label for="email">Email address</label>
                         <input id="email" type="email" autocomplete="email" placeholder="Enter your registered email" required>
                     </div>
-                    <div id="email-human" data-human-check></div>
                     <div id="email-message" class="message" role="alert"></div>
                     <button class="primary" id="email-btn" type="submit">Send verification code</button>
                 </form>
@@ -158,7 +157,6 @@
     </section>
 </main>
 
-<script src="human-check.js"></script>
 <script>
     (function () {
         'use strict';
@@ -268,7 +266,7 @@
             try {
                 await api('/api/auth/forgot-pin', {
                     method: 'POST',
-                    body: { email: email, turnstileToken: DWHuman.token('email-human') }
+                    body: { email: email }
                 });
 
                 submittedEmail = email;

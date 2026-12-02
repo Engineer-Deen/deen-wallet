@@ -81,29 +81,6 @@ public class EmailService {
                 EmailTemplates.adminSecurityChangeEmail(admin.getFirstName(), what, supportEmail));
     }
 
-    /** Customer "forgot password": emails a one-time link to the reset page. Throws if the mail cannot be sent. */
-    public void sendPasswordResetEmail(User user, String rawToken) {
-        if (user == null || user.getEmail() == null || user.getEmail().isBlank()) {
-            throw new IllegalArgumentException("User email is required");
-        }
-
-        if (rawToken == null || rawToken.isBlank()) {
-            throw new IllegalArgumentException("Password reset token is required");
-        }
-
-        String baseUrl = frontendBaseUrl == null
-                ? ""
-                : frontendBaseUrl.trim().replaceAll("/+$", "");
-
-        String resetLink = baseUrl + "/reset-password.html?token=" + rawToken.trim();
-
-        sendRequired(
-                user.getEmail(),
-                "Reset Your DeenWallet Transfer Password",
-                EmailTemplates.passwordResetEmail(user.getFirstName(), resetLink)
-        );
-    }
-
     @Async("emailTaskExecutor")
     public void sendAccountActivatedEmail(User user) {
         sendAlways(user.getEmail(), "DeenWallet Transfer Account Profile Notice",

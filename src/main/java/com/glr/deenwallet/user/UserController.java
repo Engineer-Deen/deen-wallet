@@ -50,10 +50,10 @@ public class UserController {
         return ResponseEntity.ok(toResponse(user));
     }
 
-    /** Sets or changes the transaction PIN. The current password is required. */
+    /** Changes the transaction PIN. The current PIN is required. */
     @PostMapping("/me/pin")
     public ResponseEntity<Void> setPin(@Valid @RequestBody SetPinRequest request) {
-        authService.setPin(current().getId(), request.pin(), request.currentPassword());
+        authService.setPin(current().getId(), request.pin(), request.currentPin());
         return ResponseEntity.noContent().build();
     }
 
@@ -128,7 +128,8 @@ public class UserController {
             @NotBlank(message = "PIN is required")
             @Pattern(regexp = "^\\d{4}$", message = "PIN must be exactly 4 digits")
             String pin,
-            @NotBlank(message = "Current password is required")
-            String currentPassword
+            @NotBlank(message = "Current PIN is required")
+            @Pattern(regexp = "^\\d{4}$", message = "Current PIN must be exactly 4 digits")
+            String currentPin
     ) {}
 }

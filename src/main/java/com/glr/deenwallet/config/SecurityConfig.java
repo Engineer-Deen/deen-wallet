@@ -90,7 +90,6 @@ public class SecurityConfig {
                                 "/terms.html",
                                 "/index.html",
                                 "/auth.html",
-                                "/reset-password.html",
                                 "/reset-pin.html",
                                 "/admin-reset-password.html",
                                 "/admin-reset-pin.html",

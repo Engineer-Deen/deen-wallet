@@ -1610,18 +1610,6 @@ async function fetchWaecPurchase(transactionId) {
   return apiRequest('/api/waec/purchases/' + encodeURIComponent(transactionId));
 }
 
-// PASSWORD STRENGTH
-function checkPasswordStrength(password) {
-  const criteria = {
-    length: password.length >= 8,
-    upper: /[A-Z]/.test(password),
-    lower: /[a-z]/.test(password),
-    symbol: /[^A-Za-z0-9]/.test(password),
-  };
-  const metCount = Object.values(criteria).filter(Boolean).length;
-  return { criteria, metCount, total: 4, isValid: metCount === 4 };
-}
-
 function updateSessionLastActive() {
   sessionStorage.setItem('deenwallet_session_last_active', Date.now().toString());
 }

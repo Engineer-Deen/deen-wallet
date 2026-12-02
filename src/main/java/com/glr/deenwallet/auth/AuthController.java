@@ -143,30 +143,6 @@ public class AuthController {
     }
 
     /**
-     * Starts the password-reset flow for a customer account. The response does not reveal
-     * whether the email is registered.
-     */
-    @PostMapping("/forgot-password")
-    public ResponseEntity<Void> forgotPassword(
-            @Valid @RequestBody ForgotPasswordRequest r
-    ) {
-        turnstile.verify(r.getTurnstileToken());
-        authService.requestPasswordReset(r.email);
-        return ResponseEntity.noContent().build();
-    }
-
-    /**
-     * Completes a password reset using the single-use reset token.
-     */
-    @PostMapping("/reset-password")
-    public ResponseEntity<Void> resetPassword(
-            @Valid @RequestBody ResetPasswordRequest r
-    ) {
-        authService.resetPassword(r.token, r.newPassword);
-        return ResponseEntity.noContent().build();
-    }
-
-    /**
      * Starts the separate forgot-PIN recovery flow.
      * The response is identical for registered and unregistered emails.
      */
@@ -174,7 +150,6 @@ public class AuthController {
     public ResponseEntity<Void> forgotPin(
             @Valid @RequestBody ForgotPinRequest r
     ) {
-        turnstile.verify(r.getTurnstileToken());
         authService.requestPinReset(r.email);
         return ResponseEntity.noContent().build();
     }
@@ -230,24 +205,10 @@ public class AuthController {
 
     @Getter
     @Setter
-    public static class ForgotPasswordRequest {
-        @NotBlank
-        @Email
-        private String email;
-
-        /** Cloudflare "Verify you are human" result; only checked when Turnstile is switched on. */
-        private String turnstileToken;
-    }
-
-    @Getter
-    @Setter
     public static class ForgotPinRequest {
         @NotBlank
         @Email
         private String email;
-
-        /** Cloudflare "Verify you are human" result; only checked when Turnstile is switched on. */
-        private String turnstileToken;
     }
 
     @Getter
@@ -275,16 +236,6 @@ public class AuthController {
     @AllArgsConstructor
     public static class VerifyPinResetCodeResponse {
         private String resetToken;
-    }
-
-    @Getter
-    @Setter
-    public static class ResetPasswordRequest {
-        @NotBlank
-        private String token;
-
-        @NotBlank
-        private String newPassword;
     }
 
     @Getter

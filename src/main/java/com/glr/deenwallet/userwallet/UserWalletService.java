@@ -49,6 +49,9 @@ public class UserWalletService {
     public static final String SPEND = "SPEND";
     public static final String REFUND = "REFUND";
     public static final String RECEIVE = "RECEIVE";
+    /** Free transfer between two DeenWallet balances: TRANSFER_OUT is the sender's row, TRANSFER_IN the receiver's. */
+    public static final String TRANSFER_OUT = "TRANSFER_OUT";
+    public static final String TRANSFER_IN = "TRANSFER_IN";
     public static final String PENDING = "PENDING";
     public static final String COMPLETED = "COMPLETED";
     public static final String FAILED = "FAILED";
@@ -530,6 +533,107 @@ public class UserWalletService {
         entries.save(WalletEntry.builder().id(UUID.randomUUID()).userId(userId).kind(RECEIVE).status(COMPLETED).method("LINK")
                 .amountMinor(amountMinor).feeMinor(0L).reference(ref).note(clip(note)).completedAt(Instant.now()).build());
         return true;
+    }
+
+    // Free transfers between DeenWallet customers
+    /** Who a transfer would go to: the name shown to the sender so a wrong number is caught before any money moves. */
+    public record TransferTarget(String name) { }
+
+    public record Transferred(long amountMinor, String toName, long balanceMinor) { }
+
+    /** "Mohamed K." - enough to recognise the person, not enough to reveal the full name to a stranger. */
+    private static String shortName(User u) {
+        String full = u.getFullName() == null ? "" : u.getFullName().trim();
+        if (full.isEmpty()) return "DeenWallet customer";
+        String[] p = full.split("\\s+");
+        return p.length == 1 ? p[0] : p[0] + " " + Character.toUpperCase(p[p.length - 1].charAt(0)) + ".";
+    }
+
+    /** Finds the receiving customer by phone (+232, with or without the code) or by the 9-digit account number. */
+    private User findTransferRecipient(UUID senderId, String to) {
+        String q = to == null ? "" : to.replaceAll("[\\s-]", "");
+        Optional<User> found;
+        if (q.matches("\\d{9}")) {
+            found = users.findByAccountNumber(q);
+        } else {
+            String digits = q.startsWith("+") ? q.substring(1) : q;
+            String phone = digits.matches("\\d{8}") ? "+232" + digits : digits.matches("232\\d{8}") ? "+" + digits : null;
+            if (phone == null) throw new IllegalArgumentException("Enter their DeenWallet phone number or 9-digit account number.");
+            found = users.findByPhoneAndRole(phone, "USER");
+        }
+        User u = found.filter(x -> "USER".equals(x.getRole()) && x.isActive() && !x.isLocked() && x.isEmailVerified())
+                .orElseThrow(() -> new IllegalArgumentException("We could not find a DeenWallet account with that number."));
+        if (u.getId().equals(senderId)) throw new IllegalArgumentException("You cannot send money to yourself.");
+        return u;
+    }
+
+    private void requireCanSend(UUID senderId) {
+        safety.requireOpenForCustomers();
+        if (!canSpend()) throw new IllegalStateException("Paying from your DeenWallet balance is not available right now.");
+        User s = users.findById(senderId).orElseThrow(() -> new IllegalArgumentException("User not found"));
+        if (!s.isActive()) throw new IllegalStateException("Account is inactive. Please contact support.");
+        if (s.isLocked()) throw new IllegalStateException("Account is locked. Please contact support.");
+        if (!s.isEmailVerified()) throw new IllegalStateException("Please verify your email first.");
+    }
+
+    /** Shows who the number belongs to (first name and last initial) before the customer sends. */
+    public TransferTarget lookupTransferRecipient(UUID senderId, String to) {
+        requireCanSend(senderId);
+        return new TransferTarget(shortName(findTransferRecipient(senderId, to)));
+    }
+
+    /**
+     * Moves money from one DeenWallet balance to another. It is free and instant, and no money leaves the wallet account: every balance
+     * sits in the same provider account, so this is only a change of who owns what. The debit, the credit and both history rows commit
+     * together or not at all. The balances are touched in a fixed order so two opposite transfers can never wait on each other.
+     */
+    public Transferred transfer(UUID senderId, String to, BigDecimal amount, String note) {
+        requireCanSend(senderId);
+        final long minor = toMinor(amount);
+        if (minor < 100) throw new IllegalArgumentException("Amount must be at least 1.00");
+        final User sender = users.findById(senderId).orElseThrow(() -> new IllegalArgumentException("User not found"));
+        final User rcpt = findTransferRecipient(senderId, to);
+        final UUID rid = rcpt.getId();
+        final UUID transferId = UUID.randomUUID();
+        final String cleanNote = note == null ? "" : note.replaceAll("[\\p{Cntrl}<>]", " ").trim();
+        final String suffix = cleanNote.isEmpty() ? "" : " - " + cleanNote;
+        final String low = "Your balance is too low for this.";
+        final Instant now = Instant.now();
+
+        Long balance = tx.execute(s -> {
+            wallets.ensure(senderId);
+            wallets.ensure(rid);
+            if (senderId.compareTo(rid) < 0) {
+                if (wallets.debit(senderId, minor) != 1) throw new IllegalArgumentException(low);
+                wallets.credit(rid, minor);
+            } else {
+                wallets.credit(rid, minor);
+                if (wallets.debit(senderId, minor) != 1) throw new IllegalArgumentException(low);   // rolls the credit back too
+            }
+            entries.save(WalletEntry.builder().id(UUID.randomUUID()).userId(senderId).kind(TRANSFER_OUT).status(COMPLETED).method("DEEN")
+                    .amountMinor(minor).feeMinor(0L).reference("dt-out-" + transferId).note(clip("To " + shortName(rcpt) + suffix)).completedAt(now).build());
+            entries.save(WalletEntry.builder().id(UUID.randomUUID()).userId(rid).kind(TRANSFER_IN).status(COMPLETED).method("DEEN")
+                    .amountMinor(minor).feeMinor(0L).reference("dt-in-" + transferId).note(clip("From " + shortName(sender) + suffix)).completedAt(now).build());
+            return wallets.findById(senderId).map(UserWallet::getBalanceMinor).orElse(0L);
+        });
+        log.info("DeenWallet transfer {}: {} minor units from user {} to user {}", transferId, minor, senderId, rid);
+
+        String amt = BigDecimal.valueOf(minor, 2).toPlainString();
+        try {
+            String outMsg = "You sent SLE " + amt + " to " + shortName(rcpt) + " - no fee.";
+            notifications.create(senderId, "WALLET_SPEND", "DEBIT - Sent to " + shortName(rcpt), outMsg, null, null);
+            push.sendToUser(senderId, "DEBIT - Sent to " + shortName(rcpt), outMsg, Map.of("type", "WALLET_SPEND"));
+            String inMsg = shortName(sender) + " sent you SLE " + amt + " on DeenWallet Transfer.";
+            notifications.create(rid, "WALLET_TOPUP", "CREDIT - Money received", inMsg, null, null);
+            push.sendToUser(rid, "CREDIT - Money received", inMsg, Map.of("type", "WALLET_TOPUP"));
+        } catch (RuntimeException ex) {
+            log.warn("Could not notify about DeenWallet transfer {}: {}", transferId, ex.toString());
+        }
+        emailActivity(senderId, "DEBIT: Money sent to " + shortName(rcpt), "DEBIT - Money sent",
+                "You sent money to another DeenWallet customer. There was no fee.", minor, "To " + shortName(rcpt) + suffix);
+        emailActivity(rid, "CREDIT: Money received on DeenWallet", "CREDIT - Money received",
+                shortName(sender) + " sent you money.", minor, "From " + shortName(sender) + suffix);
+        return new Transferred(minor, shortName(rcpt), balance == null ? 0L : balance);
     }
 
     // Catching up (missed webhooks)

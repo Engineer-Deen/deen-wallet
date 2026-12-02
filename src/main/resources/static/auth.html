@@ -270,51 +270,6 @@
       line-height: 16px;
     }
 
-    .password-strength {
-      margin-top: 10px;
-    }
-
-    .strength-bar {
-      height: 5px;
-      border-radius: 3px;
-      background: var(--border);
-      overflow: hidden;
-      margin-bottom: 10px;
-    }
-
-    .strength-bar-fill {
-      height: 100%;
-      width: 0%;
-      background: #C0392B;
-      transition: width 0.2s ease, background 0.2s ease;
-    }
-
-    .strength-checklist {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .strength-checklist li {
-      font-size: 12px;
-      color: var(--muted);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .strength-checklist li.met {
-      color: #1E8449;
-    }
-
-    .strength-checklist li .dot {
-      width: 14px;
-      text-align: center;
-    }
-
     .login-tabs {
       display: flex;
       gap: 8px;
@@ -400,28 +355,6 @@
     .support-chip:hover { background:#F5FAFB; border-color:#BFD0D5; }
     .support-chip:active { transform:scale(.98); }
     .whatsapp-chip { color:#15803D; border-color:#CFEAD8; background:#F7FCF8; }
-    .password-field-wrap {
-      position: relative;
-    }
-    .password-field-wrap .text-input {
-      padding-right: 44px;
-    }
-    .password-toggle-btn {
-      position: absolute;
-      right: 4px;
-      top: 50%;
-      transform: translateY(-50%);
-      background: none;
-      border: none;
-      font-size: 18px;
-      line-height: 1;
-      padding: 8px;
-      cursor: pointer;
-      opacity: 0.6;
-    }
-    .password-toggle-btn:hover {
-      opacity: 1;
-    }
 
 
     /* ============================================================
@@ -830,16 +763,6 @@
     .phone-prefix span { font-size:16px; font-weight:800; color:#fff; }
     .flag-badge { width:24px; height:24px; border-color:rgba(255,255,255,.25); }
     .phone-card input { height:100%; padding:0 16px; font-size:16px; color:#fff; }
-    .password-field-wrap .text-input { padding-right:52px !important; }
-    .password-toggle-btn { right:6px; width:44px; height:44px; padding:0; font-size:0 !important; line-height:0; opacity:1; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239db5bc' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center/22px no-repeat; }
-    .password-toggle-btn[aria-label="Hide password"] { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239db5bc' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E"); }
-    #screen-register .password-strength { margin-top:12px; }
-    .strength-bar { height:6px; border-radius:3px; background:#1f4856; margin-bottom:12px; }
-    .strength-checklist { gap:8px; }
-    .strength-checklist li { font-size:13.5px; color:#cfe0e4; gap:10px; }
-    .strength-checklist li .dot { width:18px; font-size:17px; line-height:1; color:#9db5bc; }
-    .strength-checklist li.met { color:#5fd38d; }
-    .strength-checklist li.met .dot { color:#5fd38d; }
     #screen-register .pin-label { margin-top:18px; margin-bottom:2px; }
     .pin-help { margin:0 0 10px; font-size:12.5px; color:#cfe0e4; }
     .pin-pair { display:flex; gap:12px; }
@@ -869,7 +792,6 @@
     .login-field-icon svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
     #screen-login .login-field .text-input { height:60px; padding:0 52px 0 50px; border-radius:18px; background:#0e2631; box-shadow:none; }
     #screen-login .login-field .text-input:focus { box-shadow:0 0 0 3px rgba(42,166,189,.15); }
-    .login-field .password-field-wrap { width:100%; }
     .login-forgot-row { margin:-4px 0 10px; }
     .login-link { padding:6px 0; color:#6ac0ce; font-weight:800; font-size:14.5px; }
     #login-turnstile { margin:12px 0 0 !important; }
@@ -1005,26 +927,8 @@
 
     <div class="auth-card">
       <h2>Security</h2>
-      <label for="reg-password">Password</label>
-      <div class="password-field-wrap">
-        <input class="text-input" id="reg-password" type="password" placeholder="At least 8 characters" />
-        <button type="button" class="password-toggle-btn" data-target="reg-password" aria-label="Show password">&#128065;</button>
-      </div>
-
-      <div class="password-strength" id="password-strength">
-        <div class="strength-bar">
-          <div class="strength-bar-fill" id="strength-bar-fill"></div>
-        </div>
-        <ul class="strength-checklist">
-          <li id="crit-length"><span class="dot">&#9675;</span> At least 8 characters</li>
-          <li id="crit-upper"><span class="dot">&#9675;</span> An uppercase letter</li>
-          <li id="crit-lower"><span class="dot">&#9675;</span> A lowercase letter</li>
-          <li id="crit-symbol"><span class="dot">&#9675;</span> A symbol (e.g. ! @ # $)</li>
-        </ul>
-      </div>
-
       <label for="reg-pin" class="pin-label">Session PIN</label>
-      <p class="pin-help">4-digit PIN. This is not your password.</p>
+      <p class="pin-help">Choose a 4-digit PIN. You will use it to confirm payments. You sign in with a code we email you.</p>
       <div class="pin-pair">
         <input class="text-input" id="reg-pin" type="password" maxlength="4" placeholder="PIN" inputmode="numeric" />
         <input class="text-input" id="reg-pin-confirm" type="password" maxlength="4" placeholder="Confirm PIN" inputmode="numeric" />
@@ -1043,7 +947,7 @@
     <div id="terms-modal" class="hidden" style="position:fixed;inset:0;z-index:5000;background:rgba(0,0,0,.45);align-items:center;justify-content:center;padding:20px;">
       <div style="background:#fff;border-radius:16px;max-width:390px;width:100%;padding:22px;max-height:80vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.2);">
         <h3 style="margin:0 0 10px;color:var(--text);">Terms &amp; Conditions</h3>
-        <p style="font-size:13px;line-height:1.6;color:var(--muted);">By creating a DeenWallet Transfer account, you agree to provide accurate information, keep your password and PIN confidential, use the service lawfully, and accept responsibility for activity performed through your account. DeenWallet Transfer may suspend access where required for security, fraud prevention, or violation of these terms.</p>
+        <p style="font-size:13px;line-height:1.6;color:var(--muted);">By creating a DeenWallet Transfer account, you agree to provide accurate information, keep your PIN and sign-in codes confidential, use the service lawfully, and accept responsibility for activity performed through your account. DeenWallet Transfer may suspend access where required for security, fraud prevention, or violation of these terms.</p>
         <button type="button" id="terms-close" class="btn-primary" style="width:100%;">Close</button>
       </div>
     </div>
@@ -1239,7 +1143,6 @@
       const regUsername = document.getElementById('reg-username');
       const regPhone = document.getElementById('reg-phone');
       const regEmail = document.getElementById('reg-email');
-      const regPassword = document.getElementById('reg-password');
 
       const confirmBtn = document.getElementById('confirm-btn');
       const confirmError = document.getElementById('confirm-error');
@@ -1640,7 +1543,6 @@
           const username = regUsername ? regUsername.value.trim() : '';
           const localPhone = regPhone ? cleanLocalPhone(regPhone.value) : '';
           const email = regEmail ? regEmail.value.trim() : '';
-          const password = regPassword ? regPassword.value : '';
 
           const phone = '+232' + localPhone; // e.g., +23274132162
 
@@ -1673,16 +1575,9 @@
             return;
           }
 
-          if (!fullName || !username || localPhone.length < 8 || !email || !password) {
+          if (!fullName || !username || localPhone.length < 8 || !email) {
             if (registerErrorText) registerErrorText.textContent =
                     'Please fill in every field with a valid phone number.';
-            if (registerError) registerError.classList.remove('hidden');
-            return;
-          }
-
-          if (!checkPasswordStrength(password).isValid) {
-            if (registerErrorText) registerErrorText.textContent =
-                    'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, and a symbol.';
             if (registerError) registerError.classList.remove('hidden');
             return;
           }
@@ -1698,7 +1593,6 @@
                 username,
                 phone: phone,      // cleaned number
                 email,
-                password,
                 pin: pin,
                 turnstileToken: DWHuman.token('register-human')
               },
@@ -1983,35 +1877,6 @@
         });
       }
 
-      // PASSWORD STRENGTH
-      if (regPassword) {
-        const strengthBarFill = document.getElementById('strength-bar-fill');
-        const critEls = {
-          length: document.getElementById('crit-length'),
-          upper: document.getElementById('crit-upper'),
-          lower: document.getElementById('crit-lower'),
-          symbol: document.getElementById('crit-symbol'),
-        };
-        const strengthColors = ['#C0392B', '#E67E22', '#E9C46A', '#2ECC71'];
-
-        regPassword.addEventListener('input', function (e) {
-          const password = e.target.value;
-          const { criteria, metCount, total } = checkPasswordStrength(password);
-          Object.keys(critEls).forEach((key) => {
-            if (critEls[key]) {
-              const met = criteria[key];
-              critEls[key].classList.toggle('met', met);
-              const dot = critEls[key].querySelector('.dot');
-              if (dot) dot.textContent = met ? '\u25CF' : '\u25CB';
-            }
-          });
-          if (strengthBarFill) {
-            strengthBarFill.style.width = (metCount / total) * 100 + '%';
-            strengthBarFill.style.background = strengthColors[Math.max(0, metCount - 1)];
-          }
-        });
-      }
-
       // CONFIRM FALLBACK
       function maybeShowConfirmFallback() {
         const knownEmail = confirmEmailInput ? confirmEmailInput.value.trim() : '';
@@ -2026,18 +1891,6 @@
       if (localStorage.getItem(DEENWALLET_CONFIG.TOKEN_STORAGE_KEY)) {
         window.location.href = AFTER_LOGIN_REDIRECT;
       }
-
-      // PASSWORD SHOW/HIDE TOGGLE
-      document.querySelectorAll('.password-toggle-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          const input = document.getElementById(btn.dataset.target);
-          if (!input) return;
-          const isHidden = input.type === 'password';
-          input.type = isHidden ? 'text' : 'password';
-          btn.textContent = isHidden ? '\u{1F576}\uFE0F' : '\u{1F441}\uFE0F';
-          btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
-        });
-      });
 
       console.log('Auth page initialized successfully');
     }
