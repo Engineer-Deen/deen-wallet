@@ -1095,8 +1095,9 @@ public class TransactionService {
                 + " through your payment link. It has been "
                 + (t.getServiceType() == TransactionServiceType.WALLET_RECEIVE ? "added to your DeenWallet balance."
                 : "sent to your " + (t.getServiceType() == TransactionServiceType.BANK_TRANSFER ? "bank account." : "mobile money account."));
-        notificationService.create(t.getUserId(), "PAYMENT_LINK_RECEIVED", "Payment received", msg, t.getId(), t.getTransactionCode());
-        pushNotificationService.sendToUser(t.getUserId(), "Payment received", msg,
+        final String noticeTitle = t.getServiceType() == TransactionServiceType.WALLET_RECEIVE ? "CREDIT - Payment received" : "Payment received";   // money into the balance
+        notificationService.create(t.getUserId(), "PAYMENT_LINK_RECEIVED", noticeTitle, msg, t.getId(), t.getTransactionCode());
+        pushNotificationService.sendToUser(t.getUserId(), noticeTitle, msg,
                 Map.of("type", "PAYMENT_LINK_RECEIVED", "transactionId", t.getId().toString()));
         try {
             final String payer = from;
@@ -1920,7 +1921,7 @@ public class TransactionService {
             return x;
         });
         if (done != null) {
-            notifyUser(done, "TRANSACTION_REFUNDED", "Refund sent",
+            notifyUser(done, "TRANSACTION_REFUNDED", "CREDIT - Refund sent",
                     "Your money for transfer " + done.getTransactionCode() + " has been returned to your DeenWallet balance.");
             if (done.getPaymentRequestId() == null) userWallet.emailRefund(done.getUserId(), done.getTotalChargedValue(), "Refund: " + walletNote(done));
         }

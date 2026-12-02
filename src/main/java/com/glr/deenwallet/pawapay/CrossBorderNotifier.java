@@ -41,7 +41,7 @@ public class CrossBorderNotifier {
                         "Money sent to " + to, "Your money has been sent",
                         to + " has received " + gets + ".", to, "SLE " + sent, "SLE " + total, gets);
                 case REFUNDED -> {
-                    tell(t, ref, "CROSS_BORDER_REFUNDED", "Payment returned",
+                    tell(t, ref, "CROSS_BORDER_REFUNDED", CrossBorderTransferService.paidFromWallet(t) ? "CREDIT - Payment returned" : "Payment returned",
                             "We could not send your money to " + to + ", so SLE " + total + " was returned to " + back + ".",
                             "Your payment was returned " + ref, "Your payment was returned",
                             "We could not deliver the money to " + to + ". SLE " + total + " has been returned to " + back + ".",

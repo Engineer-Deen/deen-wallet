@@ -427,13 +427,13 @@ public class UserWalletService {
         log.info("Wallet top-up {} credited: {} minor units to user {}", e.getReference(), e.getAmountMinor(), e.getUserId());
         try {
             String msg = "SLE " + BigDecimal.valueOf(e.getAmountMinor(), 2).toPlainString() + " was added to your DeenWallet balance.";
-            notifications.create(e.getUserId(), "WALLET_TOPUP", "Money added", msg, null, null);
-            push.sendToUser(e.getUserId(), "Money added", msg, Map.of("type", "WALLET_TOPUP"));
+            notifications.create(e.getUserId(), "WALLET_TOPUP", "CREDIT - Money added", msg, null, null);
+            push.sendToUser(e.getUserId(), "CREDIT - Money added", msg, Map.of("type", "WALLET_TOPUP"));
         } catch (RuntimeException ex) {
             log.warn("Could not notify user {} about wallet top-up: {}", e.getUserId(), ex.toString());
         }
         String how = "BANK".equals(e.getMethod()) ? "bank" : "MOMO".equals(e.getMethod()) ? "mobile money" : "card";
-        emailActivity(e.getUserId(), "Money added to your DeenWallet balance", "Money added",
+        emailActivity(e.getUserId(), "CREDIT: Money added to your DeenWallet balance", "CREDIT - Money added",
                 "Your DeenWallet balance was topped up successfully.", e.getAmountMinor(), "Added by " + how);
     }
 
@@ -456,18 +456,18 @@ public class UserWalletService {
         String what = note == null || note.isBlank() ? "" : " " + clip(note) + ".";
         String msg = "SLE " + BigDecimal.valueOf(totalMinor, 2).toPlainString() + " was taken from your DeenWallet balance." + what;
         try {
-            notifications.create(userId, "WALLET_SPEND", "Paid from your balance", msg, null, null);
-            push.sendToUser(userId, "Paid from your balance", msg, Map.of("type", "WALLET_SPEND"));
+            notifications.create(userId, "WALLET_SPEND", "DEBIT - Paid from your balance", msg, null, null);
+            push.sendToUser(userId, "DEBIT - Paid from your balance", msg, Map.of("type", "WALLET_SPEND"));
         } catch (RuntimeException ex) {
             log.warn("Could not notify user {} about a wallet payment: {}", userId, ex.toString());
         }
-        emailActivity(userId, "Paid from your DeenWallet balance", "Paid from your balance",
+        emailActivity(userId, "DEBIT: Paid from your DeenWallet balance", "DEBIT - Paid from your balance",
                 "Money was taken from your DeenWallet balance for a payment you made.", totalMinor, note);
     }
 
     /** Emails the customer that a refund went back to the balance (the in-app notice and push are sent by the caller). Never throws. */
     public void emailRefund(UUID userId, long totalMinor, String note) {
-        emailActivity(userId, "Refund added to your DeenWallet balance", "Refund received",
+        emailActivity(userId, "CREDIT: Refund added to your DeenWallet balance", "CREDIT - Refund received",
                 "A payment was returned to your DeenWallet balance.", totalMinor, note);
     }
 
