@@ -24,12 +24,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Pattern;
 
 /**
  * "Withdraw from crypto wallet": the customer sends USDT or USDC to a one-off address from HoneyCoin and HoneyCoin pays leones to
- * the Orange Money / Africell Money number they give. DeenWallet never holds the crypto or the money. Switched on with
- * CRYPTO_WITHDRAW_ENABLED=true (and the HoneyCoin keys). Coin limits (env): CRYPTO_WITHDRAW_MIN, CRYPTO_WITHDRAW_MAX.
+ * the Orange Money / Africell Money number they give. DeenWallet never holds the crypto or the money. On by default (it also needs
+ * the HoneyCoin keys); CRYPTO_WITHDRAW_ENABLED=false in the env file switches it off. Coin limits (env): CRYPTO_WITHDRAW_MIN, CRYPTO_WITHDRAW_MAX.
  * Success is never taken from a webhook: the order is always re-read from HoneyCoin first.
  */
 @Service
@@ -38,7 +37,6 @@ public class CryptoWithdrawService {
     private static final Logger log = LoggerFactory.getLogger(CryptoWithdrawService.class);
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String REF_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    private static final Pattern EVM_ADDRESS = Pattern.compile("^0x[0-9a-fA-F]{40}$");
 
     private static final String COLUMNS = "w.id, w.reference, w.asset, w.chain, w.crypto_amount, w.operator, w.phone, w.status, w.deposit_address, "
             + "w.expected_amount, w.expires_at, w.deposit_tx_id, w.refund_tx_id, w.failure_reason, CAST(EXTRACT(EPOCH FROM w.created_at) * 1000 AS bigint), "
@@ -55,7 +53,7 @@ public class CryptoWithdrawService {
     @PersistenceContext
     private EntityManager em;
 
-    @Value("${CRYPTO_WITHDRAW_ENABLED:false}")
+    @Value("${CRYPTO_WITHDRAW_ENABLED:true}")
     private boolean enabled;
     @Value("${CRYPTO_WITHDRAW_MIN:2}")
     private BigDecimal minCoin;
@@ -115,7 +113,7 @@ public class CryptoWithdrawService {
         m.put("maxAmount", maxCoin);
         m.put("minPayoutSle", minPayoutSle);
         m.put("maxPayoutSle", maxPayoutSle);
-        m.put("assets", CryptoOrderService.assetList());
+        m.put("assets", CryptoOrderService.assetList(true));
         m.put("operators", CryptoOrderService.operatorList());
         return m;
     }
@@ -150,7 +148,7 @@ public class CryptoWithdrawService {
         }
         final String asset = CryptoOrderService.parseAsset(b.getAsset());
         String chain = b.getChain() == null ? "" : b.getChain().trim().toUpperCase();
-        if (!CryptoOrderService.chainIds().contains(chain)) throw new IllegalArgumentException("Choose the network you will send " + asset + " on.");
+        if (!CryptoOrderService.offrampChainIds().contains(chain)) throw new IllegalArgumentException("Choose the network you will send " + asset + " on.");
         BigDecimal amount = b.getAmount();
         if (amount == null || amount.signum() <= 0 || amount.scale() > 6) throw new IllegalArgumentException("Enter how much " + asset + " you will send.");
         if (amount.compareTo(minCoin) < 0) throw new IllegalArgumentException("The smallest amount is " + minCoin.stripTrailingZeros().toPlainString() + " " + asset + ".");
@@ -175,7 +173,7 @@ public class CryptoWithdrawService {
         String refund = b.getRefundAddress() == null ? "" : b.getRefundAddress().trim();
         // Required: if a payout fails the coin goes back here. Without it HoneyCoin would return it to the sending address, which is
         // wrong for exchange and custodial wallets.
-        if (!EVM_ADDRESS.matcher(refund).matches() || refund.matches("^0x0{40}$")) {
+        if (!CryptoOrderService.validAddress(chain, refund)) {
             throw new IllegalArgumentException("Enter a wallet address you control, on the same network, where your coin is returned if the payout fails.");
         }
         String name = u.getFullName() == null || u.getFullName().isBlank() ? "DeenWallet customer" : u.getFullName().trim();

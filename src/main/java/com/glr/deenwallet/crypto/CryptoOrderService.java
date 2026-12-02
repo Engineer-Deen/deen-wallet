@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
 /**
  * "Send to a crypto wallet": the customer pays with Orange Money / Africell Money and HoneyCoin sends USDT or USDC to the wallet
  * address they give. DeenWallet never holds the money or the crypto: HoneyCoin charges the customer's phone directly.
- * Everything is OFF until CRYPTO_ENABLED=true. Limits (env): CRYPTO_MIN_MINOR, CRYPTO_MAX_MINOR, CRYPTO_DAILY_LIMIT_MINOR,
+ * On by default (it also needs the HoneyCoin keys); CRYPTO_ENABLED=false in the env file switches it off. Limits (env): CRYPTO_MIN_MINOR, CRYPTO_MAX_MINOR, CRYPTO_DAILY_LIMIT_MINOR,
  * CRYPTO_REQUIRE_KYC (default true: only ID-verified customers).
  */
 @Service
@@ -54,6 +54,20 @@ public class CryptoOrderService {
         CHAINS.put("ARB", "Arbitrum One");
         CHAINS.put("OPTIMISM", "Optimism");
     }
+    /** Networks HoneyCoin pays out from (Withdraw). All of the above plus Solana, Tron and Tempo, which cannot be used to receive crypto. */
+    private static final Map<String, String> OFFRAMP_CHAINS = new LinkedHashMap<>();
+    /** A line shown under a network when it needs something the customer should know before sending. */
+    private static final Map<String, String> CHAIN_NOTES = Map.of(
+            "TRON", "Tron: sending on this network costs a network fee in TRX, paid from your own wallet. Keep some TRX in it.");
+    static {
+        OFFRAMP_CHAINS.putAll(CHAINS);
+        OFFRAMP_CHAINS.put("SOLANA", "Solana");
+        OFFRAMP_CHAINS.put("TRON", "Tron (TRC20)");
+        OFFRAMP_CHAINS.put("TEMPO", "Tempo");
+    }
+    private static final Pattern BASE58_SOLANA = Pattern.compile("^[1-9A-HJ-NP-Za-km-z]{32,44}$");
+    private static final Pattern BASE58_TRON = Pattern.compile("^T[1-9A-HJ-NP-Za-km-z]{33}$");
+
     /** The coins a customer can receive. */
     private static final Map<String, String> ASSETS = new LinkedHashMap<>();
     static {
@@ -91,7 +105,7 @@ public class CryptoOrderService {
     @PersistenceContext
     private EntityManager em;
 
-    @Value("${CRYPTO_ENABLED:false}")
+    @Value("${CRYPTO_ENABLED:true}")
     private boolean enabled;
     @Value("${CRYPTO_MIN_MINOR:500}")
     private long minMinor;
@@ -159,7 +173,7 @@ public class CryptoOrderService {
         m.put("needsVerification", requireKyc && !verified);
         m.put("minMinor", minMinor);
         m.put("dailyLeftMinor", kyc.snapshot(userId).mobileMoney().remainingMinor());   // the customer's KYC daily limit is the only limit
-        m.put("assets", assetList());
+        m.put("assets", assetList(false));
         m.put("operators", operatorList());
         return m;
     }
@@ -184,11 +198,14 @@ public class CryptoOrderService {
     }
 
     /** Shared with the withdraw service so both screens offer the same coins, networks and operators. */
-    static List<Map<String, Object>> assetList() {
+    static List<Map<String, Object>> assetList(boolean offramp) {
         List<Map<String, Object>> assets = new ArrayList<>();
         for (Map.Entry<String, String> a : ASSETS.entrySet()) {
             List<Map<String, String>> chains = new ArrayList<>();
-            for (Map.Entry<String, String> e : chainsFor(a.getKey()).entrySet()) chains.add(Map.of("id", e.getKey(), "name", e.getValue()));
+            for (Map.Entry<String, String> e : (offramp ? OFFRAMP_CHAINS : chainsFor(a.getKey())).entrySet()) {
+                String note = CHAIN_NOTES.get(e.getKey());
+                chains.add(note == null ? Map.of("id", e.getKey(), "name", e.getValue()) : Map.of("id", e.getKey(), "name", e.getValue(), "note", note));
+            }
             assets.add(Map.of("id", a.getKey(), "name", a.getValue(), "chains", chains));
         }
         return assets;
@@ -200,9 +217,18 @@ public class CryptoOrderService {
         return ops;
     }
 
-    static java.util.Set<String> chainIds() { return CHAINS.keySet(); }
+    static java.util.Set<String> offrampChainIds() { return OFFRAMP_CHAINS.keySet(); }
+
+    /** Whether the address looks right for the network: 0x + 40 hex for the Ethereum-style networks, base58 for Solana and Tron. */
+    static boolean validAddress(String chain, String address) {
+        if (address == null) return false;
+        String a = address.trim();
+        if ("SOLANA".equals(chain)) return BASE58_SOLANA.matcher(a).matches();
+        if ("TRON".equals(chain)) return BASE58_TRON.matcher(a).matches();
+        return EVM_ADDRESS.matcher(a).matches() && !a.matches("^0x0{40}$");
+    }
     static java.util.Set<String> operatorIds() { return OPERATORS.keySet(); }
-    static String chainName(String id) { return CHAINS.getOrDefault(id, id); }
+    static String chainName(String id) { return OFFRAMP_CHAINS.getOrDefault(id, id); }
     static String operatorName(String id) { return OPERATORS.getOrDefault(id, id); }
 
     static String parseAsset(String raw) {

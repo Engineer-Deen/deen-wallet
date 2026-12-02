@@ -49,11 +49,21 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Login step 1: emails a 6-digit code to a registered customer (the human check is asked here, where mail can be abused). */
+    @PostMapping("/email-code")
+    public ResponseEntity<Void> emailCode(
+            @Valid @RequestBody LoginCodeRequest r
+    ) {
+        turnstile.verify(r.getTurnstileToken());
+        authService.requestLoginCode(r.getEmail());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Login step 2: the email and the code that was emailed. */
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(
             @Valid @RequestBody LoginRequest r
     ) {
-        turnstile.verify(r.getTurnstileToken());
         return ResponseEntity.ok(authService.login(r));
     }
 

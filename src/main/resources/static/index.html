@@ -12393,6 +12393,15 @@
                 img.replaceWith(fb);
             }));
         }
+        // A network can carry a line the customer should read first (Tron: the network fee is paid in TRX from their own wallet).
+        function cwNetNote() {
+            const sel = plEl('cw-chain');
+            const o = sel.options[sel.selectedIndex];
+            const note = o ? o.getAttribute('data-note') : null;
+            plEl('cw-net-help').textContent = note || plEl('cw-net-help').getAttribute('data-base') || '';
+            const chain = sel.value;
+            plEl('cw-refund').placeholder = chain === 'SOLANA' ? 'Solana address' : chain === 'TRON' ? 'T...' : '0x...';
+        }
         // Picking a coin asks which network you will send it on. The amount only opens once a network is chosen.
         function cwPickCoin(id) {
             cwAsset = id;
@@ -12404,8 +12413,9 @@
             const a = cwAssetInfo();
             plEl('cw-net-label').textContent = 'Which network will you send ' + id + ' on?';
             plEl('cw-chain').innerHTML = '<option value="">Select the ' + escapeHtml(id) + ' network</option>' +
-                (a ? a.chains : []).map((c) => '<option value="' + escapeHtml(c.id) + '">' + escapeHtml(c.name) + '</option>').join('');
-            plEl('cw-net-help').textContent = 'Choose the network you will withdraw ' + id + ' on from your wallet or exchange. For Binance, use BNB Smart Chain (BEP20).';
+                (a ? a.chains : []).map((c) => '<option value="' + escapeHtml(c.id) + '"' + (c.note ? ' data-note="' + escapeHtml(c.note) + '"' : '') + '>' + escapeHtml(c.name) + '</option>').join('');
+            plEl('cw-net-help').setAttribute('data-base', 'Choose the network you will withdraw ' + id + ' on from your wallet or exchange. For Binance, use BNB Smart Chain (BEP20).');
+            cwNetNote();
             plEl('cw-amt-label').textContent = 'Amount of ' + id + ' you will send';
             cwShow('cw-more', false);
             plEl('cw-quote').textContent = '';
@@ -12428,7 +12438,14 @@
             if (cwCfg && v < cwCfg.minAmount) return 'The smallest amount is ' + cwCfg.minAmount + ' ' + cwAsset + '.';
             if (cwCfg && v > cwCfg.maxAmount) return 'The largest amount is ' + cwCfg.maxAmount + ' ' + cwAsset + '.';
             const r = plEl('cw-refund').value.trim();
-            if (!/^0x[0-9a-fA-F]{40}$/.test(r)) return 'Enter your refund address. It starts with 0x and is 42 characters long.';
+            const chain = plEl('cw-chain').value;
+            if (chain === 'SOLANA') {
+                if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(r)) return 'Enter your refund address. A Solana address is 32 to 44 letters and numbers.';
+            } else if (chain === 'TRON') {
+                if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(r)) return 'Enter your refund address. A Tron address starts with T and is 34 characters long.';
+            } else if (!/^0x[0-9a-fA-F]{40}$/.test(r)) {
+                return 'Enter your refund address. It starts with 0x and is 42 characters long.';
+            }
             return '';
         }
         function cwGoPay() {
@@ -12574,7 +12591,7 @@
             const b = e.target.closest('button[data-v]');
             if (b) cwPickCoin(b.getAttribute('data-v'));
         });
-        plEl('cw-chain').addEventListener('change', () => cwShow('cw-more', !!plEl('cw-chain').value));
+        plEl('cw-chain').addEventListener('change', () => { cwShow('cw-more', !!plEl('cw-chain').value); cwNetNote(); });
         plEl('cw-tabs').addEventListener('click', (e) => {
             const b = e.target.closest('button[data-v]');
             if (!b) return;

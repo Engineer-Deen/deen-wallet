@@ -87,8 +87,8 @@ public class PaymentRequestService {
     @Value("${PAY_LINK_BASE_URL:https://pay.deenwallapp.com}")
     private String payLinkBase;
 
-    /** Card payments on payment links. Off until Monime has activated cards for the account: set CARD_PAYMENTS_ENABLED=true. */
-    @Value("${CARD_PAYMENTS_ENABLED:false}")
+    /** Card payments on payment links. On by default; CARD_PAYMENTS_ENABLED=false in the env file switches them off. */
+    @Value("${CARD_PAYMENTS_ENABLED:true}")
     private boolean cardEnabled;
 
     private final Map<String, Deque<Long>> starts = new ConcurrentHashMap<>();

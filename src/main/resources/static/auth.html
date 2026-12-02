@@ -887,8 +887,6 @@
     .bio-go { color:#6ac0ce; }
     .bio-hint { margin:0 24px; font-size:13.5px; line-height:1.55; color:#9db5bc; }
     .biometric-btn { background:#12303b; border-color:#1c4654; color:#fff; }
-    #forgot-password-panel { margin:18px 20px 0; background:#12303b; border-color:#1c4654; }
-    #forgot-password-panel h3 { color:#fff; }
     .field-note { color:#9db5bc; }
     .login-card .field-note { margin:0 0 12px; }
     .btn-secondary { background:#0e2631; border-color:#1c4654; color:#fff; }
@@ -1158,34 +1156,33 @@
               <input class="text-input" id="login-email" type="email" placeholder="Account email" autocomplete="username" aria-label="Account email" />
             </div>
 
-            <div class="login-field">
-              <span class="login-field-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.4"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></span>
-              <div class="password-field-wrap">
-                <input class="text-input" id="login-password" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" />
-                <button type="button" class="password-toggle-btn" data-target="login-password" aria-label="Show password">&#128065;</button>
+            <div id="login-code-wrap" class="hidden">
+              <p class="field-note" id="login-code-note" style="margin:0 0 10px;"></p>
+              <div class="login-field">
+                <span class="login-field-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.4"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></span>
+                <input class="text-input otp-input" id="login-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" aria-label="6-digit login code" />
               </div>
-            </div>
-
-            <div class="login-forgot-row">
-              <button type="button" class="login-link" id="forgot-password-btn">Forgot password?</button>
+              <div class="login-forgot-row" style="justify-content:space-between;gap:12px;">
+                <button type="button" class="login-link" id="login-resend-btn" disabled>Resend code</button>
+                <button type="button" class="login-link" id="login-change-email">Use a different email</button>
+              </div>
             </div>
 
             <div id="login-error" class="inline-error hidden"><span>&#9888;</span><span id="login-error-text"></span></div>
             <div id="login-rate-status" class="field-note hidden" style="margin-top:8px;color:#B9770E;text-align:center;"></div>
             <div id="login-recovery" class="hidden" style="margin-top:10px;padding:12px;border:1px solid #E4ECEF;border-radius:12px;background:#F7FAFB;font-size:13px;line-height:1.5;">
-              <button type="button" id="login-verify-email" class="support-chip" style="width:100%;margin-bottom:8px;">Verify or resend email code</button>
               <a id="login-support-whatsapp" class="support-chip whatsapp-chip" style="display:flex;text-align:center;text-decoration:none;justify-content:center;align-items:center;" target="_blank" rel="noopener">◉ Contact support on WhatsApp</a>
             </div>
 
             <div id="login-turnstile" style="display:none;justify-content:center;margin:12px 0 4px;"></div>
           </div>
           </div>
-          <button class="btn-primary" id="login-btn">Log in</button>
+          <button class="btn-primary" id="login-btn">Send login code</button>
 
           <div id="biometric-section" hidden>
             <div class="login-or"><span>OR</span></div>
             <div class="bio-accounts" id="biometric-accounts"></div>
-            <p class="bio-hint" id="biometric-hint" hidden>Biometric login isn't set up on this phone yet. Log in with your password, then turn it on from the menu.</p>
+            <p class="bio-hint" id="biometric-hint" hidden>Biometric login isn't set up on this phone yet. Log in with an email code, then turn it on from the menu.</p>
           </div>
 
           <div class="login-security-row">
@@ -1197,18 +1194,6 @@
           <div class="login-bottom-signup">
             Don't have an account?
             <button id="go-to-register-from-login">Sign up</button>
-          </div>
-
-          <div id="forgot-password-panel" class="recovery-panel hidden">
-            <h3>Reset your password</h3>
-            <p>Enter your registered email and we will send a secure password reset link.</p>
-            <input class="text-input" id="forgot-password-email" type="email" placeholder="Your email" autocomplete="email" />
-            <div id="forgot-human" data-human-check></div>
-            <div id="forgot-password-message" class="field-note" style="margin-top:8px;"></div>
-            <div class="recovery-actions">
-              <button type="button" class="btn-primary" id="forgot-password-send" style="margin-top:12px;">Send recovery code</button>
-              <button type="button" class="btn-secondary" id="forgot-password-cancel">Cancel</button>
-            </div>
           </div>
         </div>
       </section>
@@ -1270,17 +1255,14 @@
       const loginError = document.getElementById('login-error');
       const loginErrorText = document.getElementById('login-error-text');
       const loginEmail = document.getElementById('login-email');
-      const loginPassword = document.getElementById('login-password');
+      const loginCode = document.getElementById('login-code');
+      const loginCodeWrap = document.getElementById('login-code-wrap');
+      const loginCodeNote = document.getElementById('login-code-note');
+      const loginResendBtn = document.getElementById('login-resend-btn');
+      const loginChangeEmail = document.getElementById('login-change-email');
       const loginRecovery = document.getElementById('login-recovery');
-      const loginVerifyEmail = document.getElementById('login-verify-email');
       const loginSupportWhatsApp = document.getElementById('login-support-whatsapp');
       const loginRateStatus = document.getElementById('login-rate-status');
-      const forgotPasswordBtn = document.getElementById('forgot-password-btn');
-      const forgotPasswordPanel = document.getElementById('forgot-password-panel');
-      const forgotPasswordEmail = document.getElementById('forgot-password-email');
-      const forgotPasswordSend = document.getElementById('forgot-password-send');
-      const forgotPasswordCancel = document.getElementById('forgot-password-cancel');
-      const forgotPasswordMessage = document.getElementById('forgot-password-message');
 
       const accountLockModal = document.getElementById('account-lock-modal');
       const accountLockWhatsApp = document.getElementById('account-lock-whatsapp');
@@ -1299,69 +1281,6 @@
       const loginTabEmail = document.getElementById('login-tab-email');
       const loginTabPhone = document.getElementById('login-tab-phone');
       const loginPhoneNote = document.getElementById('login-phone-note');
-
-
-      if (forgotPasswordBtn) {
-        forgotPasswordBtn.addEventListener('click', function () {
-          window.location.href = 'reset-password.html';
-        });
-      }
-      if (forgotPasswordCancel) {
-        forgotPasswordCancel.addEventListener('click', function () {
-          if (forgotPasswordPanel) forgotPasswordPanel.classList.add('hidden');
-          if (forgotPasswordMessage) forgotPasswordMessage.textContent = '';
-        });
-      }
-      if (forgotPasswordSend) {
-        forgotPasswordSend.addEventListener('click', async function () {
-          const email = forgotPasswordEmail ? forgotPasswordEmail.value.trim() : '';
-
-          if (forgotPasswordMessage) {
-            forgotPasswordMessage.textContent = '';
-          }
-
-          if (!email) {
-            if (forgotPasswordMessage) {
-              forgotPasswordMessage.textContent = 'Enter your registered email address.';
-            }
-            return;
-          }
-
-          if (forgotPasswordSend) {
-            forgotPasswordSend.disabled = true;
-            forgotPasswordSend.innerHTML = '<div class="spinner"></div>';
-          }
-
-          try {
-            await apiRequest('/api/auth/forgot-password', {
-              method: 'POST',
-              body: { email, turnstileToken: DWHuman.token('forgot-human') }
-            });
-
-            if (forgotPasswordMessage) {
-              forgotPasswordMessage.textContent =
-                      'A password reset link has been sent to your email. Please check your inbox (and spam folder).';
-              forgotPasswordMessage.style.color = '#2E9FB0';
-            }
-          } catch (error) {
-            console.error('Password reset request error:', error);
-            if (forgotPasswordMessage) {
-              // An email that is not registered is rejected with a clear message.
-              forgotPasswordMessage.textContent = (error && error.status === 400 && error.message)
-                      ? error.message
-                      : (error && error.isNetworkError
-                          ? 'No internet connection. Please check your connection and try again.'
-                          : 'We could not process the request right now. Please try again later.');
-              forgotPasswordMessage.style.color = 'var(--error)';
-            }
-          } finally {
-            if (forgotPasswordSend) {
-              forgotPasswordSend.disabled = false;
-              forgotPasswordSend.textContent = 'Send reset link';
-            }
-          }
-        });
-      }
       // Biometric login: the person chooses WHICH account to sign in to
       const biometricSection = document.getElementById('biometric-section');
       const biometricAccountsEl = document.getElementById('biometric-accounts');
@@ -1402,7 +1321,7 @@
           title.textContent = isOld ? 'Biometric login needs setting up again'
                   : 'Sign in as ' + (account.firstName || 'your account');
           const sub = document.createElement('span');
-          sub.textContent = isOld ? 'Log in with your password, then turn it on again.'
+          sub.textContent = isOld ? 'Log in with an email code, then turn it on again.'
                   : (account.maskedEmail || ('Account ' + (account.accountNumber || '')));
           text.appendChild(title);
           text.appendChild(sub);
@@ -1479,12 +1398,15 @@
         });
       }
 
-      if (loginPassword) {
-        loginPassword.addEventListener('keydown', function (e) {
+      if (loginCode) {
+        loginCode.addEventListener('keydown', function (e) {
           if (e.key === 'Enter') {
             e.preventDefault();
             handleLogin();
           }
+        });
+        loginCode.addEventListener('input', function () {
+          loginCode.value = loginCode.value.replace(/\D/g, '').slice(0, 6);
         });
       }
 
@@ -1492,23 +1414,17 @@
         loginEmail.addEventListener('keydown', function (e) {
           if (e.key === 'Enter') {
             e.preventDefault();
-            loginPassword.focus();
+            handleLogin();
           }
         });
       }
 
-      if (loginVerifyEmail) {
-        loginVerifyEmail.addEventListener('click', function () {
-          const email = loginEmail ? loginEmail.value.trim() : '';
-          if (confirmEmailInput) confirmEmailInput.value = email;
-          if (confirmEmailMasked) confirmEmailMasked.textContent = maskEmail(email);
-          if (confirmFallback) confirmFallback.classList.add('hidden');
-          if (email) {
-            apiRequest('/api/auth/resend-otp', { method: 'POST', body: { email } })
-                    .then(function(){ startResendCooldown(60); })
-                    .catch(function(error){ if (resendErrorText) resendErrorText.textContent = error.message || 'Please wait before requesting another code.'; if (resendError) resendError.classList.remove('hidden'); });
-          }
-          goToScreen('screen-confirm');
+      if (loginResendBtn) loginResendBtn.addEventListener('click', function () { sendLoginCode(true); });
+      if (loginChangeEmail) {
+        loginChangeEmail.addEventListener('click', function () {
+          if (loginError) loginError.classList.add('hidden');
+          setLoginStep('email');
+          if (loginEmail) loginEmail.focus();
         });
       }
 
@@ -1520,9 +1436,9 @@
         const textEl = document.getElementById('account-lock-text');
         if (titleEl) titleEl.textContent = pause ? 'Login paused' : 'Account blocked';
         if (textEl) textEl.textContent = pause
-          ? 'You entered a wrong password 5 times, so login is paused for 5 minutes. Please wait for the countdown to finish and try again. If you forgot your password, or need help, contact DeenWallet Transfer Support.'
+          ? 'You entered a wrong login code 5 times, so login is paused for 5 minutes. Please wait for the countdown to finish and try again. If you need help, contact DeenWallet Transfer Support.'
           : 'Your account has been blocked because of multiple incorrect PIN attempts. Please contact DeenWallet Transfer Support to have an administrator unlock your account.';
-        const hello = pause ? 'Hello DeenWallet Transfer Support, my login was paused after incorrect password attempts.' : 'Hello DeenWallet Transfer Support, my account was blocked after incorrect PIN attempts.';
+        const hello = pause ? 'Hello DeenWallet Transfer Support, my login was paused after incorrect login code attempts.' : 'Hello DeenWallet Transfer Support, my account was blocked after incorrect PIN attempts.';
         if (accountLockWhatsApp) accountLockWhatsApp.href = number ? 'https://wa.me/' + number + '?text=' + encodeURIComponent(hello) : '#';
         if (accountLockModal) accountLockModal.style.display = 'flex';
       }
@@ -1545,28 +1461,142 @@
             clearInterval(loginRateTimer);
             loginRateTimer = null;
             if (loginRateStatus) loginRateStatus.classList.add('hidden');
-            if (loginBtn) { loginBtn.disabled = false; loginBtn.textContent = 'Log in'; }
+            if (loginBtn) { loginBtn.disabled = false; loginBtn.textContent = loginBtnLabel(); }
             return;
           }
           if (loginRateStatus) loginRateStatus.textContent = 'Login temporarily paused. Try again in ' + remaining + ' seconds.';
         }, 1000);
       }
 
+      // The login has two steps: the email gets a 6-digit code, then the code logs in. There is no password.
+      let loginStep = 'email';
+      let loginResendTimer = null;
+
+      function loginBtnLabel() { return loginStep === 'code' ? 'Log in' : 'Send login code'; }
+
+      function showLoginError(msg) {
+        if (loginErrorText) loginErrorText.textContent = msg;
+        if (loginError) loginError.classList.remove('hidden');
+      }
+
+      function stopLoginResend() {
+        if (loginResendTimer) { clearInterval(loginResendTimer); loginResendTimer = null; }
+        if (loginResendBtn) { loginResendBtn.disabled = false; loginResendBtn.textContent = 'Resend code'; }
+      }
+
+      function startLoginResend(seconds) {
+        stopLoginResend();
+        let left = seconds;
+        if (!loginResendBtn) return;
+        loginResendBtn.disabled = true;
+        loginResendBtn.textContent = 'Resend code in ' + left + 's';
+        loginResendTimer = setInterval(function () {
+          left -= 1;
+          if (left <= 0) { stopLoginResend(); return; }
+          loginResendBtn.textContent = 'Resend code in ' + left + 's';
+        }, 1000);
+      }
+
+      function setLoginStep(step) {
+        loginStep = step;
+        const codeStep = step === 'code';
+        if (loginCodeWrap) loginCodeWrap.classList.toggle('hidden', !codeStep);
+        if (loginEmail) loginEmail.readOnly = codeStep;
+        const box = document.getElementById('login-turnstile');
+        if (box && dwTs.on) box.style.display = codeStep ? 'none' : 'flex';
+        if (loginBtn && !loginRateTimer) loginBtn.textContent = loginBtnLabel();
+        if (codeStep) { if (loginCode) { loginCode.value = ''; loginCode.focus(); } } else { stopLoginResend(); }
+      }
+
+      // Shows what went wrong (wrong code, login paused, no account...) and starts the pause countdown when the server says to wait.
+      // Returns true when the login is paused.
+      function handleLoginFailure(error) {
+        const msg = (error && error.message) || 'Login failed. Please try again.';
+        showLoginError(msg);
+        if (loginRecovery) loginRecovery.classList.add('hidden');
+        const lower = msg.toLowerCase();
+        const rateLimited = !!error && error.status === 429 && Number(error.retryAfter) > 0;
+        if (rateLimited) {
+          if (loginRecovery) loginRecovery.classList.remove('hidden');
+          startLoginRateCountdown(error.retryAfter);
+        } else if (loginRateStatus) {
+          loginRateStatus.classList.add('hidden');
+          if (loginRateTimer) { clearInterval(loginRateTimer); loginRateTimer = null; }
+        }
+        const accountPaused = lower.includes('login is temporarily paused') || lower.includes('too many incorrect login attempts') || lower.includes('login temporarily paused');
+        const paused = rateLimited || accountPaused;
+        const pinLocked = lower.includes('pin was entered incorrectly')
+                || lower.includes('incorrect pin attempts')
+                || lower.includes('pin attempts');
+        const accountLocked = lower.includes('account is locked') || lower.includes('account blocked');
+        if (loginRecovery && paused) loginRecovery.classList.remove('hidden');
+        if (paused) {
+          if (accountPaused) {
+            showLoginError('Your login is temporarily paused because of several wrong codes. Please wait for the countdown to finish, then ask for a new code.');
+            showAccountLockModal('pause');
+          } else {
+            // A device-level "slow down" (not an account lock): say so plainly.
+            showLoginError('Too many attempts from this device. Please wait for the countdown to finish, then try again.');
+          }
+        } else if (pinLocked || accountLocked) {
+          showAccountLockModal();
+        }
+        if (loginSupportWhatsApp) {
+          const number = String(window.DEENWALLET_SUPPORT_WHATSAPP || '').replace(/\D/g, '');
+          loginSupportWhatsApp.href = number ? 'https://wa.me/' + number + '?text=' + encodeURIComponent('Hello DeenWallet Transfer Support, I need help with my account.') : '#';
+        }
+        console.error('Login error:', error);
+        return rateLimited;
+      }
+
+      // Step 1: email a 6-digit code.
+      async function sendLoginCode(isResend) {
+        if (!loginEmail) return;
+        if (loginError) loginError.classList.add('hidden');
+        const email = loginEmail.value.trim();
+        if (!email) { showLoginError('Enter your email.'); return; }
+        if (isResend && dwTs.on) {
+          // A new code needs a new "Verify you are human" tick, which only shows on the first step.
+          setLoginStep('email');
+          showLoginError('Tick the "Verify you are human" box, then tap Send login code.');
+          return;
+        }
+        let rateLimited = false;
+        if (isResend) { if (loginResendBtn) loginResendBtn.disabled = true; }
+        else if (loginBtn) { loginBtn.disabled = true; loginBtn.innerHTML = '<div class="spinner"></div>'; }
+        try {
+          await apiRequest('/api/auth/email-code', {
+            method: 'POST',
+            body: { email, turnstileToken: dwTurnstileToken() }
+          });
+          if (loginCodeNote) loginCodeNote.textContent = 'We sent a 6-digit code to ' + maskEmail(email) + '. It expires in 10 minutes.';
+          setLoginStep('code');
+          startLoginResend(60);
+        } catch (error) {
+          rateLimited = handleLoginFailure(error);
+          if (isResend) setTimeout(function () { if (!loginResendTimer && loginResendBtn) loginResendBtn.disabled = false; }, 5000);
+        } finally {
+          if (!isResend && loginBtn) {
+            loginBtn.textContent = loginBtnLabel();
+            if (!rateLimited && !loginRateTimer) loginBtn.disabled = false;
+          }
+        }
+      }
+
+      // Step 2: the code logs in.
       async function handleLogin() {
-        if (!loginEmail || !loginPassword) return;
-        let rateLimitedThisAttempt = false;
+        if (!loginEmail) return;
+        if (loginError) loginError.classList.add('hidden');
+        if (loginStep !== 'code') { await sendLoginCode(false); return; }
 
         const email = loginEmail.value.trim();
-        const password = loginPassword.value;
-
-        if (loginError) loginError.classList.add('hidden');
-
-        if (!email || !password) {
-          if (loginErrorText) loginErrorText.textContent = 'Enter your email and password.';
-          if (loginError) loginError.classList.remove('hidden');
+        const code = loginCode ? loginCode.value.replace(/\D/g, '') : '';
+        if (!/^\d{6}$/.test(code)) {
+          showLoginError('Enter the 6-digit code from your email.');
           return;
         }
 
+        let rateLimitedThisAttempt = false;
         if (loginBtn) {
           loginBtn.disabled = true;
           loginBtn.innerHTML = '<div class="spinner"></div>';
@@ -1575,7 +1605,7 @@
         try {
           const data = await apiRequest('/api/auth/login', {
             method: 'POST',
-            body: { email, password, turnstileToken: dwTurnstileToken() }
+            body: { email, code }
           });
 
           const accessToken = data.accessToken || data.token;
@@ -1593,52 +1623,11 @@
 
           window.location.href = AFTER_LOGIN_REDIRECT;
         } catch (error) {
-          const msg = error.message || 'Login failed. Check your email and password.';
-          if (loginErrorText) loginErrorText.textContent = msg;
-          if (loginError) loginError.classList.remove('hidden');
-          if (loginRecovery) loginRecovery.classList.add('hidden');
-          const lower = msg.toLowerCase();
-          const rateLimited = error.status === 429 && Number(error.retryAfter) > 0;
-          if (rateLimited) {
-            rateLimitedThisAttempt = true;
-            if (loginRecovery) loginRecovery.classList.remove('hidden');
-            if (loginVerifyEmail) loginVerifyEmail.style.display = 'none';
-            startLoginRateCountdown(error.retryAfter);
-          } else if (loginRateStatus) {
-            loginRateStatus.classList.add('hidden');
-            if (loginRateTimer) { clearInterval(loginRateTimer); loginRateTimer = null; }
-          }
-          const unverified = lower.includes('verify your email') || lower.includes('email before logging');
-          const passwordLocked = rateLimited
-                  || lower.includes('too many incorrect login attempts')
-                  || lower.includes('login is temporarily paused')
-                  || lower.includes('login temporarily paused');
-          const pinLocked = lower.includes('pin was entered incorrectly')
-                  || lower.includes('incorrect pin attempts')
-                  || lower.includes('pin attempts');
-          const accountLocked = lower.includes('account is locked') || lower.includes('account blocked');
-          if (loginRecovery && (unverified || passwordLocked)) loginRecovery.classList.remove('hidden');
-          const accountPaused = lower.includes('login is temporarily paused') || lower.includes('too many incorrect login attempts') || lower.includes('login temporarily paused');
-          if (passwordLocked) {
-            if (accountPaused) {
-              if (loginErrorText) loginErrorText.textContent = 'Your account is temporarily locked because of multiple incorrect password attempts. Please wait for the countdown to finish before trying again.';
-              showAccountLockModal('pause');
-            } else if (loginErrorText) {
-              // A device-level "slow down" (not an account lock): say so plainly.
-              loginErrorText.textContent = 'Too many attempts from this device. Please wait for the countdown to finish, then try again.';
-            }
-          } else if (pinLocked || accountLocked) {
-            showAccountLockModal();
-          }
-          if (loginVerifyEmail) loginVerifyEmail.style.display = unverified ? 'block' : 'none';
-          if (loginSupportWhatsApp) {
-            const number = String(window.DEENWALLET_SUPPORT_WHATSAPP || '').replace(/\D/g, '');
-            loginSupportWhatsApp.href = number ? 'https://wa.me/' + number + '?text=' + encodeURIComponent('Hello DeenWallet Transfer Support, I need help with my account.') : '#';
-          }
-          console.error('Login error:', error);
+          rateLimitedThisAttempt = handleLoginFailure(error);
+          if (loginCode && !rateLimitedThisAttempt) { loginCode.value = ''; loginCode.focus(); }
         } finally {
           if (loginBtn) {
-            loginBtn.textContent = 'Log in';
+            loginBtn.textContent = loginBtnLabel();
             if (!rateLimitedThisAttempt && !loginRateTimer) loginBtn.disabled = false;
           }
         }

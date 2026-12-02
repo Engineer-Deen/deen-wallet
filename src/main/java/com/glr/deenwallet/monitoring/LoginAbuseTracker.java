@@ -25,8 +25,8 @@ final class LoginAbuseTracker {
     private static final int MAX_EVENTS_PER_IP = 40;
     private static final int MAX_IPS = 20_000;
 
-    /** The only two password-login addresses that really exist. Any other ".../login" is something a bot made up. */
-    private static final Set<String> REAL_LOGIN_PATHS = Set.of("/api/auth/login", "/api/admin/auth/login");
+    /** The only login addresses that really exist (customer code request and login, admin login). Any other ".../login" is something a bot made up. */
+    private static final Set<String> REAL_LOGIN_PATHS = Set.of("/api/auth/email-code", "/api/auth/login", "/api/admin/auth/login");
 
     private record Ev(long t, boolean fakePath, String unregistered, String registered) { }
 
@@ -45,7 +45,7 @@ final class LoginAbuseTracker {
     static boolean countable(String method, String path, String kind) {
         if (!"POST".equals(method) || path == null || kind == null) return false;
         String p = normalize(path);
-        if (!p.endsWith("/login") || p.contains("/biometric/")) return false;
+        if (!(p.endsWith("/login") || p.equals("/api/auth/email-code")) || p.contains("/biometric/")) return false;
         if (kind.equals("LOGIN_UNKNOWN") || kind.equals("LOGIN_FAILED")) return true;
         return kind.equals("REJECTED") && !REAL_LOGIN_PATHS.contains(p);
     }

@@ -24,7 +24,7 @@ import java.util.UUID;
 
 /**
  * "Withdraw from Bank": a customer pays from their bank account (on the provider's hosted page) and the money arrives on a
- * mobile money number. Disabled unless BANK_WITHDRAW_ENABLED=true, so it can be switched on its own.
+ * mobile money number. On by default; BANK_WITHDRAW_ENABLED=false in the env file switches it off on its own.
  */
 @RestController
 @RequestMapping("/api/transactions/bank-withdraw")
@@ -34,7 +34,7 @@ public class BankWithdrawController {
     private final TransactionService transactionService;
     private final com.glr.deenwallet.kyc.KycLimitService kycLimits;
 
-    @Value("${BANK_WITHDRAW_ENABLED:false}")
+    @Value("${BANK_WITHDRAW_ENABLED:true}")
     private boolean enabled;
 
     @Value("${app.public-base-url:https://api.deenwallapp.com}")

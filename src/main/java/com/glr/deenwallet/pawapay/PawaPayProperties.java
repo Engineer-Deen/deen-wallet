@@ -3,7 +3,7 @@ package com.glr.deenwallet.pawapay;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * pawaPay settings. Everything stays off until PAWAPAY_ENABLED=true.
+ * pawaPay settings. On by default; PAWAPAY_ENABLED=false in the env file switches it off.
  * Sandbox: https://api.sandbox.pawapay.io  -  Production: https://api.pawapay.io (the token is different for each).
  */
 @ConfigurationProperties(prefix = "app.pawapay")

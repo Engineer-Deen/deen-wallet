@@ -37,7 +37,7 @@ public class AuthService {
 
     private static final int USER_PIN_MAX_ATTEMPTS = 3;
 
-    // User password login protection: account-based, not IP-only.
+    // User login protection (wrong codes): account-based, not IP-only.
     private static final int USER_LOGIN_MAX_FAILURES = 5;
     private static final Duration USER_LOGIN_WINDOW = Duration.ofMinutes(15);
     private static final Duration USER_LOGIN_LOCK_DURATION = Duration.ofMinutes(5);
@@ -58,8 +58,6 @@ public class AuthService {
     private final UnknownLoginGuard unknownLogins = new UnknownLoginGuard();
     /** Last time a "sign-in paused" email was sent per account, in epoch millis. Kept in memory only. */
     private final ConcurrentHashMap<UUID, Long> pauseMailAt = new ConcurrentHashMap<>();
-    /** Hash used only to spend password-check time for unknown emails. Created on first use. */
-    private volatile String dummyHash;
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -186,10 +184,26 @@ public class AuthService {
     }
 
     /**
-     * Customer login. Admin accounts cannot sign in here.
+     * Login step 1: emails a 6-digit code to a registered customer. A paused account gets no code (the pause below applies here too),
+     * and the code system limits how often a code can be asked for.
+     */
+    public void requestLoginCode(String rawEmail) {
+        String email = normalizeEmail(rawEmail);
+        User user = userRepository.findByEmailAndRole(email, "USER").orElse(null);
+        if (user == null) {
+            throw unknownAccountFailure(email);
+        }
+        checkUserLoginRateLimit(user);
+        ensureUsable(user);
+        otpService.generateAndSend(email);
+    }
+
+    /**
+     * Customer login with the emailed code (there is no password). Admin accounts cannot sign in here.
      *
-     * Password failures are counted per account. Five failures inside the 15-minute window pause
-     * password login for five minutes. A successful login clears the count.
+     * A wrong or expired code is counted per account, exactly as a wrong password was: five failures inside the 15-minute window pause
+     * login for five minutes, and a successful login clears the count. A code also stops working after five wrong tries and must be
+     * asked for again. Receiving the code proves the email address, so an account whose email was not confirmed yet is confirmed by it.
      */
     public AuthController.LoginResponse login(LoginRequest request) {
         String email = normalizeEmail(request.getEmail());
@@ -197,12 +211,13 @@ public class AuthService {
         // A customer and an admin account may share an email address, so the lookup must name the USER role.
         User user = userRepository.findByEmailAndRole(email, "USER").orElse(null);
         if (user == null) {
-            throw unknownAccountFailure(email, request.getPassword());
+            throw unknownAccountFailure(email);
         }
 
         checkUserLoginRateLimit(user);
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+        String code = request.getCode() == null ? "" : request.getCode().replaceAll("\\s", "");
+        if (!otpService.verify(email, code)) {
             com.glr.deenwallet.monitoring.SecurityTag.tag("LOGIN_FAILED", email);
             registerFailedUserLogin(user);
 
@@ -225,13 +240,13 @@ public class AuthService {
             throw new InvalidUserLoginException(buildLoginFailureMessage(state));
         }
 
-        // The password is correct. Check account status and email confirmation before issuing tokens.
+        // The code is correct. Check the account status before issuing tokens.
         ensureUsable(user);
 
         if (!user.isEmailVerified()) {
-            throw new EmailVerificationRequiredException(
-                    "Please verify your email before logging in."
-            );
+            user.setEmailVerified(true);
+            userRepository.save(user);
+            emailService.sendWelcomeEmail(user);
         }
 
         clearUserLoginFailures(user);
@@ -848,7 +863,7 @@ public class AuthService {
         }
 
         // The wording is the same for every email so a bot cannot learn which emails have an account.
-        return "Invalid email or password." + attemptsLeftNote(state.getLoginFailedAttempts());
+        return "That code is not correct or has expired." + attemptsLeftNote(state.getLoginFailedAttempts());
     }
 
     /** " You have N attempt(s) left before login is paused for 5 minutes." - the same words for every email. */
@@ -860,29 +875,12 @@ public class AuthService {
     }
 
     /**
-     * An email that is not registered gets exactly what a registered one gets with a wrong password: the same
-     * words, the same time (a password check is still run) and the same pause after 5 tries.
+     * An email that is not registered gets a clear answer for someone who mistyped or has no account yet. There is no account to lock, so
+     * nothing is paused and no countdown is shown. The per-device request limit and the bot guard still apply.
      */
-    private RuntimeException unknownAccountFailure(String email, String password) {
+    private RuntimeException unknownAccountFailure(String email) {
         com.glr.deenwallet.monitoring.SecurityTag.tag("LOGIN_UNKNOWN", email);
-        burnPasswordTime(password);
-        // A clear answer for someone who mistyped or has no account yet. There is no account to lock, so
-        // nothing is paused and no countdown is shown. The per-device request limit still applies.
         return new InvalidUserLoginException("No account was found with this email. Check the email or tap Sign up to create an account.");
-    }
-
-    /** Spends the same time a real password check would, so the reply time does not give an unknown email away. */
-    private void burnPasswordTime(String password) {
-        try {
-            String h = dummyHash;
-            if (h == null) {
-                h = passwordEncoder.encode("dw-unused-" + UUID.randomUUID());
-                dummyHash = h;
-            }
-            passwordEncoder.matches(password == null ? "" : password, h);
-        } catch (RuntimeException ignored) {
-            // Only used to match timing, so a failure here is not important.
-        }
     }
 
     private void clearUserLoginFailures(User user) {

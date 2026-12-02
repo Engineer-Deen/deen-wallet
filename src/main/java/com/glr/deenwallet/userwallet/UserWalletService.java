@@ -38,7 +38,7 @@ import java.util.UUID;
  * with a USSD code the customer dials (a payment code), and is
  * collected into a separate provider account (MONIME_WALLET_FINANCIAL_ACCOUNT_ID), so it never mixes with the other accounts.
  * The balance is credited exactly once per top-up, and only after the provider itself confirms the payment.
- * Off until WALLET_TOPUP_ENABLED=true.
+ * On by default; WALLET_TOPUP_ENABLED=false in the env file would switch it off.
  */
 @Slf4j
 @Service
@@ -65,7 +65,7 @@ public class UserWalletService {
     private final TransactionTemplate tx;
     private final EmailService email;
 
-    @Value("${WALLET_TOPUP_ENABLED:false}")
+    @Value("${WALLET_TOPUP_ENABLED:true}")
     private boolean topupEnabled;
 
     /** Smallest and largest single top-up, in whole SLE. */
