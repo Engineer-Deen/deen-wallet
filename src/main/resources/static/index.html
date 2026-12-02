@@ -2339,6 +2339,9 @@
         .pl-chip.closed, .pl-chip.expired { background:#EEF1F2; color:#6E7C82; }
         .pl-empty { margin-top:16px; padding:26px 16px; border-radius:16px; background:#F7FAFB; border:1px dashed #CFE0E5; text-align:center; color:var(--muted); font-size:13px; line-height:1.5; }
         .pl-empty b { display:block; font-size:15px; color:var(--text); margin-bottom:4px; }
+        .wl-soon { text-align:center; padding:22px 8px 10px; }
+        .wl-soon b { display:block; font-size:18px; margin-bottom:8px; }
+        .wl-soon span { display:block; font-size:14px; line-height:1.45; opacity:.75; }
         .pl-seg { display:flex; background:#EAF1F3; border-radius:14px; padding:4px; gap:4px; }
         .pl-seg button { flex:1; border:0; background:transparent; border-radius:11px; padding:10px 6px; font:inherit; font-size:13px; font-weight:700; color:var(--muted); cursor:pointer; }
         .cx-coins { display:flex; gap:10px; }
@@ -4505,6 +4508,11 @@
                         <span class="wl-tile-name">Send to bank</span>
                         <span class="wl-tile-sub">Any listed bank</span>
                     </button>
+                    <button type="button" class="wl-tile" data-svc="air">
+                        <span class="service-card-icon ic-teal" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg></span>
+                        <span class="wl-tile-name">Airtime top-up</span>
+                        <span class="wl-tile-sub">Coming soon</span>
+                    </button>
                     <button type="button" class="wl-tile" data-svc="waec">
                         <span class="service-card-icon has-logo" aria-hidden="true"><img src="assets/waec-logo.png" alt="WAEC" decoding="async" /></span>
                         <span class="wl-tile-name">WAEC result pin</span>
@@ -4665,6 +4673,14 @@
                 <div class="wl-actions">
                     <button type="button" class="wl-ghost" id="wl-p-cancel">Cancel</button>
                     <button type="button" class="wl-primary" id="wl-p-go" disabled>Pay</button>
+                </div>
+            </div>
+
+            <div class="wl-panel hidden" id="wl-air">
+                <div class="wl-panel-title">Airtime top-up</div>
+                <div class="wl-soon"><b>Coming soon</b><span>Airtime top-up is not available yet. We will tell you when it is ready.</span></div>
+                <div class="wl-actions">
+                    <button type="button" class="wl-primary" id="wl-air-ok">OK</button>
                 </div>
             </div>
 
@@ -6170,7 +6186,17 @@
                 clearTimeout(feeTimer); clearTimeout(holderTimer); clearTimeout(dwTimer); dwSeq++;
                 svc = null; spendFee = null; quote = null; holder = null; dwTarget = null; paying = false;
                 const p = $('wl-pay'); if (p) hide(p);
+                const a = $('wl-air'); if (a) hide(a);
             }
+            // Airtime is not built yet: the tile opens a "Coming soon" notice instead of a payment form.
+            function openAir() {
+                if (watching) { showToast('Finish or close the payment that is open first.'); return; }
+                closeAdd(); hide($('wl-done')); clearTimeout(doneTimer);
+                hide($('wl-pay'));
+                show($('wl-air'));
+                goSub('screen-wallet-pay');
+            }
+            $('wl-air-ok').addEventListener('click', () => leavePay());
             // True (and tells the customer why) when the balance cannot be used yet.
             function blockedNoMoney() {
                 if (cfg && cfg.canSpend && cfg.firstTopupDone) return false;
@@ -6237,7 +6263,7 @@
                 if (onSub()) goWallet();
                 load(true);
             }
-            document.querySelectorAll('#wl-services .wl-tile').forEach((b) => b.addEventListener('click', () => { if (b.dataset.svc === 'xb') openAbroad(); else openPay(b.dataset.svc); }));
+            document.querySelectorAll('#wl-services .wl-tile').forEach((b) => b.addEventListener('click', () => { if (b.dataset.svc === 'xb') openAbroad(); else if (b.dataset.svc === 'air') openAir(); else openPay(b.dataset.svc); }));
             $('wl-tile-pl').addEventListener('click', () => { if (typeof window.openPaymentLinksFromWallet === 'function') window.openPaymentLinksFromWallet(); });
             $('wl-p-m17').addEventListener('click', () => setProvider('m17'));
             $('wl-p-m18').addEventListener('click', () => setProvider('m18'));
