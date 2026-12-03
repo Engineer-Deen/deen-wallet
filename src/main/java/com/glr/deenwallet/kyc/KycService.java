@@ -48,6 +48,8 @@ public class KycService {
     private static final int MAX_SUBMISSIONS_PER_DAY = 3;
     private static final Pattern NAME = Pattern.compile("^[\\p{L}][\\p{L} .'’-]{2,99}$");
     private static final Pattern NUMBER = Pattern.compile("^[A-Z0-9/]{5,24}$");
+    /** National ID card: the NIN is exactly 8 characters, capital letters and digits only. */
+    private static final Pattern NIN = Pattern.compile("^[A-Z0-9]{8}$");
     private static final Pattern ISO3 = Pattern.compile("^[A-Z]{3}$");
     private static final Pattern ADDRESS = Pattern.compile("^[\\p{L}0-9 .,'#/()-]{3,120}$");
     private static final Pattern CITY = Pattern.compile("^[\\p{L}0-9 .,'()-]{2,80}$");
@@ -407,6 +409,9 @@ public class KycService {
         String number = r.documentNumber() == null ? "" : r.documentNumber().toUpperCase(Locale.ROOT).replaceAll("[\\s-]", "");
         if (!NUMBER.matcher(number).matches()) {
             throw new IllegalArgumentException("The document number looks wrong. Enter it exactly as printed (letters and numbers only).");
+        }
+        if (type == KycDocumentType.NATIONAL_ID && !NIN.matcher(number).matches()) {
+            throw new IllegalArgumentException("Enter your NIN number: exactly 8 letters and numbers.");
         }
         LocalDate today = LocalDate.now(KycLimitService.ZONE);
         LocalDate dob = parseDate(r.dateOfBirth(), "date of birth");

@@ -65,6 +65,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     /** Role filter and paging are done in SQL (uses idx_users_role_created_at). */
     List<User> findByRole(String role, Pageable pageable);
 
+    /** Admin Users search: customers whose name, username, email, phone or account number contains the text (q is already lower-case; locate() has no wildcard characters, so _ and % in an email are matched as typed). */
+    @Query("select u from User u where u.role = 'USER' and (locate(:q, lower(u.fullName)) > 0 or locate(:q, lower(u.username)) > 0 "
+            + "or locate(:q, lower(u.email)) > 0 or locate(:q, u.phone) > 0 or locate(:q, u.accountNumber) > 0)")
+    List<User> searchCustomers(@Param("q") String q, Pageable pageable);
+
     long countByEmailVerifiedTrue();
 
     long countByPhoneVerifiedTrue();

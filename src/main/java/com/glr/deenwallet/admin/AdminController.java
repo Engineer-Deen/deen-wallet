@@ -169,16 +169,26 @@ public class AdminController {
     }
 
     // Lists customers, newest first. The role filter and ordering run in SQL (idx_users_role_created_at).
-    // Optional ?limit= (default 5000, max 10000) and ?page= (0-based) for larger user bases.
+    // Optional ?limit= (default 5000, max 10000) and ?page= (0-based) for larger user bases, and ?q= to search.
+    // The Users screen asks for 60 at a time.
     @GetMapping("/users")
     public ResponseEntity<List<AdminUserResponse>> listUsers(
             @RequestParam(required = false) Integer limit,
-            @RequestParam(required = false) Integer page) {
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) String q) {
         validateAdmin();
         int size = limit == null ? 5000 : Math.max(1, Math.min(limit, 10000));
         int pageIndex = page == null ? 0 : Math.max(0, page);
-        List<User> users = userRepository.findByRole("USER",
-                PageRequest.of(pageIndex, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+        PageRequest paging = PageRequest.of(pageIndex, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        List<User> users;
+        if (q != null && !q.isBlank()) {
+            // The Users screen searches here, so it only ever downloads the matching customers.
+            String text = q.trim().toLowerCase(java.util.Locale.ROOT);
+            if (text.length() > 60) text = text.substring(0, 60);
+            users = userRepository.searchCustomers(text, paging);
+        } else {
+            users = userRepository.findByRole("USER", paging);
+        }
         return ResponseEntity.ok(users.stream().map(AdminUserResponse::from).toList());
     }
 

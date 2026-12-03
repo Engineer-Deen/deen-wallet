@@ -7568,6 +7568,8 @@
             const back = '<button class="kyc-link" data-kyc="wback" type="button">' + (kycState.step === 1 ? 'Cancel' : 'Back') + '</button>';
             if (kycState.step === 1) {
                 const meta = kycDocMeta(f.documentType);
+                const nin = f.documentType === 'NATIONAL_ID';   // National ID asks for the 8-character NIN
+                if (nin) f.documentNumber = String(f.documentNumber || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
                 const docs = (d.documentTypes || []).map((o) =>
                     '<button type="button" class="kyc-doc ' + (f.documentType === o.code ? 'on' : '') + '" data-kyc="doc" data-code="' + kycEsc(o.code) + '">' +
                     '<span class="ico">' + (KYC_DOC_ICON[o.code] || '<i class="ic ic-idcard" aria-hidden="true"></i>') + '</span><span><div class="t">' + kycEsc(o.label) + '</div><div class="s">' +
@@ -7575,8 +7577,8 @@
                 kycRoot.innerHTML = kycStepsBar() + '<div class="kyc-card" style="margin-top:0"><h2>Choose your ID</h2><div class="kyc-docs">' + docs + '</div>' +
                     '<label class="kyc-label" for="kyc-name">Full name exactly as on the ID</label>' +
                     '<input class="kyc-input" id="kyc-name" data-field="fullNameOnDocument" autocomplete="off" autocapitalize="words" value="' + kycEsc(f.fullNameOnDocument) + '">' +
-                    '<label class="kyc-label" for="kyc-number">ID number</label>' +
-                    '<input class="kyc-input upper" id="kyc-number" data-field="documentNumber" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + kycEsc(f.documentNumber) + '">' +
+                    '<label class="kyc-label" for="kyc-number">' + (nin ? 'NIN number' : 'ID number') + '</label>' +
+                    '<input class="kyc-input upper" id="kyc-number" data-field="documentNumber" autocomplete="off" autocapitalize="characters" spellcheck="false"' + (nin ? ' placeholder="8 letters and numbers"' : '') + ' value="' + kycEsc(f.documentNumber) + '">' +
                     '<div class="kyc-row2"><div><label class="kyc-label" for="kyc-dob">Date of birth</label>' +
                     '<input class="kyc-input" type="date" id="kyc-dob" data-field="dateOfBirth" value="' + kycEsc(f.dateOfBirth) + '"></div>' +
                     '<div style="' + (meta && meta.needsExpiryDate ? '' : 'display:none') + '"><label class="kyc-label" for="kyc-exp">Expiry date</label>' +
@@ -7598,7 +7600,7 @@
                 const up = d.uploaded || [];
                 const slots = [['FRONT', meta.needsBackPhoto ? 'Front of ID' : 'Photo page', 'Place the ID flat. All four corners and text must be sharp.', false]];
                 if (meta.needsBackPhoto) slots.push(['BACK', 'Back of ID', 'Show the whole back side clearly.', false]);
-                slots.push(['SELFIE', 'Selfie holding your ID', 'Face the camera in good light and hold the ID beside your face.', true]);
+                slots.push(['SELFIE', 'Selfie', 'Take a clear selfie in good light. Look straight at the camera.', true]);
                 kycRoot.innerHTML = kycStepsBar() + '<div class="kyc-card" style="margin-top:0"><h2>Add your photos</h2>' +
                     slots.map((s) => kycSlot(s[0], s[1], s[2], s[3], up.includes(s[0]))).join('') + err +
                     '<button class="btn-primary kyc-cta" data-kyc="s2next" type="button"' + (d.canSubmit ? '' : ' disabled') + '>Continue</button></div>' + back;
@@ -7608,7 +7610,7 @@
             kycRoot.innerHTML = kycStepsBar() + '<div class="kyc-card" style="margin-top:0"><h2>Check and submit</h2><div class="kyc-sum">' +
                 '<div><span>ID type</span><strong>' + kycEsc(meta.label || f.documentType) + '</strong></div>' +
                 '<div><span>Name on ID</span><strong>' + kycEsc(f.fullNameOnDocument) + '</strong></div>' +
-                '<div><span>ID number</span><strong>' + kycEsc(f.documentNumber) + '</strong></div>' +
+                '<div><span>' + (f.documentType === 'NATIONAL_ID' ? 'NIN number' : 'ID number') + '</span><strong>' + kycEsc(f.documentNumber) + '</strong></div>' +
                 '<div><span>Date of birth</span><strong>' + kycEsc(kycDate(f.dateOfBirth + 'T00:00:00')) + '</strong></div>' +
                 (meta.needsExpiryDate ? '<div><span>Expiry</span><strong>' + kycEsc(kycDate(f.documentExpiryDate + 'T00:00:00')) + '</strong></div>' : '') +
                 '<div><span>Nationality</span><strong>' + kycEsc(kycNationName(f.nationality)) + '</strong></div>' +
@@ -7629,7 +7631,8 @@
             return '<div class="kyc-slot ' + cls + '"><div class="kyc-thumb"' + (thumb ? ' style="background-image:url(\'' + thumb + '\')"' : '') + '>' +
                 (busy ? '<div class="kyc-spin"></div>' : (thumb ? '' : (selfie ? '<i class="ic ic-face" aria-hidden="true"></i>' : '<i class="ic ic-camera" aria-hidden="true"></i>'))) + '</div><div class="kyc-slot-body"><div class="t">' + kycEsc(title) + '</div>' + status +
                 '<div class="kyc-slot-actions"><button class="kyc-mini" type="button" data-kyc="pick" data-kind="' + kind + '" data-src="cam"' + (busy ? ' disabled' : '') + '>' +
-                (uploaded ? 'Retake' : 'Take photo') + '</button><button class="kyc-mini" type="button" data-kyc="pick" data-kind="' + kind + '" data-src="gal"' + (busy ? ' disabled' : '') + '>Gallery</button></div></div></div>';
+                (uploaded ? 'Retake' : 'Take photo') + '</button>' +
+                (selfie ? '' : '<button class="kyc-mini" type="button" data-kyc="pick" data-kind="' + kind + '" data-src="gal"' + (busy ? ' disabled' : '') + '>Gallery</button>') + '</div></div></div>';
         }
 
         // Shrinks a photo to a small JPEG in the phone before it is sent (keeps uploads fast and under the server limit).
@@ -7687,7 +7690,7 @@
             overlay.className = 'kyc-cam';
             overlay.innerHTML =
                 '<video playsinline muted autoplay' + (selfie ? ' class="mirror"' : '') + '></video>' +
-                '<div class="kyc-cam-top">' + (selfie ? 'Hold your ID next to your face' : 'Fit the whole ID inside the screen') + '</div>' +
+                '<div class="kyc-cam-top">' + (selfie ? 'Look straight at the camera' : 'Fit the whole ID inside the screen') + '</div>' +
                 '<div class="kyc-cam-bar"><button type="button" class="kyc-cam-cancel">Cancel</button>' +
                 '<button type="button" class="kyc-cam-shutter" aria-label="Take photo"></button><span class="kyc-cam-spacer"></span></div>';
             document.body.appendChild(overlay);
@@ -7800,12 +7803,14 @@
             if (act === 'refresh') { kycCheckStatus(); return; }
             if (act === 'start') { kycStartWizard(); return; }
             if (act === 'discard') { kycDiscard(); return; }
-            if (act === 'doc') { kycState.form.documentType = el.getAttribute('data-code'); kycState.error = ''; kycRender(); return; }
+            if (act === 'doc') { kycState.form.documentType = el.getAttribute('data-code'); kycState.error = ''; kycRender(); return; }   // step 1 trims the number when National ID is chosen
             if (act === 's1next') {
                 const f = kycState.form;
                 if (!f.documentType) { kycState.error = 'Please choose which ID you will use.'; kycRender(); return; }
                 if (f.fullNameOnDocument.trim().length < 3) { kycState.error = 'Enter your full name exactly as it appears on the ID.'; kycRender(); return; }
-                if (f.documentNumber.trim().length < 5) { kycState.error = 'Enter the ID number printed on the document.'; kycRender(); return; }
+                if (f.documentType === 'NATIONAL_ID') {
+                    if (!/^[A-Z0-9]{8}$/.test(f.documentNumber)) { kycState.error = 'Enter your NIN number: exactly 8 letters and numbers.'; kycRender(); return; }
+                } else if (f.documentNumber.trim().length < 5) { kycState.error = 'Enter the ID number printed on the document.'; kycRender(); return; }
                 if (!f.dateOfBirth) { kycState.error = 'Enter your date of birth.'; kycRender(); return; }
                 const m = kycDocMeta(f.documentType);
                 if (m && m.needsExpiryDate && !f.documentExpiryDate) { kycState.error = 'Enter the expiry date of the document.'; kycRender(); return; }
@@ -7830,13 +7835,13 @@
                     input.addEventListener('change', () => { const file = input.files && input.files[0]; kycHandleFile(kind, file); });
                     input.click();
                 };
-                if (el.getAttribute('data-src') !== 'cam') { openPicker(false); return; }
+                if (kind !== 'SELFIE' && el.getAttribute('data-src') !== 'cam') { openPicker(false); return; }   // the selfie is always taken live, never from the gallery
                 // "Take photo": open the real camera (PC webcam or phone camera). If the camera cannot be opened
                 // (no camera, permission refused), fall back to the phone's camera app, or tell the customer.
                 kycOpenCamera(kind).then((ok) => {
                     if (ok) return;
                     if (/Android|iPhone|iPad/i.test(navigator.userAgent)) { openPicker(true); return; }
-                    kycState.slotErr[kind] = 'No camera found or camera access was blocked. Allow the camera for this site, or use Gallery.';
+                    kycState.slotErr[kind] = kind === 'SELFIE' ? 'No camera found or camera access was blocked. Allow the camera for this site to take your selfie.' : 'No camera found or camera access was blocked. Allow the camera for this site, or use Gallery.';
                     kycRender();
                 });
             }
@@ -7846,7 +7851,11 @@
             const t = ev.target;
             if (t && t.getAttribute && t.getAttribute('data-field')) {
                 let v = t.value;
-                if (t.getAttribute('data-field') === 'documentNumber') v = v.toUpperCase().replace(/[^A-Z0-9/]/g, '');
+                if (t.getAttribute('data-field') === 'documentNumber') {
+                    v = kycState.form.documentType === 'NATIONAL_ID'
+                        ? v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)   // NIN: 8 capital letters and numbers only
+                        : v.toUpperCase().replace(/[^A-Z0-9/]/g, '');
+                }
                 if (v !== t.value) t.value = v;
                 kycState.form[t.getAttribute('data-field')] = v;
             }

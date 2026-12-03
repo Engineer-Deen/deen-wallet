@@ -3231,6 +3231,7 @@
                 </div>
                 <div id="user-list-error" class="error-state hidden"></div>
                 <div id="user-list"></div>
+                <button id="user-more" class="btn-sm hidden" type="button" style="display:block;margin:12px auto 20px;">Show more</button>
             </div>
         </div>
 
@@ -5756,7 +5757,7 @@
                     var tab = tabContents.metrics;
                     if (document.hidden || !tab || tab.classList.contains('hidden')) return;
                     loadMetrics();
-                }, 3000);
+                }, 5000);
             }
             function stopMetricsRefresh() {
                 if (metricsTimer) { clearInterval(metricsTimer); metricsTimer = null; }
@@ -7561,34 +7562,67 @@
             // USERS (list)
             var allUsers = [];
 
-            function loadUsers() {
+            // Only 60 customers are downloaded and drawn at a time (the rest come with "Show more"); typing in the search box
+            // asks the server, so the screen stays fast however many customers there are.
+            var USERS_PAGE_SIZE = 60, usersPage = 0, usersQuery = '', usersSeq = 0, usersSearchTimer = null;
+
+            function fetchUsers(reset) {
                 var loading = document.getElementById('user-list-loading');
                 var error = document.getElementById('user-list-error');
                 var list = document.getElementById('user-list');
-                show(loading);
+                var more = document.getElementById('user-more');
+                var seq = ++usersSeq;
+                if (reset) {
+                    usersPage = 0;
+                    allUsers = [];
+                    list.innerHTML = '';
+                    hide(more);
+                    show(loading);
+                }
                 hide(error);
-                list.innerHTML = '';
+                more.disabled = true;
 
-                adminApiRequest('/api/admin/users')
+                var params = { limit: USERS_PAGE_SIZE, page: usersPage };
+                if (usersQuery) params.q = usersQuery;
+                adminApiRequest('/api/admin/users', { params: params })
                     .then(function (users) {
-                        allUsers = (users || []).filter(function (u) { return u.role === 'USER'; });
-                        renderUsers(allUsers);
+                        if (seq !== usersSeq) return;   // an older search finished late: ignore it
+                        var rows = users || [];
+                        var batch = rows.filter(function (u) { return u.role === 'USER'; });
+                        allUsers = allUsers.concat(batch);
+                        if (reset && batch.length === 0) renderUsers([], false);
+                        else renderUsers(batch, !reset);
                         hide(loading);
+                        more.disabled = false;
+                        if (rows.length >= USERS_PAGE_SIZE) show(more); else hide(more);
                     })
                     .catch(function (e) {
+                        if (seq !== usersSeq) return;
                         hide(loading);
+                        more.disabled = false;
                         error.textContent = e.message || 'Failed to load users.';
                         show(error);
                     });
             }
 
-            function renderUsers(users) {
-                var list = document.getElementById('user-list');
-                list.innerHTML = '';
+            function loadUsers() {
+                usersQuery = (document.getElementById('user-search').value || '').trim();
+                fetchUsers(true);
+            }
+
+            document.getElementById('user-more').addEventListener('click', function () {
+                usersPage += 1;
+                fetchUsers(false);
+            });
+
+            function renderUsers(users, append) {
+                var host = document.getElementById('user-list');
+                if (!append) host.innerHTML = '';
                 if (!users || users.length === 0) {
-                    list.innerHTML = '<div class="empty-state">No users found.</div>';
+                    if (!append) host.innerHTML = '<div class="empty-state">No users found.</div>';
                     return;
                 }
+                var list = document.createDocumentFragment();   // built off-screen, then added in one go
 
                 users.forEach(function (user) {
                     var card = document.createElement('div');
@@ -7710,6 +7744,7 @@
                         if (viewBtn) viewBtn.click();
                     });
                 });
+                host.appendChild(list);
             }
 
             function openUserDetail(user, returnScreen) {
@@ -7903,14 +7938,14 @@
             }
 
             document.getElementById('user-search').addEventListener('input', function (e) {
-                var q = e.target.value.toLowerCase();
-                var filtered = allUsers.filter(function (u) {
-                    return (u.fullName || '').toLowerCase().includes(q) ||
-                        (u.email || '').toLowerCase().includes(q) ||
-                        (u.phone || '').includes(q) ||
-                        (u.accountNumber || '').includes(q);
-                });
-                renderUsers(filtered);
+                var value = (e.target.value || '').trim();
+                clearTimeout(usersSearchTimer);
+                // wait for a short pause in typing, then ask the server
+                usersSearchTimer = setTimeout(function () {
+                    if (value === usersQuery) return;
+                    usersQuery = value;
+                    fetchUsers(true);
+                }, 300);
             });
 
             // ADMIN MESSAGING
@@ -8920,7 +8955,7 @@
             // leaves it (or logs out) - so it never polls in the background for no reason.
             function startErrorAutoRefresh() {
                 stopErrorAutoRefresh();
-                errorAutoRefreshTimer = setInterval(function () { loadErrors(true); }, 5000);
+                errorAutoRefreshTimer = setInterval(function () { if (!document.hidden) loadErrors(true); }, 10000);
             }
             function stopErrorAutoRefresh() {
                 if (errorAutoRefreshTimer) { clearInterval(errorAutoRefreshTimer); errorAutoRefreshTimer = null; }
