@@ -44,6 +44,7 @@ public class AbroadAdminController {
         m.put("live", service.serviceOn());
         m.put("defaultMargin", rates.defaultMargin().stripTrailingZeros().toPlainString());
         m.put("limits", service.limits());
+        m.put("catalogNote", catalog.options().isEmpty() ? catalog.note() : null);
         m.put("rateError", rates.lastError());
         m.put("rateAttempt", rates.lastAttempt());
 

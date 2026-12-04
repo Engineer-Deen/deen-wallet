@@ -5334,7 +5334,7 @@
                 });
 
                 var pl = document.getElementById('abr-provs'); pl.innerHTML = '';
-                if (!d.providers.length) pl.innerHTML = '<div class="empty-state">pawaPay has not returned any countries yet.</div>';
+                if (!d.providers.length) pl.innerHTML = '<div class="empty-state" style="white-space:normal;">pawaPay has not returned any countries yet.' + (d.catalogNote ? '<br><br><b>Why:</b> ' + abrEsc(d.catalogNote) : '') + '</div>';
                 d.providers.forEach(function (p) {
                     var card = document.createElement('div'); card.className = 'fp-card';
                     var closed = p.live === 'CLOSED' || p.live === 'NOT_ENABLED';

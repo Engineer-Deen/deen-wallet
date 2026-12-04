@@ -33,6 +33,17 @@ public class AbroadCatalog {
     private volatile List<Option> cache = List.of();
     private volatile long loadedAt = 0L;
     private volatile long retryAfter = 0L;
+    private volatile String note = "Not asked yet.";
+
+    /** What pawaPay last answered, in words, so the admin screen can say why the list is empty. */
+    public String note() {
+        return note;
+    }
+
+    private static String snippet(PawaPayResponse r) {
+        String t = r.json() == null || r.json().isMissingNode() ? "" : r.json().toString();
+        return t.length() > 300 ? t.substring(0, 300) + "..." : t;
+    }
 
     public List<Option> options() {
         if (!props.enabled()) return List.of();
@@ -46,12 +57,17 @@ public class AbroadCatalog {
                 if (r.http() == 200 && r.json().path("countries").isArray()) {
                     cache = List.copyOf(parse(r.json()));
                     loadedAt = System.currentTimeMillis();
+                    note = cache.isEmpty()
+                            ? "pawaPay answered with " + r.json().path("countries").size() + " countries but none of them can COLLECT money (DEPOSIT) for this account yet. Ask pawaPay to enable collections. Answer: " + snippet(r)
+                            : "OK: " + cache.size() + " ways to pay.";
                 } else {
                     retryAfter = System.currentTimeMillis() + RETRY_MS;
-                    log.warn("Could not read the pawaPay deposit list: HTTP {}", r.http());
+                    note = "pawaPay answered HTTP " + r.http() + (r.http() == 200 ? " without a country list" : "") + ": " + snippet(r);
+                    log.warn("Could not read the pawaPay deposit list: HTTP {} {}", r.http(), snippet(r));
                 }
             } catch (RuntimeException e) {
                 retryAfter = System.currentTimeMillis() + RETRY_MS;
+                note = "pawaPay could not be reached: " + e.getMessage();
                 log.warn("Could not read the pawaPay deposit list: {}", e.toString());
             }
             return cache;
