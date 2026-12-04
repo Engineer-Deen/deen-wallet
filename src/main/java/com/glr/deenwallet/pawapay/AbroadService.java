@@ -59,7 +59,9 @@ public class AbroadService {
     private final AppSettingRepository settings;
     private final TransactionTemplate tx;
 
-    @Value("${ABROAD_LINK_BASE_URL:${PAY_LINK_BASE_URL:https://pay.deenwallapp.com}}")
+    // The payer page lives on the app address (like the old /p/ links). The pay.deenwallapp.com address only forwards the short
+    // payment-link codes, so /r/<code> would give a 404 there. Set ABROAD_LINK_BASE_URL to use another address that serves /r/.
+    @Value("${ABROAD_LINK_BASE_URL:https://api.deenwallapp.com}")
     private String linkBase;
 
     private final Map<UUID, Long> lastCheck = new ConcurrentHashMap<>();
