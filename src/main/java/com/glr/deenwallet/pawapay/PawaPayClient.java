@@ -60,6 +60,17 @@ public class PawaPayClient {
     /** Amounts are decimal text in the major unit of the currency (not minor units). */
     public PawaPayResponse initiateDeposit(UUID depositId, String provider, String msisdn, String amount, String currency,
                                            String clientReferenceId, String customerMessage) {
+        return initiateDeposit(depositId, provider, msisdn, amount, currency, clientReferenceId, customerMessage, null, null, null);
+    }
+
+    /**
+     * Same, for a payer who is not one of our customers (Receive from Abroad). preAuthorisationCode is the code some providers make the
+     * payer get first (PREAUTH); successfulUrl and failedUrl are where a provider that sends the payer to its own page (REDIRECT_AUTH)
+     * brings them back to. Each is only sent when given.
+     */
+    public PawaPayResponse initiateDeposit(UUID depositId, String provider, String msisdn, String amount, String currency,
+                                           String clientReferenceId, String customerMessage,
+                                           String preAuthorisationCode, String successfulUrl, String failedUrl) {
         ObjectNode b = mapper.createObjectNode();
         b.put("depositId", depositId.toString());
         ObjectNode payer = b.putObject("payer");
@@ -71,6 +82,9 @@ public class PawaPayClient {
         b.put("currency", currency);
         if (clientReferenceId != null) b.put("clientReferenceId", clientReferenceId);
         if (customerMessage != null) b.put("customerMessage", customerMessage);
+        if (preAuthorisationCode != null) b.put("preAuthorisationCode", preAuthorisationCode);
+        if (successfulUrl != null) b.put("successfulUrl", successfulUrl);
+        if (failedUrl != null) b.put("failedUrl", failedUrl);
         return post("/v2/deposits", b);
     }
 

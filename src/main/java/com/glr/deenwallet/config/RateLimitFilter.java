@@ -86,7 +86,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("wlhist", "GET", "/api/my-wallet/history", 60, 60, true),
             new Rule("xbwrite", "POST", "/api/cross-border", 20, 60, true),
             new Rule("plcreate", "POST", "/api/payment-requests", 10, 60, true),
-            new Rule("plstart", "POST", "/api/public/pay", 20, 60, false)
+            new Rule("plstart", "POST", "/api/public/pay", 20, 60, false),
+            // Receive from Abroad: the payer page (no sign-in, per IP) and the customer's own link
+            new Rule("abstart", "POST", "/api/public/abroad", 10, 600, false),
+            new Rule("abview", "GET", "/api/public/abroad", 120, 60, false),
+            new Rule("abwrite", "POST", "/api/abroad", 10, 60, true)
     );
 
     private static final int GLOBAL_MAX_PER_MIN = 300;

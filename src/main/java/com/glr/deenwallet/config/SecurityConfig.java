@@ -99,6 +99,9 @@ public class SecurityConfig {
                                 "/bank-return.html",
                                 "/wallet-return.html",
                                 "/p/**",
+                                "/r/**",
+                                "/abroad.html",
+                                "/api/public/abroad/**",
                                 "/qr.js",
                                 "/human-check.js",
                                 "/api/public/pay/**",
@@ -147,6 +150,7 @@ public class SecurityConfig {
                                 "/api/bank-transfers/**",
                                 "/api/cross-border/**",
                                 "/api/my-wallet/**",
+                                "/api/abroad/**",
                                 "/api/notifications/**"
                         ).hasRole("USER")
 

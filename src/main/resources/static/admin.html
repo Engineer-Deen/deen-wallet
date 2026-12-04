@@ -2908,6 +2908,7 @@
                 <button type="button" class="admin-drawer-item" data-drawer-action="crypto"><span class="admin-drawer-icon">&#8383;</span><span class="admin-drawer-label">Crypto Orders</span><span class="admin-drawer-chevron">›</span></button>
                 <button type="button" class="admin-drawer-item" data-drawer-action="kyc"><span class="admin-drawer-icon">✔</span><span class="admin-drawer-label">KYC Verification</span><span class="admin-drawer-chevron">›</span></button>
                 <button type="button" class="admin-drawer-item" id="xbo-drawer-item" data-drawer-action="xborder" style="display:none;"><span class="admin-drawer-icon">&#127757;</span><span class="admin-drawer-label">Send Abroad</span><span class="admin-drawer-chevron">›</span></button>
+                <button type="button" class="admin-drawer-item" id="abr-drawer-item" data-drawer-action="abroad" style="display:none;"><span class="admin-drawer-icon">&#127758;</span><span class="admin-drawer-label">Receive Abroad</span><span class="admin-drawer-chevron">›</span></button>
                 <button type="button" class="admin-drawer-item" id="metrics-drawer-item" data-drawer-action="metrics" style="display:none;"><span class="admin-drawer-icon">◔</span><span class="admin-drawer-label">Server Metrics</span><span class="admin-drawer-chevron">›</span></button>
                 <button type="button" class="admin-drawer-item" data-drawer-action="waec-pins"><span class="admin-drawer-icon">▦</span><span class="admin-drawer-label">WAEC Pins</span><span class="admin-drawer-chevron">›</span></button>
                 <div class="admin-drawer-divider"></div>
@@ -3417,6 +3418,46 @@
                 <div class="fp-section-title">Transfers</div>
                 <input class="fp-note" style="margin:0 0 10px 0;" id="xbo-search" type="search" autocomplete="off" placeholder="Search transaction ID (XB-…), name or number" />
                 <div id="xbo-transfers"></div>
+            </div>
+        </div>
+
+        <!-- RECEIVE ABROAD -->
+        <div class="scroll hidden" id="tab-abroad">
+            <div class="admin-card">
+                <p class="admin-card-title">Receive Abroad</p>
+                <p class="admin-card-sub">Verified customers get one permanent link. People in other countries pay it from their mobile money and the customer is credited in leones at the rate you set here. Rates follow a rate feed minus your margin, unless you type an override. A rate is never paused.</p>
+                <div id="abr-status" class="fp-sub" style="margin-bottom:10px;white-space:normal;"></div>
+                <div id="abr-alert" class="fp-sub hidden" style="margin-bottom:10px;white-space:normal;padding:10px 12px;border-radius:12px;background:#FFF7E6;color:#7A4B00;border:1px solid #F3D9A4;"></div>
+                <div class="fp-actions">
+                    <button class="btn-sm refresh" id="abr-switch">…</button>
+                    <button class="btn-sm refresh" id="abr-rates-refresh">Update rates now</button>
+                    <button class="btn-sm refresh" id="abr-refresh">Refresh</button>
+                </div>
+                <div id="abr-loading" class="loading-state hidden"><div class="spinner"></div>Loading…</div>
+                <div id="abr-error" class="error-state hidden"></div>
+                <div class="fp-section-title">Received so far (completed)</div>
+                <div id="abr-totals"></div>
+                <div class="fp-section-title">Limits for each customer</div>
+                <div class="fp-sub" style="white-space:normal;margin-bottom:8px;">The most one customer can receive through the link, in SLE. Leave a box empty for no limit. A payer who goes over is told how much they can send.</div>
+                <div class="fp-actions" style="flex-wrap:wrap;margin-bottom:10px;">
+                    <input class="fp-note" style="margin:0;width:140px;" id="abr-lim-pay" inputmode="decimal" placeholder="Per payment" />
+                    <input class="fp-note" style="margin:0;width:140px;" id="abr-lim-day" inputmode="decimal" placeholder="Per day" />
+                    <input class="fp-note" style="margin:0;width:140px;" id="abr-lim-month" inputmode="decimal" placeholder="Per month" />
+                    <button class="btn-sm refresh" id="abr-lim-save">Save limits</button>
+                </div>
+                <div class="fp-section-title">Money to move</div>
+                <div class="fp-sub" style="white-space:normal;margin-bottom:8px;">Customers are credited the moment a payment completes. The money itself arrives in pawaPay in the payer's currency: change it to leones and put it in the DeenWallet wallet account at Monime, then write it down here so everything is tracked.</div>
+                <div id="abr-funds"></div>
+                <div class="fp-actions"><button class="btn-sm refresh" id="abr-move-btn">Record money moved</button></div>
+                <div id="abr-moves"></div>
+                <div class="fp-section-title">Rates</div>
+                <div class="fp-sub" style="white-space:normal;margin-bottom:8px;">Default margin kept by DeenWallet Transfer (percent of the market rate):</div>
+                <div class="fp-actions" style="margin-bottom:10px;"><input class="fp-note" style="margin:0;max-width:120px;" id="abr-margin" inputmode="decimal" /><button class="btn-sm refresh" id="abr-margin-save">Save margin</button></div>
+                <div id="abr-rates"></div>
+                <div class="fp-section-title">Countries and providers (from pawaPay)</div>
+                <div id="abr-provs"></div>
+                <div class="fp-section-title">Payments</div>
+                <div id="abr-payments"></div>
             </div>
         </div>
 
@@ -4843,13 +4884,14 @@
                 'payment-links': document.getElementById('tab-payment-links'),
                 'crypto': document.getElementById('tab-crypto'),
                 'xborder': document.getElementById('tab-xborder'),
+                'abroad': document.getElementById('tab-abroad'),
                 'kyc': document.getElementById('tab-kyc'),
                 'waec-pins': document.getElementById('tab-waec-pins')
             };
 
             function showMainSection(section) {
                 if ((section === 'audit' || section === 'metrics') && !isSuperAdmin()) section = 'dashboard';
-                var amKey = { 'kyc': 'kyc', 'failed-payouts': 'failed-payouts', 'payment-links': 'payment-links', 'crypto': 'crypto', 'waec-pins': 'waec', 'users': 'users', 'errors': 'errors', 'wallet': 'wallet', 'messaging': 'messaging', 'xborder': 'send-abroad' }[section];
+                var amKey = { 'kyc': 'kyc', 'failed-payouts': 'failed-payouts', 'payment-links': 'payment-links', 'crypto': 'crypto', 'waec-pins': 'waec', 'users': 'users', 'errors': 'errors', 'wallet': 'wallet', 'messaging': 'messaging', 'xborder': 'send-abroad', 'abroad': 'abroad' }[section];
                 if (amKey && adminDeniedSections().indexOf(amKey) >= 0) { showToast('You do not have access to that section. Ask a super admin.'); section = 'dashboard'; }
                 applyRoleNav();
                 Object.keys(tabContents).forEach(function (key) {
@@ -4870,6 +4912,7 @@
                 if (section === 'payment-links') loadPaymentLinks();
                 if (section === 'crypto') loadCryptoOrders();
                 if (section === 'xborder') loadXborder();
+                if (section === 'abroad') loadAbroadAdmin();
                 if (section === 'kyc') loadKyc();
                 if (section === 'waec-pins') loadWaecPins();
             }
@@ -4949,7 +4992,7 @@
                 return r === 'SUPER_ADMIN';
             }
             // Sections a super admin switched off for this admin are hidden (the server blocks them too).
-            var AM_NAV = [['kyc', '[data-drawer-action="kyc"]'], ['failed-payouts', '[data-drawer-action="failed-payouts"]'], ['failed-payouts', '#card-failed-payouts'], ['payment-links', '[data-drawer-action="payment-links"]'], ['send-abroad', '#xbo-drawer-item'], ['crypto', '[data-drawer-action="crypto"]'],
+            var AM_NAV = [['kyc', '[data-drawer-action="kyc"]'], ['failed-payouts', '[data-drawer-action="failed-payouts"]'], ['failed-payouts', '#card-failed-payouts'], ['payment-links', '[data-drawer-action="payment-links"]'], ['send-abroad', '#xbo-drawer-item'], ['abroad', '#abr-drawer-item'], ['crypto', '[data-drawer-action="crypto"]'],
                 ['waec', '[data-drawer-action="waec-pins"]'], ['users', '[data-drawer-action="users"]'], ['errors', '[data-drawer-action="errors"]'],
                 ['wallet', '[data-bottom-tab="wallet"]'], ['messaging', '[data-bottom-tab="messaging"]']];
             function adminDeniedSections() {
@@ -4966,6 +5009,8 @@
                 if (mxItem) mxItem.style.display = sup ? '' : 'none';
                 var xboItem = document.getElementById('xbo-drawer-item');
                 var denied = adminDeniedSections();
+                var abrItem = document.getElementById('abr-drawer-item');
+                if (abrItem) abrItem.style.display = (sup || (currentAdminUser && currentAdminUser.role === 'ADMIN' && denied.indexOf('abroad') < 0)) ? '' : 'none';
                 if (xboItem) xboItem.style.display = (sup || (currentAdminUser && currentAdminUser.role === 'ADMIN' && denied.indexOf('send-abroad') < 0)) ? '' : 'none';
                 AM_NAV.forEach(function (p) {
                     document.querySelectorAll(p[1]).forEach(function (el) {
@@ -5220,6 +5265,164 @@
                     .catch(function (e2) { b.disabled = false; showToast(e2.message || 'Could not check.'); });
             });
             document.getElementById('xbo-modal-overlay').addEventListener('click', function (e) { if (e.target === this) xboClose(); });
+
+            // RECEIVE ABROAD: switch, rates and margin, providers, payments
+            var abrData = null;
+            function abrEsc(v) { return escapeHtml(v == null ? '' : String(v)); }
+            function abrSle(minor) { return 'SLE ' + (Number(minor || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+            function abrStatusCls(s) { return s === 'COMPLETED' ? 'done' : (s === 'REVIEW' || s === 'FAILED') ? '' : 'muted'; }
+            function abrStatusLabel(s) { return ({ PENDING: 'Waiting', COMPLETED: 'Received', FAILED: 'Failed', REVIEW: 'Needs review' })[s] || s; }
+            function loadAbroadAdmin() {
+                var loading = document.getElementById('abr-loading'), error = document.getElementById('abr-error');
+                show(loading); hide(error);
+                Promise.all([adminApiRequest('/api/admin/abroad/overview'), adminApiRequest('/api/admin/abroad/payments?limit=100'), adminApiRequest('/api/admin/abroad/funds')]).then(function (r) {
+                    hide(loading); abrData = r[0]; abrData.list = r[1] || []; abrData.funds = r[2] || null; abrRender();
+                }).catch(function (e) { hide(loading); error.textContent = e.message || 'Could not load Receive Abroad.'; show(error); });
+            }
+            function abrRender() {
+                var d = abrData; if (!d) return;
+                var sup = isSuperAdmin();
+                document.getElementById('abr-status').textContent = !d.pawapayConfigured ? 'pawaPay is not switched on in the server settings yet (PAWAPAY_ENABLED).'
+                    : (d.live ? 'Live: verified customers can make a link and receive money from abroad.' : 'Off: customers cannot use Receive from abroad.');
+                var al = document.getElementById('abr-alert'), notes = [];
+                if (d.review > 0) notes.push(d.review + ' payment(s) need review: the amount pawaPay reports does not match. Nothing was credited for them.');
+                if (d.rateError) notes.push('The rate feed could not be read (' + d.rateError + '). The last rates stay in use.');
+                (d.rates || []).forEach(function (x) { if (x.stale) notes.push(x.currency + ' rate is old. Update rates or type an override.'); });
+                if (notes.length) { al.innerHTML = notes.map(abrEsc).join('<br>'); show(al); } else { hide(al); }
+                var sw = document.getElementById('abr-switch');
+                sw.textContent = d.switchOn ? 'Turn off for customers' : 'Turn on for customers';
+                ['abr-switch', 'abr-rates-refresh', 'abr-margin-save'].forEach(function (id) { var b = document.getElementById(id); if (b) b.style.display = sup ? '' : 'none'; });
+                var lm = d.limits || {};
+                [['abr-lim-pay', lm.perPaymentMinor], ['abr-lim-day', lm.perDayMinor], ['abr-lim-month', lm.perMonthMinor]].forEach(function (x) {
+                    var el = document.getElementById(x[0]); el.value = x[1] ? String(x[1] / 100) : ''; el.disabled = !sup;
+                });
+                document.getElementById('abr-lim-save').style.display = sup ? '' : 'none';
+                document.getElementById('abr-margin').value = d.defaultMargin; document.getElementById('abr-margin').disabled = !sup;
+
+                var f = d.funds, fb = document.getElementById('abr-funds'), mb = document.getElementById('abr-moves');
+                document.getElementById('abr-move-btn').style.display = sup ? '' : 'none';
+                if (f) {
+                    fb.innerHTML = '<div class="fp-card"><div class="fp-card-top"><span class="fp-amount">Still to move: ' + abrSle(f.toMoveMinor) + '</span><span class="fp-status ' + (f.toMoveMinor > 0 ? '' : 'done') + '">' + (f.toMoveMinor > 0 ? 'Add to Monime' : 'Up to date') + '</span></div>'
+                        + '<div class="fp-sub">Credited to customers through links: ' + abrSle(f.creditedMinor) + '</div>'
+                        + '<div class="fp-sub">Moved into Monime so far: ' + abrSle(f.movedMinor) + (f.aheadMinor > 0 ? ' (' + abrSle(f.aheadMinor) + ' ahead)' : '') + '</div>'
+                        + (f.walletBalanceMinor == null ? '<div class="fp-sub" style="color:#B45309;white-space:normal;">The Monime wallet account balance could not be read: ' + abrEsc(f.walletError || '') + '</div>'
+                            : '<div class="fp-sub">Monime wallet account holds ' + abrSle(f.walletBalanceMinor) + ' · all customers\' balances add up to ' + abrSle(f.customersOwedMinor) + '</div>')
+                        + (f.shortfallMinor > 0 ? '<div class="fp-sub" style="color:#B42318;font-weight:700;white-space:normal;">The wallet account is SLE ' + (f.shortfallMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' short of what customers hold. Add at least this much.</div>' : '')
+                        + '</div>';
+                    mb.innerHTML = (f.moves && f.moves.length) ? f.moves.map(function (x) {
+                        return '<div class="fp-card"><div class="fp-card-top"><span class="fp-amount">+' + abrSle(x.amountMinor) + '</span><span class="fp-status done">Moved</span></div>'
+                            + (x.sourceCurrency ? '<div class="fp-sub">From pawaPay: ' + abrEsc(x.sourceAmount) + ' ' + abrEsc(x.sourceCurrency) + '</div>' : '')
+                            + (x.reference ? '<div class="fp-sub">Reference: ' + abrEsc(x.reference) + '</div>' : '')
+                            + (x.note ? '<div class="fp-sub" style="white-space:normal;">' + abrEsc(x.note) + '</div>' : '')
+                            + '<div class="fp-sub">' + abrEsc(x.by) + ' · ' + abrEsc(fpTime(x.createdAt)) + '</div></div>';
+                    }).join('') : '<div class="empty-state">No money moves written down yet.</div>';
+                } else { fb.innerHTML = ''; mb.innerHTML = ''; }
+
+                var tot = document.getElementById('abr-totals');
+                tot.innerHTML = (d.totals && d.totals.length) ? d.totals.map(function (t) {
+                    return '<div class="fp-card"><div class="fp-card-top"><span class="fp-amount">' + abrEsc(t.sent) + ' ' + abrEsc(t.currency) + '</span><span class="fp-status done">' + abrEsc(t.count) + ' payments</span></div><div class="fp-sub">Credited to customers: ' + abrSle(t.creditedMinor) + '</div></div>';
+                }).join('') : '<div class="empty-state">Nothing received yet.</div>';
+
+                var rl = document.getElementById('abr-rates'); rl.innerHTML = '';
+                if (!d.rates.length) rl.innerHTML = '<div class="empty-state">No rates yet. They appear once pawaPay countries are loaded; tap "Update rates now".</div>';
+                d.rates.forEach(function (x) {
+                    var card = document.createElement('div'); card.className = 'fp-card';
+                    card.innerHTML = '<div class="fp-card-top"><span class="fp-amount">1 ' + abrEsc(x.currency) + ' = SLE ' + abrEsc(x.effective || '-') + '</span><span class="fp-status ' + (x.effective ? 'done' : 'muted') + '">' + (x.override ? 'Override' : x.effective ? 'Feed' : 'No rate') + '</span></div>'
+                        + '<div class="fp-sub">Market rate: ' + abrEsc(x.market || '-') + ' · margin ' + abrEsc(x.marginUsed) + '%' + (x.margin == null ? ' (default)' : '') + (x.fetchedAt ? ' · updated ' + abrEsc(fpTime(x.fetchedAt)) : '') + '</div>'
+                        + (sup ? '<div class="fp-actions" style="flex-wrap:wrap;"><input class="fp-note" style="margin:0;width:110px;" data-abr-m placeholder="Margin %" inputmode="decimal" value="' + abrEsc(x.margin || '') + '" /><input class="fp-note" style="margin:0;width:140px;" data-abr-o placeholder="Override rate" inputmode="decimal" value="' + abrEsc(x.override || '') + '" /><button class="btn-sm refresh" data-abr-save="' + abrEsc(x.currency) + '">Save</button></div><div class="fp-sub" style="white-space:normal;">Leave margin empty to use the default. Override = the exact SLE per 1 ' + abrEsc(x.currency) + ' customers get (no margin taken off). Empty override = follow the feed.</div>' : '');
+                    rl.appendChild(card);
+                });
+
+                var pl = document.getElementById('abr-provs'); pl.innerHTML = '';
+                if (!d.providers.length) pl.innerHTML = '<div class="empty-state">pawaPay has not returned any countries yet.</div>';
+                d.providers.forEach(function (p) {
+                    var card = document.createElement('div'); card.className = 'fp-card';
+                    var closed = p.live === 'CLOSED' || p.live === 'NOT_ENABLED';
+                    card.innerHTML = '<div class="fp-card-top"><span class="fp-amount">' + abrEsc(p.countryName) + ' · ' + abrEsc(p.providerName) + '</span><span class="fp-status ' + (p.off || closed ? 'muted' : 'done') + '">' + (p.off ? 'Switched off' : closed ? 'Closed by pawaPay' : 'Open') + '</span></div>'
+                        + '<div class="fp-sub">' + abrEsc(p.provider) + ' · ' + abrEsc(p.currency) + (p.min ? ' · min ' + abrEsc(p.min) : '') + (p.max ? ' · max ' + abrEsc(p.max) : '') + ' · ' + abrEsc(p.authType) + '</div>'
+                        + (sup ? '<div class="fp-actions"><button class="btn-outline" data-abr-prov="' + abrEsc(p.provider) + '">' + (p.off ? 'Switch on' : 'Switch off') + '</button></div>' : '');
+                    pl.appendChild(card);
+                });
+
+                var ls = document.getElementById('abr-payments'); ls.innerHTML = '';
+                if (!d.list.length) ls.innerHTML = '<div class="empty-state">No payments yet.</div>';
+                d.list.forEach(function (t) {
+                    var card = document.createElement('div'); card.className = 'fp-card';
+                    var canCheck = sup && (t.status === 'PENDING' || t.status === 'REVIEW');
+                    card.innerHTML = '<div class="fp-card-top"><span class="fp-amount">' + abrEsc(t.sendAmount) + ' ' + abrEsc(t.sendCurrency) + ' → ' + abrSle(t.receiveMinor) + '</span><span class="fp-status ' + abrStatusCls(t.status) + '">' + abrEsc(abrStatusLabel(t.status)) + '</span></div>'
+                        + '<div class="fp-sub">To ' + abrEsc(t.receiver) + '</div>'
+                        + '<div class="fp-sub">From ' + abrEsc(t.senderName) + ' · +' + abrEsc(t.senderPhone) + ' · ' + abrEsc(t.country) + ' · ' + abrEsc(t.provider) + '</div>'
+                        + '<div class="fp-sub">Rate ' + abrEsc(t.rate) + ' · ' + abrEsc(fpTime(t.createdAt)) + (t.failureCode ? ' · ' + abrEsc(t.failureCode) : '') + '</div>'
+                        + (canCheck ? '<div class="fp-actions"><button class="btn-outline" data-abr-check="' + abrEsc(t.id) + '">Check now</button></div>' : '');
+                    ls.appendChild(card);
+                });
+            }
+            function abrDo(path, method, body, okMsg) {
+                return adminApiRequest(path, { method: method, body: body }).then(function () { if (okMsg) showToast(okMsg); loadAbroadAdmin(); })
+                    .catch(function (e) { showToast(e.message || 'Could not do that.'); });
+            }
+            document.getElementById('abr-refresh').addEventListener('click', loadAbroadAdmin);
+            document.getElementById('abr-move-btn').addEventListener('click', function () {
+                var overlay = document.getElementById('xbo-modal-overlay'), box = document.getElementById('xbo-modal');
+                var h = '<div class="fp-card-top"><h3 style="margin:0;font-size:17px;">Record money moved</h3></div>';
+                h += '<div class="fp-sub" style="white-space:normal;margin-top:6px;">Write down money you put into the DeenWallet wallet account at Monime.</div>';
+                h += xboField('Amount put into Monime (SLE)', 'abr-f-amt', '', 'inputmode="decimal" placeholder="0.00"');
+                h += xboField('Money that left pawaPay: currency (optional)', 'abr-f-cur', '', 'maxlength="3" placeholder="GHS" style="text-transform:uppercase"');
+                h += xboField('Money that left pawaPay: amount (optional)', 'abr-f-src', '', 'inputmode="decimal" placeholder="0.00"');
+                h += xboField('Reference (optional)', 'abr-f-ref', '', 'maxlength="120" placeholder="Bank or Monime reference"');
+                h += xboField('Note (optional)', 'abr-f-note', '', 'maxlength="300"');
+                h += '<div id="abr-f-err" class="error-state hidden" style="margin-top:10px;"></div>';
+                h += '<div class="fp-actions"><button class="btn-outline" id="abr-f-cancel">Cancel</button><button class="btn-primary" id="abr-f-save">Save</button></div>';
+                box.innerHTML = h; overlay.classList.add('active');
+                document.getElementById('abr-f-cancel').addEventListener('click', xboClose);
+                document.getElementById('abr-f-save').addEventListener('click', function () {
+                    var err = document.getElementById('abr-f-err'), btn = this;
+                    var amt = document.getElementById('abr-f-amt').value.trim(), cur = document.getElementById('abr-f-cur').value.trim().toUpperCase(), src = document.getElementById('abr-f-src').value.trim();
+                    function bad(t) { err.textContent = t; err.classList.remove('hidden'); }
+                    if (!amt || isNaN(Number(amt)) || Number(amt) <= 0) { bad('Enter the amount put into Monime.'); return; }
+                    if ((cur && (!src || isNaN(Number(src)) || Number(src) <= 0)) || (!cur && src)) { bad('Give both the currency and the amount that left pawaPay, or neither.'); return; }
+                    btn.disabled = true;
+                    adminApiRequest('/api/admin/abroad/funds/moves', { method: 'POST', body: { amount: amt, sourceCurrency: cur || null, sourceAmount: src || null, reference: document.getElementById('abr-f-ref').value.trim() || null, note: document.getElementById('abr-f-note').value.trim() || null } })
+                        .then(function () { xboClose(); showToast('Saved.'); loadAbroadAdmin(); })
+                        .catch(function (e) { btn.disabled = false; bad(e.message || 'Could not save.'); });
+                });
+            });
+            document.getElementById('abr-switch').addEventListener('click', function () {
+                if (!abrData) return; var on = !abrData.switchOn;
+                abrDo('/api/admin/abroad/switch', 'PUT', { on: on }, on ? 'Receive from abroad is on.' : 'Receive from abroad is off.');
+            });
+            document.getElementById('abr-rates-refresh').addEventListener('click', function () {
+                var b = this; b.disabled = true;
+                adminApiRequest('/api/admin/abroad/rates/refresh', { method: 'POST' }).then(function (r) { b.disabled = false; showToast(r && r.error ? 'Could not read the feed: ' + r.error : 'Rates updated (' + (r ? r.updated : 0) + ').'); loadAbroadAdmin(); })
+                    .catch(function (e) { b.disabled = false; showToast(e.message || 'Could not update.'); });
+            });
+            document.getElementById('abr-lim-save').addEventListener('click', function () {
+                var v = ['abr-lim-pay', 'abr-lim-day', 'abr-lim-month'].map(function (id) { return document.getElementById(id).value.trim().replace(/,/g, ''); });
+                for (var i = 0; i < 3; i++) { if (v[i] !== '' && (isNaN(Number(v[i])) || Number(v[i]) < 0)) { showToast('Type amounts in SLE, or leave a box empty.'); return; } }
+                abrDo('/api/admin/abroad/limits', 'PUT', { perPayment: v[0] === '' ? null : v[0], perDay: v[1] === '' ? null : v[1], perMonth: v[2] === '' ? null : v[2] }, 'Limits saved.');
+            });
+            document.getElementById('abr-margin-save').addEventListener('click', function () {
+                var v = document.getElementById('abr-margin').value.trim();
+                if (v === '' || isNaN(Number(v))) { showToast('Type the margin as a number, for example 3.'); return; }
+                abrDo('/api/admin/abroad/margin', 'PUT', { margin: Number(v) }, 'Margin saved.');
+            });
+            document.getElementById('abr-rates').addEventListener('click', function (e) {
+                var b = e.target.closest('[data-abr-save]'); if (!b) return;
+                var card = b.closest('.fp-card'), m = card.querySelector('[data-abr-m]').value.trim(), o = card.querySelector('[data-abr-o]').value.trim();
+                if ((m !== '' && isNaN(Number(m))) || (o !== '' && isNaN(Number(o)))) { showToast('Type numbers only.'); return; }
+                abrDo('/api/admin/abroad/rates/' + encodeURIComponent(b.getAttribute('data-abr-save')), 'PUT', { margin: m === '' ? null : Number(m), override: o === '' ? null : Number(o) }, 'Rate saved.');
+            });
+            document.getElementById('abr-provs').addEventListener('click', function (e) {
+                var b = e.target.closest('[data-abr-prov]'); if (!b || !abrData) return;
+                var code = b.getAttribute('data-abr-prov'), off = abrData.providers.filter(function (p) { return p.off; }).map(function (p) { return p.provider; });
+                var i = off.indexOf(code); if (i >= 0) off.splice(i, 1); else off.push(code);
+                abrDo('/api/admin/abroad/providers', 'PUT', { off: off }, 'Saved.');
+            });
+            document.getElementById('abr-payments').addEventListener('click', function (e) {
+                var b = e.target.closest('[data-abr-check]'); if (!b) return; b.disabled = true;
+                adminApiRequest('/api/admin/abroad/payments/' + encodeURIComponent(b.getAttribute('data-abr-check')) + '/check', { method: 'POST' })
+                    .then(function () { showToast('Checked.'); loadAbroadAdmin(); }).catch(function (e2) { b.disabled = false; showToast(e2.message || 'Could not check.'); });
+            });
 
             // SERVER METRICS (super admins): server, app, database, attacks, weak spots
             var metricsTimer = null, metricsBusy = false;
@@ -9652,6 +9855,7 @@
                 { key: 'payment-links', label: 'Payment Links', sub: 'See customers\' payment links and close one' },
                 { key: 'crypto', label: 'Crypto Orders', sub: 'See crypto wallet requests and check their status' },
                 { key: 'send-abroad', label: 'Send Abroad', sub: 'Rates, countries, on/off switch and transfers abroad' },
+                { key: 'abroad', label: 'Receive Abroad', sub: 'Rates, margin, countries and money received from abroad' },
                 { key: 'waec', label: 'WAEC Pins', sub: 'WAEC pin stock and sales' },
                 { key: 'wallet', label: 'Wallet', sub: 'Balance, payments in and out' },
                 { key: 'messaging', label: 'Messaging', sub: 'Email and in-app messages to customers' },

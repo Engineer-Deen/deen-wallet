@@ -2342,6 +2342,19 @@
         .wl-soon { text-align:center; padding:22px 8px 10px; }
         .wl-soon b { display:block; font-size:18px; margin-bottom:8px; }
         .wl-soon span { display:block; font-size:14px; line-height:1.45; opacity:.75; }
+        #screen-wallet-pay .wl-ab-card { padding:16px; border-radius:16px; background:linear-gradient(135deg,#145A6C 0%,#0E3F4C 100%); color:#fff; }
+        #screen-wallet-pay .wl-ab-card span { display:block; font-size:12px; letter-spacing:.4px; opacity:.75; }
+        #screen-wallet-pay .wl-ab-card b { display:block; margin-top:4px; font-size:26px; letter-spacing:-.3px; }
+        #screen-wallet-pay .wl-ab-url { padding:13px 14px; border-radius:14px; border:1px dashed #2E9FB0; background:#0B1F27; color:#EAF4F6; font-size:15px; font-weight:700; word-break:break-all; user-select:all; }
+        #screen-wallet-pay .wl-ab-row { display:flex; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid #1F3C48; }
+        #screen-wallet-pay .wl-ab-row:last-child { border-bottom:0; }
+        #screen-wallet-pay .wl-ab-row .l { min-width:0; }
+        #screen-wallet-pay .wl-ab-row .l b { display:block; font-size:15px; color:#EAF4F6; overflow-wrap:anywhere; }
+        #screen-wallet-pay .wl-ab-row .l span { display:block; margin-top:2px; font-size:12px; color:#8FB0B9; overflow-wrap:anywhere; }
+        #screen-wallet-pay .wl-ab-row .r { text-align:right; flex:0 0 auto; }
+        #screen-wallet-pay .wl-ab-row .r b { display:block; font-size:15px; color:#5FD38D; }
+        #screen-wallet-pay .wl-ab-row .r b.wait { color:#F0B84A; }
+        #screen-wallet-pay .wl-ab-row .r span { display:block; margin-top:2px; font-size:12px; color:#8FB0B9; }
         .pl-seg { display:flex; background:#EAF1F3; border-radius:14px; padding:4px; gap:4px; }
         .pl-seg button { flex:1; border:0; background:transparent; border-radius:11px; padding:10px 6px; font:inherit; font-size:13px; font-weight:700; color:var(--muted); cursor:pointer; }
         .cx-coins { display:flex; gap:10px; }
@@ -4534,6 +4547,11 @@
                     <span class="wl-tile-name">Payment link</span>
                     <span class="wl-tile-sub">Get paid into your balance</span>
                 </button>
+                <button type="button" class="wl-tile" id="wl-tile-ab">
+                    <span class="service-card-icon ic-teal" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9s1.3-6.4 3.8-9z"/><path d="M16 17l3 3m0 0v-2.4m0 2.4h-2.4"/></svg></span>
+                    <span class="wl-tile-name">Receive from abroad</span>
+                    <span class="wl-tile-sub">One link &middot; paid in leones</span>
+                </button>
             </div>
 
             <div class="recent-activity-card" id="wl-recent-card">
@@ -4682,6 +4700,38 @@
                 <div class="wl-actions">
                     <button type="button" class="wl-primary" id="wl-air-ok">OK</button>
                 </div>
+            </div>
+
+            <div class="wl-panel hidden" id="wl-ab">
+                <div class="wl-panel-title">Receive from abroad</div>
+                <div class="hidden" id="wl-ab-loading"><p class="wl-small">Loading&hellip;</p></div>
+                <div class="wl-soon hidden" id="wl-ab-off"><b>Not available right now</b><span>Receiving money from abroad is switched off for the moment. Please try again later.</span></div>
+                <div class="hidden" id="wl-ab-gate">
+                    <div class="wl-soon"><b>Verify your identity first</b><span>To receive money from other countries you must complete your identity verification (KYC).</span></div>
+                    <div class="wl-actions"><button type="button" class="wl-primary" id="wl-ab-kyc">Verify now</button></div>
+                </div>
+                <div class="hidden" id="wl-ab-body">
+                    <div class="wl-ab-card"><span>Received this month</span><b id="wl-ab-month">SLE 0.00</b></div>
+                    <p class="wl-small hidden" id="wl-ab-limits"></p>
+                    <div id="wl-ab-nolink">
+                        <p class="wl-small">Make your link once. Anyone in a supported country can open it and pay you from their mobile money, in their own money. It arrives in your DeenWallet balance in leones, and the link never expires.</p>
+                        <div class="wl-actions"><button type="button" class="wl-primary" id="wl-ab-make">Create my link</button></div>
+                    </div>
+                    <div class="hidden" id="wl-ab-haslink">
+                        <label class="wl-field-label">Your payment link</label>
+                        <div class="wl-ab-url" id="wl-ab-url"></div>
+                        <p class="wl-small" id="wl-ab-name"></p>
+                        <div class="wl-actions">
+                            <button type="button" class="wl-ghost" id="wl-ab-copy">Copy link</button>
+                            <button type="button" class="wl-primary" id="wl-ab-share">Share</button>
+                        </div>
+                        <button type="button" class="wl-link" id="wl-ab-replace">Make a new link (the old one stops working)</button>
+                    </div>
+                    <label class="wl-field-label">Money received</label>
+                    <div id="wl-ab-list"></div>
+                    <p class="wl-small hidden" id="wl-ab-empty">Nothing yet. When someone pays your link you will see who sent it and how much, in their money and in leones.</p>
+                </div>
+                <div class="wl-actions"><button type="button" class="wl-ghost" id="wl-ab-back">Back</button></div>
             </div>
 
             <div class="wl-panel hidden" id="wl-done">
@@ -6187,6 +6237,7 @@
                 svc = null; spendFee = null; quote = null; holder = null; dwTarget = null; paying = false;
                 const p = $('wl-pay'); if (p) hide(p);
                 const a = $('wl-air'); if (a) hide(a);
+                abStop();
             }
             // Airtime is not built yet: the tile opens a "Coming soon" notice instead of a payment form.
             function openAir() {
@@ -6197,6 +6248,99 @@
                 goSub('screen-wallet-pay');
             }
             $('wl-air-ok').addEventListener('click', () => leavePay());
+
+            // ---- Receive from abroad: the customer's permanent link and the money that came through it
+            const AB_COUNTRY = { BEN: 'Benin', BFA: 'Burkina Faso', CMR: 'Cameroon', CIV: "Cote d'Ivoire", COD: 'DR Congo', COG: 'Congo', ETH: 'Ethiopia', GAB: 'Gabon', GHA: 'Ghana', KEN: 'Kenya', LSO: 'Lesotho', MDG: 'Madagascar', MLI: 'Mali', MWI: 'Malawi', MOZ: 'Mozambique', NGA: 'Nigeria', RWA: 'Rwanda', SEN: 'Senegal', SLE: 'Sierra Leone', TZA: 'Tanzania', TGO: 'Togo', UGA: 'Uganda', ZMB: 'Zambia' };
+            let abTimer = null, abData = null, abBusy = false;
+            function abStop() { clearInterval(abTimer); abTimer = null; const p = $('wl-ab'); if (p) hide(p); }
+            function abPaint(d) {
+                abData = d;
+                ['wl-ab-loading', 'wl-ab-off', 'wl-ab-gate', 'wl-ab-body'].forEach((id) => hide($(id)));
+                if (!d.enabled) { show($('wl-ab-off')); return; }
+                if (!d.verified) { show($('wl-ab-gate')); return; }
+                show($('wl-ab-body'));
+                $('wl-ab-month').textContent = money(d.monthTotalMinor || 0);
+                const lm = d.limits || {}, lp = [];
+                if (lm.perPaymentMinor) lp.push(money(lm.perPaymentMinor) + ' per payment');
+                if (lm.perDayMinor) lp.push(money(lm.perDayMinor) + ' per day');
+                if (lm.perMonthMinor) lp.push(money(lm.perMonthMinor) + ' per month');
+                $('wl-ab-limits').textContent = lp.length ? 'You can receive up to ' + lp.join(', ') + '.' : '';
+                $('wl-ab-limits').classList.toggle('hidden', !lp.length);
+                if (d.link) {
+                    hide($('wl-ab-nolink')); show($('wl-ab-haslink'));
+                    $('wl-ab-url').textContent = d.link.url;
+                    $('wl-ab-name').textContent = 'People will see this name on the payment page: ' + d.link.name;
+                } else { show($('wl-ab-nolink')); hide($('wl-ab-haslink')); }
+                const box = $('wl-ab-list'); box.textContent = '';
+                const rows = (d.payments || []).filter((p) => p.status !== 'FAILED');
+                rows.forEach((p) => {
+                    const row = document.createElement('div'); row.className = 'wl-ab-row';
+                    const l = document.createElement('div'); l.className = 'l';
+                    const n = document.createElement('b'); n.textContent = p.senderName;
+                    const m = document.createElement('span');
+                    m.textContent = '+' + p.senderPhone + ' · ' + (AB_COUNTRY[p.country] || p.country) + ' · ' + String(p.provider).replace(/_[A-Z]{3}$/, '').replace(/_/g, ' ') + ' · ' + new Date(p.completedAt || p.createdAt).toLocaleString();
+                    l.appendChild(n); l.appendChild(m);
+                    const r = document.createElement('div'); r.className = 'r';
+                    const a = document.createElement('b');
+                    a.textContent = p.status === 'COMPLETED' ? '+' + money(p.receiveMinor) : p.status === 'REVIEW' ? 'Checking' : 'Waiting';
+                    if (p.status !== 'COMPLETED') a.className = 'wait';
+                    const s = document.createElement('span'); s.textContent = p.sendCurrency + ' ' + Number(p.sendAmount).toLocaleString('en-US', { maximumFractionDigits: 3 });
+                    r.appendChild(a); r.appendChild(s);
+                    row.appendChild(l); row.appendChild(r); box.appendChild(row);
+                });
+                $('wl-ab-empty').classList.toggle('hidden', rows.length > 0);
+            }
+            async function abLoad(first) {
+                try {
+                    abPaint(await apiRequest('/api/abroad'));
+                } catch (e) {
+                    if (authFail(e)) return;
+                    if (first) { abStop(); goWallet(); showToast(e.message || 'Could not load this. Please try again.'); }
+                }
+            }
+            function openAb() {
+                if (watching) { showToast('Finish or close the payment that is open first.'); return; }
+                closeAdd(); hide($('wl-done')); clearTimeout(doneTimer);
+                hide($('wl-pay')); hide($('wl-air'));
+                ['wl-ab-off', 'wl-ab-gate', 'wl-ab-body'].forEach((id) => hide($(id)));
+                show($('wl-ab-loading')); show($('wl-ab'));
+                goSub('screen-wallet-pay');
+                abLoad(true);
+                clearInterval(abTimer);
+                abTimer = setInterval(() => { if (!document.hidden && abData && abData.verified) abLoad(false); }, 10000);
+            }
+            function abText() { return 'Send me money from abroad on DeenWallet Transfer - no account needed, pay with your mobile money: ' + abData.link.url; }
+            async function abAct(path, ok) {
+                if (abBusy) return;
+                abBusy = true;
+                try { abPaint(await apiRequest(path, { method: 'POST', body: {} })); if (ok) showToast(ok); }
+                catch (e) { if (!authFail(e)) showToast(e.message || 'Could not do that. Please try again.'); }
+                abBusy = false;
+            }
+            $('wl-tile-ab').addEventListener('click', openAb);
+            $('wl-ab-back').addEventListener('click', () => leavePay());
+            $('wl-ab-kyc').addEventListener('click', () => { abStop(); openCustomerSubScreen('screen-kyc'); loadKycScreen(); });
+            $('wl-ab-make').addEventListener('click', () => abAct('/api/abroad/link', 'Your link is ready'));
+            $('wl-ab-replace').addEventListener('click', async () => {
+                const go = await showConfirmModal('⚠️', 'Make a new link?', 'Your old link will stop working straight away. Anyone who has it will need your new one.', 'Make new link', false);
+                if (go) abAct('/api/abroad/link/replace', 'New link ready');
+            });
+            $('wl-ab-copy').addEventListener('click', () => {
+                if (!abData || !abData.link) return;
+                const t = abData.link.url, done = () => showToast('Link copied');
+                try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(done, () => showToast('Could not copy. Copy it by hand.')); return; } } catch (_) { /* fall through */ }
+                showToast('Could not copy. Copy it by hand.');
+            });
+            $('wl-ab-share').addEventListener('click', async () => {
+                if (!abData || !abData.link) return;
+                const data = { title: 'DeenWallet Transfer', text: abText() };
+                try { if (navigator.share) { await navigator.share(data); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+                try {
+                    const cs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
+                    if (cs && cs.share) { await cs.share({ title: data.title, text: data.text, dialogTitle: 'Share your link' }); return; }
+                } catch (e) { if (e && /cancel/i.test(String((e && e.message) || e))) return; }
+                try { await navigator.clipboard.writeText(abText()); showToast('Message copied. Paste it to share.'); } catch (_) { showToast('Could not share. Copy the link instead.'); }
+            });
             // True (and tells the customer why) when the balance cannot be used yet.
             function blockedNoMoney() {
                 if (cfg && cfg.canSpend && cfg.firstTopupDone) return false;

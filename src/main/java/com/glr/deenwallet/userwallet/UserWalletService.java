@@ -535,6 +535,36 @@ public class UserWalletService {
         return true;
     }
 
+    /**
+     * Adds money sent from abroad (Receive from Abroad), once per payment. MUST run inside the caller's transaction, so the credit and the
+     * payment's "completed" mark commit together. Returns false when it was already credited. The money itself reaches the wallet account in
+     * the provider by a manual move that the admin tracks, so the balance is credited here the moment the payer's payment is confirmed.
+     */
+    public boolean creditFromAbroad(UUID userId, UUID paymentId, long amountMinor, String note) {
+        if (amountMinor <= 0) throw new IllegalArgumentException("Nothing to add.");
+        final String ref = "ab-" + paymentId;
+        if (entries.findByReference(ref).isPresent()) return false;
+        wallets.ensure(userId);
+        wallets.credit(userId, amountMinor);
+        entries.save(WalletEntry.builder().id(UUID.randomUUID()).userId(userId).kind(RECEIVE).status(COMPLETED).method("ABROAD")
+                .amountMinor(amountMinor).feeMinor(0L).reference(ref).note(clip(note)).completedAt(Instant.now()).build());
+        return true;
+    }
+
+    /** Tells the customer (in-app, push and email) about money received from abroad. Call it AFTER the credit has committed. Never throws. */
+    public void notifyReceivedAbroad(UUID userId, long amountMinor, String fromName, String sentText) {
+        String amt = BigDecimal.valueOf(amountMinor, 2).toPlainString();
+        String msg = "SLE " + amt + " received from " + fromName + " abroad (" + sentText + ") on DeenWallet Transfer.";
+        try {
+            notifications.create(userId, "WALLET_TOPUP", "CREDIT - Money received from abroad", msg, null, null);
+            push.sendToUser(userId, "CREDIT - Money received from abroad", msg, Map.of("type", "WALLET_TOPUP"));
+        } catch (RuntimeException ex) {
+            log.warn("Could not notify user {} about money from abroad: {}", userId, ex.toString());
+        }
+        emailActivity(userId, "CREDIT: Money received from abroad", "CREDIT - Money received from abroad",
+                fromName + " sent you money from abroad.", amountMinor, "From " + fromName + " (" + sentText + ")");
+    }
+
     // Free transfers between DeenWallet customers
     /** Who a transfer would go to: the name shown to the sender so a wrong number is caught before any money moves. */
     public record TransferTarget(String name) { }
