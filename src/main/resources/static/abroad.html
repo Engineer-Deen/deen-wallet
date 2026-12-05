@@ -67,6 +67,8 @@ select.inp{appearance:none;-webkit-appearance:none;background:#fff url("data:ima
 .tick{width:84px;height:84px;margin:6px auto 14px;border-radius:50%;background:var(--ok);display:flex;align-items:center;justify-content:center;color:#fff;font-size:44px;font-weight:800}
 .tick.bad{background:var(--bad)}
 .big{margin:14px 0 0;font-size:28px;font-weight:800;letter-spacing:-.4px}
+.rc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.rc .btn{min-height:48px;font-size:15px;margin-top:0}
 .foot{margin:18px 0 0;text-align:center;font-size:12px;color:var(--ink2)}
 </style>
 </head>
@@ -113,6 +115,8 @@ select.inp{appearance:none;-webkit-appearance:none;background:#fff url("data:ima
     <div class="card hidden" id="done"><div class="scene">
       <div class="tick" id="doneIc">&#10003;</div><h2 id="doneTitle"></h2><p id="doneText"></p>
       <div class="big" id="doneAmt"></div>
+      <div class="rc hidden" id="rcpt"><button class="btn" id="rcDl">Download receipt</button><button class="btn ghost" id="rcShare">Share receipt</button></div>
+      <p class="fine hidden" id="rcNote">Send the receipt to the person you paid, so they know it is on its way.</p>
       <button class="btn ghost" id="again">Send another payment</button>
     </div></div>
   </div>
@@ -123,7 +127,7 @@ select.inp{appearance:none;-webkit-appearance:none;background:#fff url("data:ima
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var slug = (location.pathname.match(/^\/r\/([a-z0-9]{6,24})\/?$/) || [])[1] || '';
-  var data = null, country = null, prov = null, busy = false, pollTimer = null, paymentId = null;
+  var data = null, country = null, prov = null, busy = false, pollTimer = null, paymentId = null, lastPaid = null;
 
   function api(path, opts) {
     opts = opts || {};
@@ -236,12 +240,90 @@ select.inp{appearance:none;-webkit-appearance:none;background:#fff url("data:ima
     $('doneText').textContent = r.message;
     $('doneAmt').textContent = ok ? amt + ' → SLE ' + num(r.receiveAmount, 2) : '';
     $('again').textContent = ok ? 'Send another payment' : 'Try again';
+    lastPaid = ok ? r : null;
+    $('rcpt').classList.toggle('hidden', !ok); $('rcNote').classList.toggle('hidden', !ok);
   }
   function again() {
     clearTimeout(pollTimer); paymentId = null; showErr('');
     try { history.replaceState(null, '', location.pathname); } catch (e) { }
     $('amount').value = ''; only('form'); refresh();
   }
+
+  // The receipt: a picture the payer can save or send to the person they paid
+  function fit(ctx, text, max) {
+    text = String(text == null ? '' : text);
+    if (ctx.measureText(text).width <= max) return text;
+    while (text.length > 1 && ctx.measureText(text + '\u2026').width > max) text = text.slice(0, -1);
+    return text + '\u2026';
+  }
+  function receiptCanvas(r, logo) {
+    var W = 720, H = 1060, c = document.createElement('canvas'); c.width = W; c.height = H;
+    var x = c.getContext('2d'), F = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif';
+    x.fillStyle = '#F2F7F8'; x.fillRect(0, 0, W, H);
+    var g = x.createLinearGradient(0, 0, W, 260); g.addColorStop(0, '#0C2A33'); g.addColorStop(1, '#145A6C');
+    x.fillStyle = g; x.fillRect(0, 0, W, 250);
+    if (logo) { x.save(); x.beginPath(); x.arc(86, 80, 36, 0, 7); x.clip(); x.drawImage(logo, 50, 44, 72, 72); x.restore(); }
+    x.fillStyle = '#fff'; x.font = '800 32px ' + F; x.fillText('DeenWallet Transfer', 140, 92);
+    x.fillStyle = 'rgba(255,255,255,.75)'; x.font = '600 22px ' + F; x.fillText('Payment receipt', 52, 190);
+    x.fillStyle = '#fff'; x.font = '800 44px ' + F; x.fillText(r.sendCurrency + ' ' + num(r.sendAmount, r.sendAmount.indexOf('.') >= 0 ? r.sendAmount.split('.')[1].length : 0), 52, 232);
+    // white card
+    x.fillStyle = '#fff'; x.strokeStyle = '#DAE7EB'; x.lineWidth = 2;
+    x.beginPath(); x.roundRect ? x.roundRect(32, 280, W - 64, 640, 24) : x.rect(32, 280, W - 64, 640); x.fill(); x.stroke();
+    x.fillStyle = '#1E8449'; x.beginPath(); x.arc(W / 2, 352, 38, 0, 7); x.fill();
+    x.strokeStyle = '#fff'; x.lineWidth = 8; x.lineCap = 'round'; x.lineJoin = 'round';
+    x.beginPath(); x.moveTo(W / 2 - 16, 353); x.lineTo(W / 2 - 4, 366); x.lineTo(W / 2 + 18, 340); x.stroke();
+    x.textAlign = 'center'; x.fillStyle = '#0C2A33'; x.font = '800 30px ' + F; x.fillText('Payment successful', W / 2, 440);
+    x.fillStyle = '#46606A'; x.font = '500 20px ' + F; x.fillText('The money was sent to their DeenWallet', W / 2, 474);
+    var when = r.completedAt || r.createdAt, d = when ? new Date(when) : new Date();
+    var rows = [
+      ['Paid to', r.receiver], ['Paid by', r.senderName], ['Mobile money', r.senderPhone + (r.provider ? '  \u00B7  ' + String(r.provider).replace(/_[A-Z]{3}$/, '').replace(/_/g, ' ') : '')],
+      ['Amount sent', r.sendCurrency + ' ' + num(r.sendAmount, r.sendAmount.indexOf('.') >= 0 ? r.sendAmount.split('.')[1].length : 0)],
+      ['Rate', '1 ' + r.sendCurrency + ' = SLE ' + num(r.rate, 4)],
+      ['Receiver gets', 'SLE ' + num(r.receiveAmount, 2)],
+      ['Date', d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })],
+      ['Reference', r.reference]
+    ];
+    var y = 530; x.textAlign = 'left';
+    rows.forEach(function (row, i) {
+      x.strokeStyle = '#E6EEF1'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(64, y - 30); x.lineTo(W - 64, y - 30); x.stroke();
+      x.fillStyle = '#46606A'; x.font = '600 20px ' + F; x.textAlign = 'left'; x.fillText(row[0], 64, y);
+      x.fillStyle = i === 5 ? '#1E8449' : '#0C2A33'; x.font = (i === 5 ? '800 26px ' : '700 22px ') + F; x.textAlign = 'right';
+      x.fillText(fit(x, row[1], 400), W - 64, y); y += 48;
+    });
+    x.textAlign = 'center'; x.fillStyle = '#46606A'; x.font = '500 18px ' + F;
+    x.fillText('Keep this receipt as proof of your payment.', W / 2, 976);
+    x.fillStyle = '#7A929B'; x.font = '500 16px ' + F; x.fillText('DeenWallet Transfer', W / 2, 1012);
+    return c;
+  }
+  function makeReceipt(cb) {
+    if (!lastPaid) return;
+    var im = new Image();
+    function go(logo) {
+      var c = receiptCanvas(lastPaid, logo);
+      if (c.toBlob) c.toBlob(function (b) { cb(b); }, 'image/png'); else cb(null);
+    }
+    im.onload = function () { go(im); }; im.onerror = function () { go(null); };
+    im.src = '/assets/logo.png';
+  }
+  function receiptName() { return 'DeenWallet-receipt-' + (lastPaid ? lastPaid.reference : 'payment') + '.png'; }
+  $('rcDl').addEventListener('click', function () {
+    makeReceipt(function (b) {
+      if (!b) return;
+      var u = URL.createObjectURL(b), a = document.createElement('a');
+      a.href = u; a.download = receiptName(); document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 4000);
+    });
+  });
+  $('rcShare').addEventListener('click', function () {
+    makeReceipt(function (b) {
+      if (!b) return;
+      var f = null;
+      try { f = new File([b], receiptName(), { type: 'image/png' }); } catch (e) { }
+      if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
+        navigator.share({ files: [f], title: 'DeenWallet Transfer receipt', text: 'My payment receipt (' + lastPaid.reference + ')' }).catch(function () { });
+      } else { $('rcDl').click(); }   // this browser cannot share a picture: save it so it can be sent by hand
+    });
+  });
 
   // Start
   function begin() {

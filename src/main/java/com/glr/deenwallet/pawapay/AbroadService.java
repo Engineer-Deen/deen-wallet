@@ -427,6 +427,16 @@ public class AbroadService {
         m.put("receiveAmount", BigDecimal.valueOf(p.getReceiveMinor(), 2).toPlainString());
         m.put("rate", p.getRate().stripTrailingZeros().toPlainString());
         m.put("authType", p.getAuthType());
+        // For the receipt the payer can download. The number is hidden except the last 4 digits.
+        m.put("reference", "DW-" + p.getId().toString().replace("-", "").substring(0, 10).toUpperCase());
+        m.put("senderName", p.getSenderName());
+        String ph = p.getPayerPhone() == null ? "" : p.getPayerPhone();
+        m.put("senderPhone", ph.length() > 4 ? "+" + ph.substring(0, Math.min(3, ph.length() - 4)) + " ****" + ph.substring(ph.length() - 4) : "");
+        m.put("provider", p.getProvider());
+        m.put("country", p.getCountry());
+        m.put("receiver", links.findById(p.getLinkId()).map(AbroadLink::getDisplayName).orElse(""));
+        m.put("createdAt", p.getCreatedAt());
+        m.put("completedAt", p.getCompletedAt());
         if (AbroadPayment.PENDING.equals(p.getStatus()) && p.getAuthUrl() != null) m.put("authUrl", p.getAuthUrl());
         m.put("message", switch (p.getStatus()) {
             case AbroadPayment.COMPLETED -> "Payment received. The money is now in the receiver's DeenWallet.";

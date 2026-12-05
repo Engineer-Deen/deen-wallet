@@ -2346,6 +2346,9 @@
         #screen-wallet-pay .wl-ab-card span { display:block; font-size:12px; letter-spacing:.4px; opacity:.75; }
         #screen-wallet-pay .wl-ab-card b { display:block; margin-top:4px; font-size:26px; letter-spacing:-.3px; }
         #screen-wallet-pay .wl-ab-url { padding:13px 14px; border-radius:14px; border:1px dashed #2E9FB0; background:#0B1F27; color:#EAF4F6; font-size:15px; font-weight:700; word-break:break-all; user-select:all; }
+        #screen-wallet-pay .wl-ab-opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0 4px; }
+        #screen-wallet-pay .wl-ab-opts button { display:flex; align-items:center; gap:10px; padding:11px 12px; border-radius:14px; border:1px solid #1F3C48; background:#0B1F27; color:#EAF4F6; font-size:14px; font-weight:700; cursor:pointer; text-align:left; }
+        #screen-wallet-pay .wl-ab-opts button i { flex:0 0 auto; width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-style:normal; font-size:14px; color:#fff; }
         #screen-wallet-pay .wl-ab-row { display:flex; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid #1F3C48; }
         #screen-wallet-pay .wl-ab-row:last-child { border-bottom:0; }
         #screen-wallet-pay .wl-ab-row .l { min-width:0; }
@@ -4526,6 +4529,11 @@
                         <span class="wl-tile-name">Airtime top-up</span>
                         <span class="wl-tile-sub">Coming soon</span>
                     </button>
+                    <button type="button" class="wl-tile" data-svc="edsa">
+                        <span class="service-card-icon ic-green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg></span>
+                        <span class="wl-tile-name">EDSA top-up</span>
+                        <span class="wl-tile-sub">Coming soon</span>
+                    </button>
                     <button type="button" class="wl-tile" data-svc="waec">
                         <span class="service-card-icon has-logo" aria-hidden="true"><img src="assets/waec-logo.png" alt="WAEC" decoding="async" /></span>
                         <span class="wl-tile-name">WAEC result pin</span>
@@ -4702,6 +4710,14 @@
                 </div>
             </div>
 
+            <div class="wl-panel hidden" id="wl-edsa">
+                <div class="wl-panel-title">EDSA top-up</div>
+                <div class="wl-soon"><b>Coming soon</b><span>EDSA electricity top-up is not available yet. We will tell you when it is ready.</span></div>
+                <div class="wl-actions">
+                    <button type="button" class="wl-primary" id="wl-edsa-ok">OK</button>
+                </div>
+            </div>
+
             <div class="wl-panel hidden" id="wl-ab">
                 <div class="wl-panel-title">Receive from abroad</div>
                 <div class="hidden" id="wl-ab-loading"><p class="wl-small">Loading&hellip;</p></div>
@@ -4725,6 +4741,7 @@
                             <button type="button" class="wl-ghost" id="wl-ab-copy">Copy link</button>
                             <button type="button" class="wl-primary" id="wl-ab-share">Share</button>
                         </div>
+                        <div class="wl-ab-opts hidden" id="wl-ab-opts"></div>
                         <button type="button" class="wl-link" id="wl-ab-replace">Make a new link (the old one stops working)</button>
                     </div>
                     <label class="wl-field-label">Money received</label>
@@ -4821,6 +4838,14 @@
 
             <div class="svc-label">Pay for</div>
             <div class="svc-group">
+                <button type="button" class="service-card" id="services-edsa-card">
+                    <div class="service-card-icon ic-green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg></div>
+                    <div class="service-card-content">
+                        <strong>EDSA Top-up</strong>
+                        <span>Coming soon</span>
+                    </div>
+                    <span class="service-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
+                </button>
                 <button type="button" class="service-card" id="services-waec-card">
                     <div class="service-card-icon has-logo" aria-hidden="true"><img src="assets/waec-logo.png" alt="WAEC" decoding="async" /></div>
                     <div class="service-card-content">
@@ -6237,6 +6262,7 @@
                 svc = null; spendFee = null; quote = null; holder = null; dwTarget = null; paying = false;
                 const p = $('wl-pay'); if (p) hide(p);
                 const a = $('wl-air'); if (a) hide(a);
+                const e = $('wl-edsa'); if (e) hide(e);
                 abStop();
             }
             // Airtime is not built yet: the tile opens a "Coming soon" notice instead of a payment form.
@@ -6248,6 +6274,15 @@
                 goSub('screen-wallet-pay');
             }
             $('wl-air-ok').addEventListener('click', () => leavePay());
+            // EDSA electricity top-up is not built yet either: same "Coming soon" notice.
+            function openEdsa() {
+                if (watching) { showToast('Finish or close the payment that is open first.'); return; }
+                closeAdd(); hide($('wl-done')); clearTimeout(doneTimer);
+                hide($('wl-pay'));
+                show($('wl-edsa'));
+                goSub('screen-wallet-pay');
+            }
+            $('wl-edsa-ok').addEventListener('click', () => leavePay());
 
             // ---- Receive from abroad: the customer's permanent link and the money that came through it
             const AB_COUNTRY = { BEN: 'Benin', BFA: 'Burkina Faso', CMR: 'Cameroon', CIV: "Cote d'Ivoire", COD: 'DR Congo', COG: 'Congo', ETH: 'Ethiopia', GAB: 'Gabon', GHA: 'Ghana', KEN: 'Kenya', LSO: 'Lesotho', MDG: 'Madagascar', MLI: 'Mali', MWI: 'Malawi', MOZ: 'Mozambique', NGA: 'Nigeria', RWA: 'Rwanda', SEN: 'Senegal', SLE: 'Sierra Leone', TZA: 'Tanzania', TGO: 'Togo', UGA: 'Uganda', ZMB: 'Zambia' };
@@ -6301,7 +6336,7 @@
             function openAb() {
                 if (watching) { showToast('Finish or close the payment that is open first.'); return; }
                 closeAdd(); hide($('wl-done')); clearTimeout(doneTimer);
-                hide($('wl-pay')); hide($('wl-air'));
+                hide($('wl-pay')); hide($('wl-air')); hide($('wl-edsa'));
                 ['wl-ab-off', 'wl-ab-gate', 'wl-ab-body'].forEach((id) => hide($(id)));
                 show($('wl-ab-loading')); show($('wl-ab'));
                 goSub('screen-wallet-pay');
@@ -6339,8 +6374,36 @@
                     const cs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
                     if (cs && cs.share) { await cs.share({ title: data.title, text: data.text, dialogTitle: 'Share your link' }); return; }
                 } catch (e) { if (e && /cancel/i.test(String((e && e.message) || e))) return; }
-                try { await navigator.clipboard.writeText(abText()); showToast('Message copied. Paste it to share.'); } catch (_) { showToast('Could not share. Copy the link instead.'); }
+                abOptions();   // this phone has no share sheet inside the app: show the apps to send it with
             });
+            function abOpen(url) { try { if (/^https?:/i.test(url)) window.open(url, '_blank'); else window.location.href = url; } catch (_) { /* ignore */ } }
+            function abCopyText(t, msg) {
+                try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(() => showToast(msg), () => showToast('Could not copy. Copy it by hand.')); return; } } catch (_) { /* fall through */ }
+                showToast('Could not copy. Copy it by hand.');
+            }
+            function abOptions() {
+                const box = $('wl-ab-opts');
+                if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+                const text = abText(), enc = encodeURIComponent(text), url = encodeURIComponent(abData.link.url);
+                const opts = [
+                    ['WhatsApp', 'W', '#1FA855', () => abOpen('https://wa.me/?text=' + enc)],
+                    ['Text message', 'S', '#2E9FB0', () => abOpen('sms:?body=' + enc)],
+                    ['Email', '@', '#6B7FD7', () => abOpen('mailto:?subject=' + encodeURIComponent('Send me money from abroad') + '&body=' + enc)],
+                    ['Telegram', 'T', '#2AA3DE', () => abOpen('https://t.me/share/url?url=' + url + '&text=' + encodeURIComponent('Send me money from abroad on DeenWallet Transfer - no account needed.'))],
+                    ['Facebook', 'f', '#1877F2', () => abOpen('https://www.facebook.com/sharer/sharer.php?u=' + url)],
+                    ['Copy message', '\u29C9', '#55656C', () => abCopyText(text, 'Message copied. Paste it to share.')]
+                ];
+                box.textContent = '';
+                opts.forEach((o) => {
+                    const b = document.createElement('button'); b.type = 'button';
+                    const i = document.createElement('i'); i.style.background = o[2]; i.textContent = o[1];
+                    const s = document.createElement('span'); s.textContent = o[0];
+                    b.appendChild(i); b.appendChild(s);
+                    b.addEventListener('click', () => { box.classList.add('hidden'); o[3](); });
+                    box.appendChild(b);
+                });
+                box.classList.remove('hidden');
+            }
             // True (and tells the customer why) when the balance cannot be used yet.
             function blockedNoMoney() {
                 if (cfg && cfg.canSpend && cfg.firstTopupDone) return false;
@@ -6407,7 +6470,7 @@
                 if (onSub()) goWallet();
                 load(true);
             }
-            document.querySelectorAll('#wl-services .wl-tile').forEach((b) => b.addEventListener('click', () => { if (b.dataset.svc === 'xb') openAbroad(); else if (b.dataset.svc === 'air') openAir(); else openPay(b.dataset.svc); }));
+            document.querySelectorAll('#wl-services .wl-tile').forEach((b) => b.addEventListener('click', () => { if (b.dataset.svc === 'xb') openAbroad(); else if (b.dataset.svc === 'air') openAir(); else if (b.dataset.svc === 'edsa') openEdsa(); else openPay(b.dataset.svc); }));
             $('wl-tile-pl').addEventListener('click', () => { if (typeof window.openPaymentLinksFromWallet === 'function') window.openPaymentLinksFromWallet(); });
             $('wl-p-m17').addEventListener('click', () => setProvider('m17'));
             $('wl-p-m18').addEventListener('click', () => setProvider('m18'));
@@ -8220,6 +8283,10 @@
 
         document.getElementById('services-bank-transfer-card').addEventListener('click', () => {
             openCustomerService('BANK_TRANSFER');
+        });
+
+        document.getElementById('services-edsa-card').addEventListener('click', () => {
+            showToast('EDSA top-up is coming soon. We will tell you when it is ready.');
         });
 
         document.getElementById('services-waec-card').addEventListener('click', () => {
