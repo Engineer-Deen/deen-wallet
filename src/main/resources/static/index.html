@@ -2342,6 +2342,14 @@
         .wl-soon { text-align:center; padding:22px 8px 10px; }
         .wl-soon b { display:block; font-size:18px; margin-bottom:8px; }
         .wl-soon span { display:block; font-size:14px; line-height:1.45; opacity:.75; }
+        #screen-wallet-pay .wl-provs { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:4px; }
+        #screen-wallet-pay .wl-prov { display:flex; flex-direction:column; align-items:center; gap:8px; padding:14px 10px 12px; border-radius:16px; border:1px solid #1F3C48; background:#0B1F27; color:#EAF4F6; cursor:pointer; text-align:center; }
+        #screen-wallet-pay .wl-prov:active { transform:scale(.98); }
+        #screen-wallet-pay .wl-prov-logo { width:100%; max-width:132px; height:64px; border-radius:12px; background:#fff; display:flex; align-items:center; justify-content:center; padding:8px; box-sizing:border-box; }
+        #screen-wallet-pay .wl-prov-logo img { width:100%; height:100%; object-fit:contain; display:block; }
+        #screen-wallet-pay .wl-prov-logo .waec-logo-fallback { font-size:13px; line-height:1.2; text-align:center; }
+        #screen-wallet-pay .wl-prov-name { font-size:14px; font-weight:700; }
+        #screen-wallet-pay .wl-prov-soon { font-size:11px; font-weight:700; letter-spacing:.3px; padding:3px 10px; border-radius:999px; background:#13303B; color:#8FD6E3; }
         #screen-wallet-pay .wl-ab-card { padding:16px; border-radius:16px; background:linear-gradient(135deg,#145A6C 0%,#0E3F4C 100%); color:#fff; }
         #screen-wallet-pay .wl-ab-card span { display:block; font-size:12px; letter-spacing:.4px; opacity:.75; }
         #screen-wallet-pay .wl-ab-card b { display:block; margin-top:4px; font-size:26px; letter-spacing:-.3px; }
@@ -4530,8 +4538,18 @@
                         <span class="wl-tile-sub">Coming soon</span>
                     </button>
                     <button type="button" class="wl-tile" data-svc="edsa">
-                        <span class="service-card-icon ic-green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg></span>
+                        <span class="service-card-icon has-logo" aria-hidden="true"><img src="assets/provider-logos/edsa.png" alt="EDSA" decoding="async" data-logo-fallback="EDSA" /></span>
                         <span class="wl-tile-name">EDSA top-up</span>
+                        <span class="wl-tile-sub">Coming soon</span>
+                    </button>
+                    <button type="button" class="wl-tile" data-svc="data">
+                        <span class="service-card-icon ic-blue" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 18v-3"/><path d="M10 18v-6"/><path d="M15 18V8"/><path d="M20 18V4"/></svg></span>
+                        <span class="wl-tile-name">Data</span>
+                        <span class="wl-tile-sub">Coming soon</span>
+                    </button>
+                    <button type="button" class="wl-tile" data-svc="remit">
+                        <span class="service-card-icon ic-teal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/><circle cx="12" cy="12" r="0.6"/></svg></span>
+                        <span class="wl-tile-name">Remittance</span>
                         <span class="wl-tile-sub">Coming soon</span>
                     </button>
                     <button type="button" class="wl-tile" data-svc="waec">
@@ -4718,6 +4736,27 @@
                 </div>
             </div>
 
+            <div class="wl-panel hidden" id="wl-data">
+                <div class="wl-panel-title">Data</div>
+                <div class="wl-provs">
+                    <button type="button" class="wl-prov" data-soon="Orange Data"><span class="wl-prov-logo"><img src="assets/provider-logos/orange-money.png" alt="Orange Data" decoding="async" data-logo-fallback="Orange Data" /></span><span class="wl-prov-name">Orange Data</span><span class="wl-prov-soon">Coming soon</span></button>
+                    <button type="button" class="wl-prov" data-soon="Africell Data"><span class="wl-prov-logo"><img src="assets/provider-logos/africell.png" alt="Africell Data" decoding="async" data-logo-fallback="Africell Data" /></span><span class="wl-prov-name">Africell Data</span><span class="wl-prov-soon">Coming soon</span></button>
+                    <button type="button" class="wl-prov" data-soon="Qcell Data"><span class="wl-prov-logo"><img src="assets/provider-logos/qcell.png" alt="Qcell Data" decoding="async" data-logo-fallback="Qcell Data" /></span><span class="wl-prov-name">Qcell Data</span><span class="wl-prov-soon">Coming soon</span></button>
+                </div>
+                <div class="wl-actions"><button type="button" class="wl-ghost" id="wl-data-ok">Back</button></div>
+            </div>
+
+            <div class="wl-panel hidden" id="wl-remit">
+                <div class="wl-panel-title">Remittance</div>
+                <div class="wl-provs">
+                    <button type="button" class="wl-prov" data-soon="Western Union"><span class="wl-prov-logo"><img src="assets/provider-logos/western-union.png" alt="Western Union" decoding="async" data-logo-fallback="Western Union" /></span><span class="wl-prov-name">Western Union</span><span class="wl-prov-soon">Coming soon</span></button>
+                    <button type="button" class="wl-prov" data-soon="MoneyGram"><span class="wl-prov-logo"><img src="assets/provider-logos/moneygram.png" alt="MoneyGram" decoding="async" data-logo-fallback="MoneyGram" /></span><span class="wl-prov-name">MoneyGram</span><span class="wl-prov-soon">Coming soon</span></button>
+                    <button type="button" class="wl-prov" data-soon="Afro International"><span class="wl-prov-logo"><img src="assets/provider-logos/afro-international.png" alt="Afro International" decoding="async" data-logo-fallback="Afro International" /></span><span class="wl-prov-name">Afro International</span><span class="wl-prov-soon">Coming soon</span></button>
+                    <button type="button" class="wl-prov" data-soon="Ria"><span class="wl-prov-logo"><img src="assets/provider-logos/ria.png" alt="Ria" decoding="async" data-logo-fallback="Ria" /></span><span class="wl-prov-name">Ria</span><span class="wl-prov-soon">Coming soon</span></button>
+                </div>
+                <div class="wl-actions"><button type="button" class="wl-ghost" id="wl-remit-ok">Back</button></div>
+            </div>
+
             <div class="wl-panel hidden" id="wl-ab">
                 <div class="wl-panel-title">Receive from abroad</div>
                 <div class="hidden" id="wl-ab-loading"><p class="wl-small">Loading&hellip;</p></div>
@@ -4798,6 +4837,14 @@
                     </div>
                     <span class="service-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
                 </button>
+                <button type="button" class="service-card" id="services-remit-card">
+                    <div class="service-card-icon ic-teal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/><circle cx="12" cy="12" r="0.6"/></svg></div>
+                    <div class="service-card-content">
+                        <strong>Remittance</strong>
+                        <span>Coming soon</span>
+                    </div>
+                    <span class="service-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
+                </button>
                 <button type="button" class="service-card" id="services-crypto-card">
                     <div class="service-card-icon ic-crypto" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 8.5h3.8a1.8 1.8 0 0 1 0 3.6H9.5m0 0h4.2a1.8 1.8 0 0 1 0 3.6H9.5M9.5 7v10M11.5 6v2M11.5 16v2"/></svg></div>
                     <div class="service-card-content">
@@ -4839,7 +4886,7 @@
             <div class="svc-label">Pay for</div>
             <div class="svc-group">
                 <button type="button" class="service-card" id="services-edsa-card">
-                    <div class="service-card-icon ic-green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg></div>
+                    <div class="service-card-icon has-logo" aria-hidden="true"><img src="assets/provider-logos/edsa.png" alt="EDSA" decoding="async" data-logo-fallback="EDSA" /></div>
                     <div class="service-card-content">
                         <strong>EDSA Top-up</strong>
                         <span>Coming soon</span>
@@ -6263,6 +6310,8 @@
                 const p = $('wl-pay'); if (p) hide(p);
                 const a = $('wl-air'); if (a) hide(a);
                 const e = $('wl-edsa'); if (e) hide(e);
+                const dt = $('wl-data'); if (dt) hide(dt);
+                const rm = $('wl-remit'); if (rm) hide(rm);
                 abStop();
             }
             // Airtime is not built yet: the tile opens a "Coming soon" notice instead of a payment form.
@@ -6283,6 +6332,22 @@
                 goSub('screen-wallet-pay');
             }
             $('wl-edsa-ok').addEventListener('click', () => leavePay());
+
+            // Data and Remittance are not built yet: each shows its providers with their logos, and every one says "Coming soon".
+            let remitFromServices = false;
+            function openSoonPanel(id) {
+                if (watching) { showToast('Finish or close the payment that is open first.'); return; }
+                closeAdd(); hide($('wl-done')); clearTimeout(doneTimer);
+                hide($('wl-pay'));
+                show($(id));
+                goSub('screen-wallet-pay');
+            }
+            function openData() { remitFromServices = false; openSoonPanel('wl-data'); }
+            function openRemit() { openSoonPanel('wl-remit'); }
+            window.openRemittanceService = function () { openRemit(); remitFromServices = $('wl-remit').classList.contains('hidden') ? false : true; };
+            $('wl-data-ok').addEventListener('click', () => leavePay());
+            $('wl-remit-ok').addEventListener('click', () => leavePay());
+            document.querySelectorAll('#wl-data .wl-prov, #wl-remit .wl-prov').forEach((b) => b.addEventListener('click', () => showToast(b.dataset.soon + ' is coming soon. We will tell you when it is ready.')));
 
             // ---- Receive from abroad: the customer's permanent link and the money that came through it
             const AB_COUNTRY = { BEN: 'Benin', BFA: 'Burkina Faso', CMR: 'Cameroon', CIV: "Cote d'Ivoire", COD: 'DR Congo', COG: 'Congo', ETH: 'Ethiopia', GAB: 'Gabon', GHA: 'Ghana', KEN: 'Kenya', LSO: 'Lesotho', MDG: 'Madagascar', MLI: 'Mali', MWI: 'Malawi', MOZ: 'Mozambique', NGA: 'Nigeria', RWA: 'Rwanda', SEN: 'Senegal', SLE: 'Sierra Leone', TZA: 'Tanzania', TGO: 'Togo', UGA: 'Uganda', ZMB: 'Zambia' };
@@ -6336,7 +6401,7 @@
             function openAb() {
                 if (watching) { showToast('Finish or close the payment that is open first.'); return; }
                 closeAdd(); hide($('wl-done')); clearTimeout(doneTimer);
-                hide($('wl-pay')); hide($('wl-air')); hide($('wl-edsa'));
+                hide($('wl-pay')); hide($('wl-air')); hide($('wl-edsa')); hide($('wl-data')); hide($('wl-remit'));
                 ['wl-ab-off', 'wl-ab-gate', 'wl-ab-body'].forEach((id) => hide($(id)));
                 show($('wl-ab-loading')); show($('wl-ab'));
                 goSub('screen-wallet-pay');
@@ -6467,10 +6532,13 @@
             function leavePay() {
                 clearTimeout(doneTimer);
                 closePay(); hide($('wl-done'));
-                if (onSub()) goWallet();
+                if (remitFromServices) {
+                    remitFromServices = false;   // Remittance was opened from Services: go back there
+                    if (onSub() && typeof window.showPrimaryScreen === 'function') window.showPrimaryScreen('payment');
+                } else if (onSub()) goWallet();
                 load(true);
             }
-            document.querySelectorAll('#wl-services .wl-tile').forEach((b) => b.addEventListener('click', () => { if (b.dataset.svc === 'xb') openAbroad(); else if (b.dataset.svc === 'air') openAir(); else if (b.dataset.svc === 'edsa') openEdsa(); else openPay(b.dataset.svc); }));
+            document.querySelectorAll('#wl-services .wl-tile').forEach((b) => b.addEventListener('click', () => { if (b.dataset.svc === 'xb') openAbroad(); else if (b.dataset.svc === 'air') openAir(); else if (b.dataset.svc === 'edsa') openEdsa(); else if (b.dataset.svc === 'data') openData(); else if (b.dataset.svc === 'remit') { remitFromServices = false; openRemit(); } else openPay(b.dataset.svc); }));
             $('wl-tile-pl').addEventListener('click', () => { if (typeof window.openPaymentLinksFromWallet === 'function') window.openPaymentLinksFromWallet(); });
             $('wl-p-m17').addEventListener('click', () => setProvider('m17'));
             $('wl-p-m18').addEventListener('click', () => setProvider('m18'));
@@ -8283,6 +8351,10 @@
 
         document.getElementById('services-bank-transfer-card').addEventListener('click', () => {
             openCustomerService('BANK_TRANSFER');
+        });
+
+        document.getElementById('services-remit-card').addEventListener('click', () => {
+            if (typeof window.openRemittanceService === 'function') window.openRemittanceService();
         });
 
         document.getElementById('services-edsa-card').addEventListener('click', () => {
