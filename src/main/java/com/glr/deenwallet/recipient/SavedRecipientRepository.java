@@ -29,8 +29,11 @@ public interface SavedRecipientRepository extends JpaRepository<SavedRecipient, 
     boolean existsByUserIdAndPhoneNumberAndProviderIdAndPurpose(
             UUID userId, String phoneNumber, String providerId, String purpose);
 
-    boolean existsByUserIdAndBankProviderIdAndBankAccountNumber(
+    boolean existsByUserIdAndBankProviderIdAndBankAccountNumberAndPurposeIsNull(
             UUID userId, String bankProviderId, String bankAccountNumber);
+
+    boolean existsByUserIdAndBankProviderIdAndBankAccountNumberAndPurpose(
+            UUID userId, String bankProviderId, String bankAccountNumber, String purpose);
 
     /**
      * True if any transaction refers to this recipient.

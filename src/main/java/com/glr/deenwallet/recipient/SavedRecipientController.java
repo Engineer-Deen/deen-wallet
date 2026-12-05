@@ -46,6 +46,7 @@ public class SavedRecipientController {
         normalized.setBankAccountNumber(verification.accountNumber());
         normalized.setVerificationToken(null);
         normalized.setLabel(request.getLabel());
+        normalized.setPurpose(request.getPurpose());
 
         return ResponseEntity.ok(savedRecipientService.saveBank(
                 currentUserId(), normalized, verification.bankName(), verification.holderName()));

@@ -23,4 +23,8 @@ public class SaveBankRecipientRequest {
 
     @Size(max = 50, message = "Label must be at most 50 characters")
     private String label;
+
+    /** Optional: the service that owns this saved account (WALLET_PAY, BANK_WITHDRAW). Empty means Send Money. */
+    @Size(max = 20, message = "Invalid recipient type")
+    private String purpose;
 }

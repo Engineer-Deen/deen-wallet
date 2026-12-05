@@ -6317,7 +6317,7 @@
             // ---- Saved recipients (the same list as Send Money): tap one instead of typing the number again ----
             let savedAll = [];
             async function loadSaved() {
-                try { savedAll = (await apiRequest('/api/recipients')) || []; } catch (e) { if (authFail(e)) return; savedAll = []; }
+                try { savedAll = (await apiRequest('/api/recipients', { params: { purpose: 'WALLET_PAY' } })) || []; } catch (e) { if (authFail(e)) return; savedAll = []; }
                 renderSaved();
             }
             const savedMm = () => savedAll.filter((r) => (!r.recipientType || r.recipientType === 'MOBILE_MONEY') && r.phoneNumber && (r.providerId === 'm17' || r.providerId === 'm18'));
@@ -6391,7 +6391,7 @@
                 const p = normPhone($('wl-p-phone').value); if (!p) return;
                 const btn = $('wl-p-mm-savego'); btn.disabled = true;
                 try {
-                    const saved = await apiRequest('/api/recipients', { method: 'POST', body: { phoneNumber: p, providerId: provider, label: $('wl-p-mm-name').value.trim() || undefined } });
+                    const saved = await apiRequest('/api/recipients', { method: 'POST', body: { phoneNumber: p, providerId: provider, purpose: 'WALLET_PAY', label: $('wl-p-mm-name').value.trim() || undefined } });
                     savedAll.unshift(saved); $('wl-p-mm-name').value = ''; hide($('wl-p-mm-savebox'));
                     renderSaved(); updateSaveLinks(); showToast('Recipient saved');
                 } catch (e) { if (authFail(e)) return; showToast((e && e.message) || 'Could not save this recipient.'); }
@@ -6401,7 +6401,7 @@
                 if (!holder || !holder.ok || !holder.token) return;
                 const btn = $('wl-p-bank-savebtn'); btn.disabled = true;
                 try {
-                    const saved = await apiRequest('/api/recipients/bank', { method: 'POST', body: { bankProviderId: holder.prov, bankAccountNumber: holder.acct, verificationToken: holder.token } });
+                    const saved = await apiRequest('/api/recipients/bank', { method: 'POST', body: { bankProviderId: holder.prov, bankAccountNumber: holder.acct, verificationToken: holder.token, purpose: 'WALLET_PAY' } });
                     savedAll.unshift(saved); holder.token = null;   // the check token works once
                     renderSaved(); updateSaveLinks(); showToast('Account saved');
                 } catch (e) { if (authFail(e)) return; showToast((e && e.message) || 'Could not save this account.'); }

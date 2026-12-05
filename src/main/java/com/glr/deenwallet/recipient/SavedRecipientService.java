@@ -29,7 +29,7 @@ public class SavedRecipientService {
     private static String normalizePurpose(String purpose) {
         if (purpose == null || purpose.isBlank()) return null;
         String p = purpose.trim();
-        if (!p.equals("BANK_WITHDRAW") && !p.equals("CARD_WITHDRAW")) {
+        if (!p.equals("BANK_WITHDRAW") && !p.equals("CARD_WITHDRAW") && !p.equals("WALLET_PAY")) {
             throw new IllegalArgumentException("Invalid recipient type");
         }
         return p;
@@ -61,8 +61,13 @@ public class SavedRecipientService {
 
 
     public SavedRecipient saveBank(UUID userId, SaveBankRecipientRequest request, String bankName, String holderName) {
-        boolean alreadySaved = savedRecipientRepository.existsByUserIdAndBankProviderIdAndBankAccountNumber(
-                userId, request.getBankProviderId(), request.getBankAccountNumber());
+        // Each service keeps its own saved accounts: the DeenWallet wallet list does not share with Send Money.
+        String purpose = normalizePurpose(request.getPurpose());
+        boolean alreadySaved = purpose == null
+                ? savedRecipientRepository.existsByUserIdAndBankProviderIdAndBankAccountNumberAndPurposeIsNull(
+                        userId, request.getBankProviderId(), request.getBankAccountNumber())
+                : savedRecipientRepository.existsByUserIdAndBankProviderIdAndBankAccountNumberAndPurpose(
+                        userId, request.getBankProviderId(), request.getBankAccountNumber(), purpose);
 
         if (alreadySaved) {
             throw new IllegalArgumentException("This bank recipient is already saved");
@@ -77,6 +82,7 @@ public class SavedRecipientService {
                 .bankHolderName(holderName)
                 .bankKycVerified(true)
                 .label(request.getLabel())
+                .purpose(purpose)
                 .build();
 
         return savedRecipientRepository.save(recipient);
