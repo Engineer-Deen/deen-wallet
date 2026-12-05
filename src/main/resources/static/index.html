@@ -2347,6 +2347,18 @@
         #screen-wallet-pay .wl-prov:active { transform:scale(.98); }
         #screen-wallet-pay .wl-prov-logo { width:100%; max-width:132px; height:64px; border-radius:12px; background:#fff; display:flex; align-items:center; justify-content:center; padding:8px; box-sizing:border-box; }
         #screen-wallet-pay .wl-prov-logo img { width:100%; height:100%; object-fit:contain; display:block; }
+        #screen-wallet-pay .wl-saved { margin:0 0 6px; }
+        #screen-wallet-pay .wl-saved-title { font-size:12.5px; font-weight:700; color:#8FB0B9; margin:0 0 6px; }
+        #screen-wallet-pay .wl-saved-list { display:flex; flex-direction:column; gap:6px; max-height:196px; overflow-y:auto; }
+        #screen-wallet-pay .wl-saved-row { display:flex; align-items:stretch; gap:6px; }
+        #screen-wallet-pay .wl-sv-pick { flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:9px 12px; border-radius:12px; border:1px solid #1F3C48; background:#0B1F27; color:#EAF4F6; font:inherit; text-align:left; cursor:pointer; }
+        #screen-wallet-pay .wl-sv-pick.on { border-color:#2FB6C9; background:#102B35; }
+        #screen-wallet-pay .wl-sv-pick b { font-size:14px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        #screen-wallet-pay .wl-sv-pick span { font-size:12.5px; color:#8FB0B9; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        #screen-wallet-pay .wl-sv-x { width:40px; border-radius:12px; border:1px solid #1F3C48; background:transparent; color:#8FB0B9; font-size:18px; cursor:pointer; }
+        #screen-wallet-pay .wl-savebox { display:flex; gap:8px; margin-top:8px; }
+        #screen-wallet-pay .wl-savebox .wl-input { flex:1; min-width:0; }
+        #screen-wallet-pay .wl-savebox .wl-primary { width:auto; padding:0 18px; }
         #screen-wallet-pay .wl-prov-logo .waec-logo-fallback { font-size:13px; line-height:1.2; text-align:center; }
         #screen-wallet-pay .wl-prov-name { font-size:14px; font-weight:700; }
         #screen-wallet-pay .wl-prov-soon { font-size:11px; font-weight:700; letter-spacing:.3px; padding:3px 10px; border-radius:999px; background:#13303B; color:#8FD6E3; }
@@ -4664,6 +4676,7 @@
                 </div>
 
                 <div id="wl-p-mm" class="hidden">
+                    <div class="wl-saved hidden" id="wl-p-mm-saved"></div>
                     <label class="wl-field-label">Send to</label>
                     <div class="wl-seg" role="group" aria-label="Mobile money network">
                         <button type="button" class="wl-seg-btn active" id="wl-p-m17" data-p="m17">Orange Money</button>
@@ -4671,22 +4684,29 @@
                     </div>
                     <label class="wl-field-label" for="wl-p-phone">Their phone number</label>
                     <div class="wl-phone"><span>+232</span><input class="wl-input" id="wl-p-phone" type="tel" inputmode="numeric" maxlength="14" placeholder="76 123456" autocomplete="off" /></div>
+                    <button type="button" class="wl-link hidden" id="wl-p-mm-savebtn">Save this number for next time</button>
+                    <div class="wl-savebox hidden" id="wl-p-mm-savebox">
+                        <input class="wl-input" id="wl-p-mm-name" type="text" maxlength="50" placeholder="Name, for example Mum" autocomplete="off" />
+                        <button type="button" class="wl-primary" id="wl-p-mm-savego">Save</button>
+                    </div>
                 </div>
 
                 <div id="wl-p-dw" class="hidden">
                     <label class="wl-field-label" for="wl-p-dwto">Their phone number or account number</label>
-                    <input class="wl-input" id="wl-p-dwto" type="text" inputmode="numeric" maxlength="16" placeholder="76 123456 or 9-digit account number" autocomplete="off" />
+                    <input class="wl-input" id="wl-p-dwto" type="text" inputmode="numeric" maxlength="16" placeholder="076 123456, 76 123456 or account number" autocomplete="off" />
                     <div class="wl-holder hidden" id="wl-p-dwname"></div>
                     <label class="wl-field-label" for="wl-p-dwnote">Note (optional)</label>
                     <input class="wl-input" id="wl-p-dwnote" type="text" maxlength="60" placeholder="What is it for?" autocomplete="off" />
                 </div>
 
                 <div id="wl-p-bank" class="hidden">
+                    <div class="wl-saved hidden" id="wl-p-bank-saved"></div>
                     <label class="wl-field-label" for="wl-p-bankname">Bank</label>
                     <select class="wl-input wl-select" id="wl-p-bankname"><option value="">Loading banks&hellip;</option></select>
                     <label class="wl-field-label" for="wl-p-acct">Account number</label>
                     <input class="wl-input" id="wl-p-acct" type="text" inputmode="numeric" placeholder="Account number" autocomplete="off" />
                     <div class="wl-holder hidden" id="wl-p-holder"></div>
+                    <button type="button" class="wl-link hidden" id="wl-p-bank-savebtn">Save this account for next time</button>
                 </div>
 
                 <div id="wl-p-waec" class="hidden">
@@ -6144,6 +6164,7 @@
             }
             function refreshPay() {
                 if (!svc || !cfg) return;
+                updateSaveLinks();
                 const total = currentTotalMinor();
                 let ready = false;
                 if (svc === 'mm') ready = !!normPhone($('wl-p-phone').value) && payAmount() !== null;
@@ -6248,7 +6269,7 @@
                         const r = await apiRequest('/api/bank-transfers/verify-account', { params: { providerId: prov, accountNumber: acct }, timeoutMs: 12000 });
                         if (seq !== holderSeq) return;
                         if (r && r.verified && r.holderName) {
-                            holder = { ok: true, name: r.holderName };
+                            holder = { ok: true, name: r.holderName, token: r.verificationToken, acct: r.accountNumber || acct, prov: prov };
                             box.className = 'wl-holder'; box.textContent = r.holderName;
                         } else {
                             holder = { ok: false };
@@ -6273,7 +6294,7 @@
                 hide(box);
                 refreshPay();
                 const q = $('wl-p-dwto').value.replace(/[\s+-]/g, '');
-                if (!/^(\d{8}|\d{9}|232\d{8})$/.test(q)) return;
+                if (!/^(\d{8}|\d{9}|232\d{8}|2320\d{8})$/.test(q)) return;
                 dwTimer = setTimeout(async () => {
                     const seq = ++dwSeq;
                     box.className = 'wl-holder'; box.textContent = 'Checking\u2026'; show(box);
@@ -6292,6 +6313,100 @@
                     refreshPay();
                 }, 450);
             }
+
+            // ---- Saved recipients (the same list as Send Money): tap one instead of typing the number again ----
+            let savedAll = [];
+            async function loadSaved() {
+                try { savedAll = (await apiRequest('/api/recipients')) || []; } catch (e) { if (authFail(e)) return; savedAll = []; }
+                renderSaved();
+            }
+            const savedMm = () => savedAll.filter((r) => (!r.recipientType || r.recipientType === 'MOBILE_MONEY') && r.phoneNumber && (r.providerId === 'm17' || r.providerId === 'm18'));
+            const savedBank = () => savedAll.filter((r) => r.recipientType === 'BANK' && r.bankProviderId && r.bankAccountNumber);
+            function chipRow(main, sub, on, onPick, onDelete) {
+                const row = document.createElement('div'); row.className = 'wl-saved-row';
+                const b = document.createElement('button'); b.type = 'button'; b.className = 'wl-sv-pick' + (on ? ' on' : '');
+                const n = document.createElement('b'); n.textContent = main; const s = document.createElement('span'); s.textContent = sub;
+                b.appendChild(n); b.appendChild(s); b.addEventListener('click', onPick);
+                const x = document.createElement('button'); x.type = 'button'; x.className = 'wl-sv-x'; x.setAttribute('aria-label', 'Remove ' + main); x.textContent = '\u00D7';
+                x.addEventListener('click', onDelete);
+                row.appendChild(b); row.appendChild(x);
+                return row;
+            }
+            async function removeSaved(r, label) {
+                const ok = await showConfirmModal('\uD83D\uDDD1\uFE0F', 'Remove saved recipient?', label + ' will be removed from your saved recipients.', 'Remove', true);
+                if (!ok) return;
+                try {
+                    await apiRequest('/api/recipients/' + r.id, { method: 'DELETE' });
+                    savedAll = savedAll.filter((x) => x.id !== r.id);
+                    renderSaved(); updateSaveLinks();
+                } catch (e) { if (authFail(e)) return; showToast((e && e.message) || 'Could not remove this recipient.'); }
+            }
+            function renderSaved() {
+                const mmBox = $('wl-p-mm-saved'), bkBox = $('wl-p-bank-saved');
+                mmBox.textContent = ''; bkBox.textContent = '';
+                const mm = savedMm(), bk = savedBank();
+                const cur = normPhone($('wl-p-phone').value);
+                if (mm.length) {
+                    const t = document.createElement('div'); t.className = 'wl-saved-title'; t.textContent = 'Saved recipients';
+                    const list = document.createElement('div'); list.className = 'wl-saved-list';
+                    mm.forEach((r) => {
+                        const net = r.providerId === 'm17' ? 'Orange Money' : 'Africell';
+                        const main = r.label || r.holderName || r.phoneNumber;
+                        list.appendChild(chipRow(main, net + ' \u00B7 ' + r.phoneNumber, cur === r.phoneNumber && provider === r.providerId, () => {
+                            setProvider(r.providerId);
+                            $('wl-p-phone').value = onlyDigits(r.phoneNumber).slice(-8);
+                            spendFee = null; refreshPay(); fetchFee(); renderSaved();
+                        }, () => removeSaved(r, main)));
+                    });
+                    mmBox.appendChild(t); mmBox.appendChild(list); show(mmBox);
+                } else hide(mmBox);
+                if (bk.length) {
+                    const t = document.createElement('div'); t.className = 'wl-saved-title'; t.textContent = 'Saved accounts';
+                    const list = document.createElement('div'); list.className = 'wl-saved-list';
+                    const curAcct = $('wl-p-acct').value.replace(/\s+/g, '');
+                    bk.forEach((r) => {
+                        const main = r.label || r.bankHolderName || r.bankAccountNumber;
+                        list.appendChild(chipRow(main, (r.bankName || 'Bank') + ' \u00B7 ' + r.bankAccountNumber, $('wl-p-bankname').value === r.bankProviderId && curAcct === r.bankAccountNumber, () => {
+                            $('wl-p-bankname').value = r.bankProviderId;
+                            if ($('wl-p-bankname').value !== r.bankProviderId) { showToast('This bank is not available right now.'); return; }
+                            $('wl-p-acct').value = r.bankAccountNumber;
+                            spendFee = null; checkHolder(); fetchFee(); renderSaved();
+                        }, () => removeSaved(r, main)));
+                    });
+                    bkBox.appendChild(t); bkBox.appendChild(list); show(bkBox);
+                } else hide(bkBox);
+            }
+            // The "Save" links show only when the typed recipient is valid and not saved yet.
+            function updateSaveLinks() {
+                const p = normPhone($('wl-p-phone').value);
+                const mmNew = svc === 'mm' && !!p && !savedMm().some((r) => r.phoneNumber === p && r.providerId === provider);
+                $('wl-p-mm-savebtn').classList.toggle('hidden', !mmNew || !$('wl-p-mm-savebox').classList.contains('hidden'));
+                if (!mmNew) hide($('wl-p-mm-savebox'));
+                const acct = $('wl-p-acct').value.replace(/\s+/g, '');
+                const bkNew = svc === 'bank' && !!holder && holder.ok && !!holder.token && !savedBank().some((r) => r.bankProviderId === holder.prov && r.bankAccountNumber === (holder.acct || acct));
+                $('wl-p-bank-savebtn').classList.toggle('hidden', !bkNew);
+            }
+            $('wl-p-mm-savebtn').addEventListener('click', () => { hide($('wl-p-mm-savebtn')); show($('wl-p-mm-savebox')); $('wl-p-mm-name').focus(); });
+            $('wl-p-mm-savego').addEventListener('click', async () => {
+                const p = normPhone($('wl-p-phone').value); if (!p) return;
+                const btn = $('wl-p-mm-savego'); btn.disabled = true;
+                try {
+                    const saved = await apiRequest('/api/recipients', { method: 'POST', body: { phoneNumber: p, providerId: provider, label: $('wl-p-mm-name').value.trim() || undefined } });
+                    savedAll.unshift(saved); $('wl-p-mm-name').value = ''; hide($('wl-p-mm-savebox'));
+                    renderSaved(); updateSaveLinks(); showToast('Recipient saved');
+                } catch (e) { if (authFail(e)) return; showToast((e && e.message) || 'Could not save this recipient.'); }
+                btn.disabled = false;
+            });
+            $('wl-p-bank-savebtn').addEventListener('click', async () => {
+                if (!holder || !holder.ok || !holder.token) return;
+                const btn = $('wl-p-bank-savebtn'); btn.disabled = true;
+                try {
+                    const saved = await apiRequest('/api/recipients/bank', { method: 'POST', body: { bankProviderId: holder.prov, bankAccountNumber: holder.acct, verificationToken: holder.token } });
+                    savedAll.unshift(saved); holder.token = null;   // the check token works once
+                    renderSaved(); updateSaveLinks(); showToast('Account saved');
+                } catch (e) { if (authFail(e)) return; showToast((e && e.message) || 'Could not save this account.'); }
+                btn.disabled = false;
+            });
 
             function setProvider(p) {
                 provider = p;
@@ -6516,8 +6631,10 @@
                 $('wl-p-go').disabled = true;
                 $('wl-p-go').textContent = 'Pay';
                 if (which === 'dw') { clearTimeout(dwTimer); dwSeq++; dwTarget = null; $('wl-p-dwto').value = ''; $('wl-p-dwnote').value = ''; hide($('wl-p-dwname')); }
-                if (which === 'mm') { setProvider('m17'); $('wl-p-phone').value = ''; }
+                if (which === 'mm') { setProvider('m17'); $('wl-p-phone').value = ''; hide($('wl-p-mm-savebox')); $('wl-p-mm-name').value = ''; }
+                if (which === 'mm' || which === 'bank') loadSaved();
                 if (which === 'bank') { $('wl-p-acct').value = ''; hide($('wl-p-holder')); loadBanks(); }
+                renderSaved();
                 if (which === 'waec') {
                     qtyMax = 1; setQty(1);
                     $('wl-p-email').value = '';
@@ -6540,8 +6657,8 @@
             }
             document.querySelectorAll('#wl-services .wl-tile').forEach((b) => b.addEventListener('click', () => { if (b.dataset.svc === 'xb') openAbroad(); else if (b.dataset.svc === 'air') openAir(); else if (b.dataset.svc === 'edsa') openEdsa(); else if (b.dataset.svc === 'data') openData(); else if (b.dataset.svc === 'remit') { remitFromServices = false; openRemit(); } else openPay(b.dataset.svc); }));
             $('wl-tile-pl').addEventListener('click', () => { if (typeof window.openPaymentLinksFromWallet === 'function') window.openPaymentLinksFromWallet(); });
-            $('wl-p-m17').addEventListener('click', () => setProvider('m17'));
-            $('wl-p-m18').addEventListener('click', () => setProvider('m18'));
+            $('wl-p-m17').addEventListener('click', () => { setProvider('m17'); renderSaved(); refreshPay(); });
+            $('wl-p-m18').addEventListener('click', () => { setProvider('m18'); renderSaved(); refreshPay(); });
             $('wl-p-phone').addEventListener('input', (e) => { e.target.value = cleanLocalPhone(e.target.value); refreshPay(); });
             $('wl-p-amount').addEventListener('input', (e) => {
                 const c = parseAmount(e.target.value); if (c !== e.target.value) e.target.value = c;

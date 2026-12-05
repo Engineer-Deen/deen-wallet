@@ -583,10 +583,14 @@ public class UserWalletService {
     private User findTransferRecipient(UUID senderId, String to) {
         String q = to == null ? "" : to.replaceAll("[\\s-]", "");
         Optional<User> found;
-        if (q.matches("\\d{9}")) {
+        // Customers are used to writing their number with a leading 0 (076123456). Account numbers never start with 0,
+        // so a 9-digit entry that starts with 0 is a phone number. +232, 232 and 0 or no 0 all reach the same account.
+        if (q.matches("[1-9]\\d{8}")) {
             found = users.findByAccountNumber(q);
         } else {
             String digits = q.startsWith("+") ? q.substring(1) : q;
+            if (digits.matches("0\\d{8}")) digits = digits.substring(1);
+            else if (digits.matches("2320\\d{8}")) digits = "232" + digits.substring(4);
             String phone = digits.matches("\\d{8}") ? "+232" + digits : digits.matches("232\\d{8}") ? "+" + digits : null;
             if (phone == null) throw new IllegalArgumentException("Enter their DeenWallet phone number or 9-digit account number.");
             found = users.findByPhoneAndRole(phone, "USER");

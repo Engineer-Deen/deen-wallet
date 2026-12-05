@@ -98,9 +98,10 @@ public class AccountLookupController {
 
     /** Converts the input to international form with the Sierra Leone code (+232). */
     private String normalizePhone(String phone) {
-        String digits = phone == null ? "" : phone.replaceAll("[^0-9+]", "");
-        if (digits.startsWith("+232")) return digits;
-        if (digits.startsWith("232")) return "+" + digits;
+        String digits = phone == null ? "" : phone.replaceAll("[^0-9]", "");
+        // 076123456, 76123456, 23276123456 and +23276123456 are the same number: keep the 8 digits after the country code.
+        if (digits.startsWith("232") && digits.length() > 8) digits = digits.substring(3);
+        if (digits.startsWith("0") && digits.length() > 8) digits = digits.substring(1);
         return "+232" + digits;
     }
 
