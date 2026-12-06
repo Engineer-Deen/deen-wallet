@@ -64,6 +64,9 @@ public class CrossBorderTransferService {
     private final com.glr.deenwallet.userwallet.UserWalletService wallet;
     private final com.glr.deenwallet.userwallet.WalletSweepService sweeps;
     private final ObjectMapper mapper = new ObjectMapper();
+    private final com.glr.deenwallet.kyc.KycLimitService limits;
+    /** One customer at a time while the limit is re-checked and the transfer saved, so two taps at once cannot both pass. */
+    private final java.util.concurrent.ConcurrentHashMap<UUID, Object> userLocks = new java.util.concurrent.ConcurrentHashMap<>();
 
     private TransactionTemplate tt;
 
@@ -98,15 +101,27 @@ public class CrossBorderTransferService {
         if (!crypto.isConfigured()) throw new IllegalStateException("International transfers are temporarily unavailable.");
         validate(c);
 
+        if (clientRequestId != null) {   // a repeat of a request that already started: return that transfer, no new checks
+            Optional<CrossBorderTransfer> already = repo.findByUserIdAndClientRequestId(c.userId(), clientRequestId);
+            if (already.isPresent()) return already.get();
+        }
         CrossBorderTransfer t = build(c, clientRequestId);
-        try {
-            repo.save(t);   // saved BEFORE the first call to pawaPay
-        } catch (org.springframework.dao.DataIntegrityViolationException dup) {
-            if (clientRequestId != null) {   // the same request arrived twice at once: use the first one
-                Optional<CrossBorderTransfer> same = repo.findByUserIdAndClientRequestId(c.userId(), clientRequestId);
-                if (same.isPresent()) return same.get();
+        synchronized (userLocks.computeIfAbsent(c.userId(), k -> new Object())) {
+            // Checked again here, one customer at a time: two different transfers started at the same moment cannot
+            // both pass the daily limit or the cap on transfers in progress.
+            long open = repo.countByUserIdAndStatusIn(c.userId(), java.util.EnumSet.of(CrossBorderStatus.CREATED, CrossBorderStatus.COLLECTING,
+                    CrossBorderStatus.COLLECTED, CrossBorderStatus.REMITTING, CrossBorderStatus.REFUNDING));
+            if (open >= 3) throw new IllegalArgumentException("You have transfers still in progress. Wait for them to finish.");
+            limits.enforceGeneral(c.userId(), c.sendAmount().multiply(BigDecimal.valueOf(100)).longValue());
+            try {
+                repo.save(t);   // saved BEFORE the first call to pawaPay
+            } catch (org.springframework.dao.DataIntegrityViolationException dup) {
+                if (clientRequestId != null) {   // the same request arrived twice at once: use the first one
+                    Optional<CrossBorderTransfer> same = repo.findByUserIdAndClientRequestId(c.userId(), clientRequestId);
+                    if (same.isPresent()) return same.get();
+                }
+                throw dup;
             }
-            throw dup;
         }
 
         return advance(t.getId());
@@ -162,6 +177,10 @@ public class CrossBorderTransferService {
         if (!crypto.isConfigured()) throw new IllegalStateException("International transfers are temporarily unavailable.");
         validate(c);
         require(WALLET_PAYER.equals(c.payerProvider()), "Invalid payer.");
+        if (clientRequestId != null) {   // a repeat of a request that already started: return that transfer, no new checks
+            Optional<CrossBorderTransfer> already = repo.findByUserIdAndClientRequestId(c.userId(), clientRequestId);
+            if (already.isPresent()) return already.get();
+        }
         final CrossBorderTransfer t = build(c, clientRequestId);
         t.setStatus(CrossBorderStatus.COLLECTED);
         t.setDepositStatus("WALLET");
@@ -169,11 +188,19 @@ public class CrossBorderTransferService {
         final long feeMinor = t.getFeeAmount().movePointRight(2).longValueExact();
         final String note = "Send abroad to " + t.getRecipientFirstName() + " " + t.getRecipientLastName();
         try {
-            Boolean ok = tt().execute(s -> {
-                if (!wallet.debitForTransaction(c.userId(), t.getId(), totalMinor, feeMinor, note)) return false;
-                repo.saveAndFlush(t);
-                return true;
-            });
+            Boolean ok;
+            synchronized (userLocks.computeIfAbsent(c.userId(), k -> new Object())) {
+                // Checked again here, one customer at a time (see start): two transfers at the same moment cannot both pass.
+                long open = repo.countByUserIdAndStatusIn(c.userId(), java.util.EnumSet.of(CrossBorderStatus.CREATED, CrossBorderStatus.COLLECTING,
+                        CrossBorderStatus.COLLECTED, CrossBorderStatus.REMITTING, CrossBorderStatus.REFUNDING));
+                if (open >= 3) throw new IllegalArgumentException("You have transfers still in progress. Wait for them to finish.");
+                limits.enforceGeneral(c.userId(), c.sendAmount().multiply(BigDecimal.valueOf(100)).longValue());
+                ok = tt().execute(s -> {
+                    if (!wallet.debitForTransaction(c.userId(), t.getId(), totalMinor, feeMinor, note)) return false;
+                    repo.saveAndFlush(t);
+                    return true;
+                });
+            }
             if (!Boolean.TRUE.equals(ok)) {
                 throw new IllegalStateException("Your DeenWallet balance is too low for this. Please add money first.");
             }

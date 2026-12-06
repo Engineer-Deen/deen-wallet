@@ -384,7 +384,15 @@ public class AbroadService {
         p.setPayerPhone(msisdn);
         p.setSenderName(name);
         p.setDepositId(UUID.randomUUID());
-        p = payments.save(p);   // saved BEFORE pawaPay is called
+        // One receiver at a time while the limits are checked again and the payment saved, so two payers at the same moment
+        // cannot both pass the daily or monthly limit. The lock is held only for this short step, never during the pawaPay call.
+        final AbroadPayment toSave = p;
+        final String receiverName = l.getDisplayName();
+        p = tx.execute(s -> {
+            users.findByIdForUpdate(toSave.getUserId());
+            checkLimits(toSave.getUserId(), toSave.getReceiveMinor(), receiverName);
+            return payments.save(toSave);   // saved BEFORE pawaPay is called
+        });
 
         String back = linkUrl(l) + "?paid=" + p.getId();
         try {
