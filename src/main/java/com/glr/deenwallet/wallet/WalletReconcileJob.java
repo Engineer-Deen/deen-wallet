@@ -42,6 +42,17 @@ public class WalletReconcileJob {
             log.warn("Wallet account transfer run failed: {}", e.toString());
         }
         try {
+            for (UUID id : wallet.openCustomerTransferIds()) {
+                try {
+                    wallet.reconcileCustomerTransfer(id);
+                } catch (Exception e) {
+                    log.warn("Wallet reconcile failed for customer transfer {}: {}", id, e.toString());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Wallet customer transfer run failed: {}", e.toString());
+        }
+        try {
             for (UUID id : wallet.openWithdrawalIds()) {
                 try {
                     wallet.reconcile(id);

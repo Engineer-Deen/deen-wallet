@@ -72,8 +72,8 @@ public class AuthService {
     @Transactional
     public void register(RegisterRequest request) {
         String email = normalizeEmail(request.getEmail());
-        String username = request.getUsername().trim();
         String phone = request.getPhone().trim();
+        String fullName = com.glr.deenwallet.user.PersonName.require(request.getFullName());
 
         Optional<User> existingByEmail = userRepository.findByEmailAndRole(email, "USER");
         if (existingByEmail.isPresent()) {
@@ -81,7 +81,7 @@ public class AuthService {
             if (existing.isEmailVerified()) {
                 throw new IllegalArgumentException("Email already registered");
             }
-            if (isSameUnconfirmedRegistration(existing, request, username, phone)) {
+            if (isSameUnconfirmedRegistration(existing, request, fullName, phone)) {
                 // The customer is repeating a registration whose answer never reached them (for example the
                 // connection dropped after the server had saved it). The account is already waiting for its
                 // email code, so do not fail with "already registered". Make sure a code is on its way and
@@ -95,18 +95,12 @@ public class AuthService {
             throw new IllegalArgumentException(PENDING_CONFIRMATION_MESSAGE);
         }
 
-        // Customer usernames are separate from admin usernames (like email and phone).
-        if (userRepository.findByUsernameAndRole(username, "USER").isPresent()) {
-            throw new IllegalArgumentException("Username already taken");
-        }
-
         if (userRepository.findByPhoneAndRole(phone, "USER").isPresent()) {
             throw new IllegalArgumentException("Phone number already registered");
         }
 
         User user = User.builder()
-                .fullName(request.getFullName().trim())
-                .username(username)
+                .fullName(fullName)
                 .phone(phone)
                 .email(email)
                 .passwordHash(passwordEncoder.encode(unusablePassword()))
@@ -138,12 +132,11 @@ public class AuthService {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    /** Exactly the same submission as the waiting, unconfirmed account (name, username, phone and PIN). */
-    private boolean isSameUnconfirmedRegistration(User existing, RegisterRequest request, String username, String phone) {
+    /** Exactly the same submission as the waiting, unconfirmed account (name, phone and PIN). */
+    private boolean isSameUnconfirmedRegistration(User existing, RegisterRequest request, String fullName, String phone) {
         return !existing.isEmailVerified()
-                && username.equals(existing.getUsername())
                 && phone.equals(existing.getPhone())
-                && request.getFullName().trim().equals(existing.getFullName())
+                && fullName.equals(existing.getFullName())
                 && existing.getPinHash() != null
                 && passwordEncoder.matches(request.getPin(), existing.getPinHash());
     }

@@ -65,7 +65,8 @@ public class WalletService {
     /** Money already promised out of the MAIN account: open main withdrawals plus main-to-WAEC moves still being sent. */
     private static final String MAIN_PENDING_SQL =
             "SELECT COALESCE((SELECT SUM(amount_value + fee_value) FROM wallet_withdrawals WHERE status IN ('PENDING', 'REVIEW') AND account = 'MAIN'), 0) "
-                    + "+ COALESCE((SELECT SUM(amount_value) FROM wallet_account_transfers WHERE status IN ('PENDING', 'REVIEW') AND from_account = 'MAIN'), 0)";
+                    + "+ COALESCE((SELECT SUM(amount_value) FROM wallet_account_transfers WHERE status IN ('PENDING', 'REVIEW') AND from_account = 'MAIN'), 0) "
+                    + "+ COALESCE((SELECT SUM(amount_value) FROM wallet_customer_transfers WHERE status IN ('PENDING', 'REVIEW')), 0)";
     /** Same for the WAEC pin account. */
     private static final String WAEC_PENDING_SQL =
             "SELECT COALESCE((SELECT SUM(amount_value + fee_value) FROM wallet_withdrawals WHERE status IN ('PENDING', 'REVIEW') AND account = 'WAEC'), 0) "
@@ -103,13 +104,16 @@ public class WalletService {
     private final com.glr.deenwallet.audit.AuditService audit;
     private final ProviderConfig providerConfig;
     private final com.glr.deenwallet.safety.MoneySafetyService safety;
+    private final com.glr.deenwallet.userwallet.UserWalletService customerWallet;
 
     public WalletService(TransactionTemplate tx, WalletMonimeApi monimeApi, MonimeClient monimeClient,
                          com.glr.deenwallet.monime.MonimeProperties monimeProps, BankTransferService banks,
                          UserRepository users, PasswordEncoder passwordEncoder, WalletMailer emails,
                          com.glr.deenwallet.audit.AuditService audit, ProviderConfig providerConfig,
-                         com.glr.deenwallet.safety.MoneySafetyService safety) {
+                         com.glr.deenwallet.safety.MoneySafetyService safety,
+                         com.glr.deenwallet.userwallet.UserWalletService customerWallet) {
         this.safety = safety;
+        this.customerWallet = customerWallet;
         this.audit = audit;
         this.providerConfig = providerConfig;
         this.tx = tx;
@@ -608,6 +612,15 @@ public class WalletService {
                         (String) r[3], r[4] == null ? "Super admin" : (String) r[4], detail, (String) r[6]));
             }
         }
+        var cq = em.createNativeQuery(
+                "SELECT t.id, t.created_at, t.amount_value, t.status, s.full_name, c.full_name, t.failure_reason "
+                        + "FROM wallet_customer_transfers t LEFT JOIN users s ON s.id = t.sender_id LEFT JOIN users c ON c.id = t.customer_id "
+                        + (isSuper ? "" : "WHERE t.sender_id = :u ") + "ORDER BY t.created_at DESC LIMIT 30");
+        if (!isSuper) cq.setParameter("u", me.getId());
+        for (Object[] r : (List<Object[]>) cq.getResultList()) {
+            out.add(new Activity("customer_transfer", String.valueOf(r[0]), instant(r[1]), ((Number) r[2]).longValue(), (String) r[3],
+                    r[4] == null ? "Admin" : (String) r[4], "To " + (r[5] == null ? "customer" : (String) r[5]), (String) r[6]));
+        }
         out.sort(Comparator.comparing(Activity::at, Comparator.nullsLast(Comparator.reverseOrder())));
         return out.size() > 60 ? new ArrayList<>(out.subList(0, 60)) : out;
     }
@@ -791,6 +804,267 @@ public class WalletService {
             log.warn("Wallet: could not queue the transfer emails: {}", e.toString());
         }
         return summary(me);
+    }
+
+    // Send money to a DeenWallet customer (admin or super admin -> the customer's balance), free
+    public record CustomerTarget(String name, String phone, String accountNumber) { }
+
+    private void requireAdminRole(User me) {
+        if (!isSuper(me) && !"ADMIN".equals(me.getRole())) throw new IllegalArgumentException("Only admins can use the wallet.");
+    }
+
+    private static String maskPhone(String p) {
+        if (p == null || p.length() < 8) return "";
+        return p.substring(0, 4) + " *** " + p.substring(p.length() - 3);
+    }
+
+    /** Shows who a phone number or 9-digit account number belongs to, so the admin can check before sending. */
+    public CustomerTarget lookupCustomer(User me, String to) {
+        requireAdminRole(me);
+        User c = customerWallet.findCustomerByNumber(to);
+        return new CustomerTarget(c.getFullName(), maskPhone(c.getPhone()), c.getAccountNumber());
+    }
+
+    /**
+     * Adds money to a customer's DeenWallet balance. No fee. The amount is first taken from the sender (an admin's wallet, or the free money of
+     * the main account for a super admin) and written as a PENDING row in ONE database transaction; then the same amount is moved at Monime from the
+     * main account to the customer wallet account (idempotent key "cust-xfer-{id}"); only when Monime confirms it is the customer's balance credited.
+     * A definite refusal gives an admin's money back. An unclear answer is retried with the same key by WalletReconcileJob, so it can never be sent twice.
+     * requestId makes a double tap or a retry return the first result.
+     */
+    public Summary sendToCustomer(User me, String to, BigDecimal amount, String note, String pin, String requestId) {
+        requireAdminRole(me);
+        safety.requireOpenForAdmins();
+        verifyPin(me, pin);
+        final long minor = toMinor(amount);
+        requireWithinSingleLimit(me, minor);
+        final String rid = requestId == null ? "" : requestId.trim();
+        if (!rid.matches("[A-Za-z0-9-]{8,64}")) throw new IllegalArgumentException("Please close this window and try again.");
+        if (!monimeApi.configured() || customerWallet.walletAccountId().isEmpty()
+                || monimeApi.accountId().trim().equals(customerWallet.walletAccountId())) {
+            throw new IllegalStateException("Sending to customers is not set up on the server yet.");
+        }
+        final User customer = customerWallet.findCustomerByNumber(to);
+        String n = note == null ? "" : note.replaceAll("[\\p{Cntrl}<>]", " ").trim();
+        if (n.length() > 150) n = n.substring(0, 150);
+        final String cleanNote = n;
+        final boolean isSuper = isSuper(me);
+        final long monime = monimeApi.availableBalance(true);
+        final UUID id = UUID.randomUUID();
+        final AtomicBoolean duplicate = new AtomicBoolean(false);
+
+        tx.executeWithoutResult(st -> {
+            lockPlatform();
+            long same = ((Number) em.createNativeQuery("SELECT COUNT(*) FROM wallet_customer_transfers WHERE sender_id = :s AND request_id = :r")
+                    .setParameter("s", me.getId()).setParameter("r", rid).getSingleResult()).longValue();
+            if (same > 0) { duplicate.set(true); return; }
+            long usedToday = ((Number) em.createNativeQuery("SELECT COALESCE(SUM(amount_value), 0) FROM wallet_customer_transfers "
+                    + "WHERE sender_id = :u AND created_at > now() - interval '24 hours' AND status <> 'FAILED'")
+                    .setParameter("u", me.getId()).getSingleResult()).longValue();
+            if (usedToday + minor > safety.maxDailyMinor()) {
+                safety.alertOnce("custdaily:" + me.getId(), "WALLET_LIMIT", "Sending limit reached",
+                        me.getFullName() + " tried to send " + money(minor) + " to a customer and would go over the 24-hour limit of "
+                                + money(safety.maxDailyMinor()) + ".");
+                throw new IllegalArgumentException("This would go over the 24-hour limit of " + money(safety.maxDailyMinor())
+                        + " (already used " + money(usedToday) + "). Try again later.");
+            }
+            if (isSuper) {
+                long held = scalarTx("SELECT COALESCE(SUM(balance_value), 0) FROM admin_wallets");
+                long pending = scalarTx(MAIN_PENDING_SQL);
+                long free = monime - held - pending;
+                if (minor > free) {
+                    throw new IllegalArgumentException("Not enough free money to send " + money(minor) + ". Available: " + money(Math.max(0, free))
+                            + " (the rest is held for admin wallets or already on its way out).");
+                }
+            } else {
+                ensureWallet(me.getId());
+                long balance = lockedBalance(me.getId());
+                if (minor > balance) throw new IllegalArgumentException("Your wallet balance is " + money(balance) + ".");
+                long pendingNow = scalarTx(MAIN_PENDING_SQL);
+                if (minor > monime - pendingNow) {
+                    throw new IllegalStateException("The payment account is busy or short right now. Please try again in a minute, or contact the super admin.");
+                }
+                long after = balance - minor;
+                em.createNativeQuery("UPDATE admin_wallets SET balance_value = :b, updated_at = now() WHERE user_id = :u")
+                        .setParameter("b", after).setParameter("u", me.getId()).executeUpdate();
+                String line = "To " + customer.getFullName() + (cleanNote.isEmpty() ? "" : " - " + cleanNote);
+                insertEntry(me.getId(), "CUSTOMER_XFER", minor, after, line.length() > 300 ? line.substring(0, 300) : line,
+                        customer.getId(), customer.getFullName().length() > 150 ? customer.getFullName().substring(0, 150) : customer.getFullName(), null, me.getId());
+            }
+            Map<String, Object> t = new LinkedHashMap<>();
+            t.put("id", id);
+            t.put("sender_id", me.getId());
+            t.put("customer_id", customer.getId());
+            t.put("amount_value", minor);
+            t.put("note", cleanNote.isEmpty() ? null : cleanNote);
+            t.put("request_id", rid);
+            insertRow("wallet_customer_transfers", t);
+        });
+        if (duplicate.get()) return summary(me);
+        log.info("Wallet: {} sends {} to customer {} (ref {})", me.getEmail(), money(minor), customer.getId(), refOf(id));
+        safety.alert("WALLET_CUSTOMER_TRANSFER", "Money sent to a customer", me.getFullName() + " sent " + money(minor)
+                + " to the DeenWallet balance of " + customer.getFullName() + ".");
+        audit.record(me, "WALLET", "WALLET_CUSTOMER_TRANSFER", "Sent " + money(minor) + " to a customer's DeenWallet balance", customer.getId(),
+                customer.getFullName(), cleanNote.isEmpty() ? null : cleanNote, "Ref " + refOf(id));
+        sendCustomerTransfer(id);
+        return summary(me);
+    }
+
+    /** Sends one PENDING customer transfer to Monime (idempotent). Safe to call again for the same id. */
+    void sendCustomerTransfer(UUID id) {
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = em.createNativeQuery(
+                "SELECT status, amount_value, monime_transfer_id FROM wallet_customer_transfers WHERE id = :id")
+                .setParameter("id", id).getResultList();
+        if (rows.isEmpty()) return;
+        Object[] r = rows.get(0);
+        if (!"PENDING".equals(r[0]) || r[2] != null) return;
+        if (safety.isFrozen()) return;   // frozen: stays PENDING and is sent after a super admin resumes
+        final String dst = customerWallet.walletAccountId();
+        if (!monimeApi.configured() || dst.isEmpty()) {
+            log.warn("Wallet: customer transfer {} cannot be sent because an account is not set up; it stays pending", id);
+            return;
+        }
+        final long amount = ((Number) r[1]).longValue();
+        tx.executeWithoutResult(st -> em.createNativeQuery(
+                "UPDATE wallet_customer_transfers SET attempts = attempts + 1, updated_at = now() WHERE id = :id")
+                .setParameter("id", id).executeUpdate());
+        try {
+            com.glr.deenwallet.monime.InternalTransferResult t = monimeClient.createInternalTransfer(
+                    com.glr.deenwallet.monime.CreateInternalTransferRequest.of(new Money(CURRENCY, amount), monimeApi.accountId().trim(), dst,
+                            "DeenWallet Transfer to customer " + refOf(id)), "cust-xfer-" + id);
+            if (t == null || t.id() == null || t.id().isBlank()) {
+                log.warn("Wallet: Monime returned no transfer id for customer transfer {}; will retry with the same key", id);
+                return;
+            }
+            applyCustomerTransferStatus(id, t);
+        } catch (ResourceAccessException e) {
+            log.warn("Wallet: customer transfer {} timed out; will retry with the same key", id);
+        } catch (RestClientResponseException e) {
+            int s = e.getStatusCode().value();
+            if (s == 429 || s == 408 || s == 409 || s >= 500) {
+                log.warn("Wallet: customer transfer {} got HTTP {} from Monime; will retry with the same key", id, s);
+                return;
+            }
+            String body = e.getResponseBodyAsString();
+            if (body != null && body.length() > 200) body = body.substring(0, 200);
+            log.error("Wallet: Monime rejected customer transfer {} (HTTP {}): {}", id, s, body);
+            failCustomerTransfer(id, "The payment provider rejected this transfer (HTTP " + s + ").");
+        }
+    }
+
+    private void applyCustomerTransferStatus(UUID id, com.glr.deenwallet.monime.InternalTransferResult t) {
+        tx.executeWithoutResult(st -> em.createNativeQuery(
+                "UPDATE wallet_customer_transfers SET monime_transfer_id = :m, updated_at = now() WHERE id = :id AND monime_transfer_id IS NULL")
+                .setParameter("m", t.id()).setParameter("id", id).executeUpdate());
+        String s = t.status() == null ? "" : t.status();
+        if ("completed".equalsIgnoreCase(s)) {
+            completeCustomerTransfer(id);
+        } else if ("failed".equalsIgnoreCase(s)) {
+            String reason = t.failureDetail() != null && t.failureDetail().message() != null
+                    ? t.failureDetail().message() : "The payment provider could not complete this transfer.";
+            failCustomerTransfer(id, reason.length() > 450 ? reason.substring(0, 450) : reason);
+        }
+    }
+
+    /** Money reached the customer wallet account: credit the customer's balance, once. The credit and the COMPLETED mark commit together. */
+    private void completeCustomerTransfer(UUID id) {
+        final Object[][] done = new Object[1][];
+        tx.executeWithoutResult(st -> {
+            @SuppressWarnings("unchecked")
+            List<Object[]> rows = em.createNativeQuery(
+                    "SELECT status, sender_id, customer_id, amount_value, note FROM wallet_customer_transfers WHERE id = :id FOR UPDATE")
+                    .setParameter("id", id).getResultList();
+            if (rows.isEmpty()) return;
+            Object[] r = rows.get(0);
+            if (!"PENDING".equals(r[0]) && !"REVIEW".equals(r[0])) return;
+            customerWallet.creditFromAdmin((UUID) r[2], id, ((Number) r[3]).longValue(), (String) r[4]);
+            em.createNativeQuery("UPDATE wallet_customer_transfers SET status = 'COMPLETED', failure_reason = NULL, completed_at = now(), updated_at = now() WHERE id = :id")
+                    .setParameter("id", id).executeUpdate();
+            done[0] = r;
+        });
+        if (done[0] != null) {
+            Object[] r = done[0];
+            customerWallet.notifyFromAdmin((UUID) r[2], ((Number) r[3]).longValue(), (String) r[4]);
+            try {
+                users.findById((UUID) r[1]).ifPresent(u -> log.info("Wallet: customer transfer {} from {} completed", refOf(id), u.getEmail()));
+            } catch (RuntimeException ignored) {
+                // only a log line
+            }
+        }
+    }
+
+    /** Definite failure: nothing reached the customer. An admin's money goes back to the admin's wallet. Safe to run twice. */
+    private void failCustomerTransfer(UUID id, String reason) {
+        final AtomicBoolean changed = new AtomicBoolean(false);
+        tx.executeWithoutResult(st -> {
+            @SuppressWarnings("unchecked")
+            List<Object[]> rows = em.createNativeQuery(
+                    "SELECT t.status, t.sender_id, t.amount_value, u.role FROM wallet_customer_transfers t LEFT JOIN users u ON u.id = t.sender_id WHERE t.id = :id FOR UPDATE OF t")
+                    .setParameter("id", id).getResultList();
+            if (rows.isEmpty()) return;
+            Object[] r = rows.get(0);
+            if (!"PENDING".equals(r[0]) && !"REVIEW".equals(r[0])) return;
+            em.createNativeQuery("UPDATE wallet_customer_transfers SET status = 'FAILED', failure_reason = :r, updated_at = now() WHERE id = :id")
+                    .setParameter("r", reason).setParameter("id", id).executeUpdate();
+            changed.set(true);
+            if ("ADMIN".equals(r[3])) {
+                UUID owner = (UUID) r[1];
+                long amount = ((Number) r[2]).longValue();
+                ensureWallet(owner);
+                lockedBalance(owner);
+                long after = credit(owner, amount);
+                insertEntry(owner, "CUSTOMER_XFER_REVERSAL", amount, after, "Transfer to a customer failed - money returned", null, null, null, null);
+            }
+        });
+        if (changed.get()) {
+            safety.alert("WALLET_CUSTOMER_TRANSFER_FAILED", "Transfer to a customer failed", "A transfer to a customer (" + refOf(id)
+                    + ") did not go through. Nothing was added to the customer. " + (reason == null ? "" : reason));
+        }
+    }
+
+    /** Checks Monime for the real outcome of one open customer transfer. Called by WalletReconcileJob. */
+    void reconcileCustomerTransfer(UUID id) {
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = em.createNativeQuery(
+                "SELECT status, monime_transfer_id, attempts, created_at FROM wallet_customer_transfers WHERE id = :id")
+                .setParameter("id", id).getResultList();
+        if (rows.isEmpty()) return;
+        Object[] r = rows.get(0);
+        if (!"PENDING".equals(r[0]) && !"REVIEW".equals(r[0])) return;
+        String transferId = (String) r[1];
+        if (transferId == null) {
+            if (!"PENDING".equals(r[0])) return;
+            Instant created = instant(r[3]);
+            if (created != null && created.plusSeconds(45).isAfter(Instant.now())) return;
+            if (((Number) r[2]).intValue() >= 12) {
+                tx.executeWithoutResult(st -> em.createNativeQuery(
+                        "UPDATE wallet_customer_transfers SET status = 'REVIEW', failure_reason = :r, updated_at = now() WHERE id = :id AND status = 'PENDING'")
+                        .setParameter("r", "The payment service did not confirm this transfer after several tries. Check the Monime dashboard before trying again.")
+                        .setParameter("id", id).executeUpdate());
+                safety.alertOnce("cust-xfer:" + id, "WALLET_CUSTOMER_TRANSFER_REVIEW", "Transfer to a customer needs a check",
+                        "A transfer to a customer (" + refOf(id) + ") was not confirmed by Monime. Look in the Monime dashboard to see whether it happened.");
+                return;
+            }
+            sendCustomerTransfer(id);
+            return;
+        }
+        try {
+            com.glr.deenwallet.monime.InternalTransferResult t = monimeClient.getInternalTransfer(transferId);
+            if (t != null) applyCustomerTransferStatus(id, t);
+        } catch (RuntimeException e) {
+            log.warn("Wallet: could not read internal transfer {} for customer transfer {}: {}", transferId, id, e.toString());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    List<UUID> openCustomerTransferIds() {
+        List<Object> rows = em.createNativeQuery(
+                "SELECT id FROM wallet_customer_transfers WHERE status = 'PENDING' OR (status = 'REVIEW' AND monime_transfer_id IS NOT NULL) "
+                        + "ORDER BY created_at LIMIT 50").getResultList();
+        List<UUID> out = new ArrayList<>();
+        for (Object r : rows) out.add((UUID) r);
+        return out;
     }
 
     // Move money between the main and WAEC accounts (super admin)

@@ -2936,8 +2936,13 @@
             <div class="stats-grid">
                 <div class="stat-card primary">
                     <div class="number" id="stat-users">—</div>
-                    <div class="label">Total Users</div>
+                    <div class="label">Users</div>
                     <div class="sub" id="stat-users-sub">&nbsp;</div>
+                </div>
+                <div class="stat-card primary">
+                    <div class="number" id="stat-admins">—</div>
+                    <div class="label">Admins</div>
+                    <div class="sub">including super admin</div>
                 </div>
                 <div class="stat-card success">
                     <div class="number" id="stat-verified">—</div>
@@ -2957,7 +2962,7 @@
                     <div class="number" id="stat-today-volume">—</div>
                     <div class="label">Volume today (SLE)</div>
                 </div>
-                <div class="stat-card success">
+                <div class="stat-card success" style="grid-column:1 / -1;">
                     <div class="number" id="stat-month-fees">—</div>
                     <div class="label">Fees this month (SLE)</div>
                     <div class="sub" id="stat-month-sub">&nbsp;</div>
@@ -3116,6 +3121,7 @@
                     <button type="button" class="wallet-action" id="wallet-withdraw-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span>Withdraw</span></button>
                     <button type="button" class="wallet-action hidden" id="wallet-move-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12M15 3l4 4-4 4"/><path d="M17 17H5M9 13l-4 4 4 4"/></svg><span>Move money</span></button>
                     <button type="button" class="wallet-action hidden" id="wallet-transfer-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg><span>Send to admin</span></button>
+                    <button type="button" class="wallet-action" id="wallet-cust-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><span>Send to customer</span></button>
                 </div>
             </div>
             <div class="admin-card hidden" id="wallet-waec-card" style="margin-top:10px;padding:12px 14px;cursor:pointer;">
@@ -3199,6 +3205,22 @@
                     <div class="wallet-field"><label for="tr-pin">Your admin PIN</label><input id="tr-pin" class="wallet-input" type="password" autocomplete="off" inputmode="numeric" maxlength="4" placeholder="4 digits" /></div>
                     <div class="wallet-note bad hidden" id="tr-error"></div>
                     <button type="button" class="btn-primary" id="tr-submit" style="margin-top:14px;">Send money</button>
+                </div>
+            </div>
+
+            <div class="wallet-sheet-overlay" id="wallet-cust-overlay" aria-hidden="true">
+                <div class="wallet-sheet">
+                    <div class="wallet-sheet-head"><strong>Send money to a customer</strong><button type="button" class="wallet-sheet-close" data-wallet-close="cust" aria-label="Close">&times;</button></div>
+                    <div class="wallet-note" id="cu-available"></div>
+                    <div class="wallet-note ok">Free: an internal transfer has no service fee. The money is added to the customer's DeenWallet balance and they are told.</div>
+                    <div class="wallet-field"><label for="cu-to">Customer phone number or account number</label><input id="cu-to" class="wallet-input" autocomplete="off" inputmode="tel" maxlength="20" placeholder="+23277123456 or 9-digit account number" /></div>
+                    <div class="wallet-note hidden" id="cu-name"></div>
+                    <div class="wallet-field"><label for="cu-amount">Amount (SLE)</label><input id="cu-amount" class="wallet-input" autocomplete="off" inputmode="decimal" placeholder="0.00" /></div>
+                    <div class="wallet-field"><label for="cu-note">Note (optional)</label><input id="cu-note" class="wallet-input" maxlength="150" placeholder="For example: Refund for transfer DW123" /></div>
+                    <div class="wallet-field"><label for="cu-pin">Your admin PIN</label><input id="cu-pin" class="wallet-input" type="password" autocomplete="off" inputmode="numeric" maxlength="4" placeholder="4 digits" /></div>
+                    <div class="wallet-note hidden" id="cu-who"></div>
+                    <div class="wallet-note bad hidden" id="cu-error"></div>
+                    <button type="button" class="btn-primary" id="cu-submit" style="margin-top:14px;">Check and send</button>
                 </div>
             </div>
 
@@ -6471,11 +6493,11 @@
 
                 html += '<div class="fp-section-title">Account</div>' +
                     fpRow('Name', c.fullName) + fpRow('Email', c.email + (c.emailVerified ? ' (verified)' : ' (NOT verified)')) + fpRow('Phone', c.phone) +
-                    fpRow('Username', c.username) + fpRow('Account number', c.accountNumber) + fpRow('Joined', kcTime(c.joinedAt)) +
+                    fpRow('Account number', c.accountNumber) + fpRow('Joined', kcTime(c.joinedAt)) +
                     fpRow('Account status', c.locked ? 'Locked' : (c.active ? 'Active' : 'Inactive'));
 
                 html += '<div class="fp-section-title">Identity document</div>' +
-                    fpRow('Type', doc.typeLabel) + fpRow('Name on ID', doc.fullNameOnDocument) + fpRow('ID number', doc.documentNumber) +
+                    fpRow('Type', doc.typeLabel) + fpRow('Name', doc.fullNameOnDocument) + fpRow('ID number', doc.documentNumber) +
                     fpRow('Date of birth', kcDay(doc.dateOfBirth)) + (doc.expiryDate ? fpRow('Expiry', kcDay(doc.expiryDate)) : '') +
                     (doc.nationality ? fpRow('Nationality', doc.nationality) : '') +
                     (doc.addressLine ? fpRow('Address', doc.addressLine + ', ' + (doc.city || '') + (doc.postalCode ? ' ' + doc.postalCode : '')) : '') +
@@ -6850,6 +6872,7 @@
                         function money(v) { return Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
                         function num(v) { return Number(v || 0).toLocaleString(); }
                         document.getElementById('stat-users').textContent = num(h.totalUsers);
+                        document.getElementById('stat-admins').textContent = num(h.totalAdmins);
                         var onlineEl = document.getElementById('stat-users-sub');
                         if (onlineEl) onlineEl.innerHTML = '<span class="online-dot"></span>' + num(h.onlineNow) + ' online now';
                         document.getElementById('stat-verified').textContent = num(h.emailVerifiedUsers);
@@ -7026,6 +7049,20 @@
                         + '<div class="wallet-row-icon neutral">' + W_ICON_DOT + '</div>'
                         + '<div class="wallet-row-main"><div class="wallet-row-title">Money moved between accounts</div><div class="wallet-row-sub">' + subx + '</div></div>'
                         + '<div class="wallet-row-side"><div class="wallet-amount">' + wAmt(a.amount) + '</div><span class="wallet-pill ' + clsx + '">' + txtx + '</span></div>'
+                        + '</div>';
+                }
+                if (a.kind === 'customer_transfer') {
+                    var stc = a.status;
+                    var clsc = stc === 'COMPLETED' ? 'ok' : (stc === 'FAILED' ? 'bad' : '');
+                    var txtc = stc === 'COMPLETED' ? 'Completed' : (stc === 'FAILED' ? 'Failed' : (stc === 'REVIEW' ? 'Needs review' : 'Processing'));
+                    var subc = escapeHtml(a.detail || '') + (walletIsSuper() && a.ownerName ? ' &middot; by ' + escapeHtml(a.ownerName) : '');
+                    if (a.reason && (stc === 'FAILED' || stc === 'REVIEW')) subc += '<br>' + escapeHtml(a.reason);
+                    var tc = wTime(a.at);
+                    if (tc) subc += '<br>' + tc;
+                    return '<div class="wallet-row">'
+                        + '<div class="wallet-row-icon out">' + W_ICON_OUT + '</div>'
+                        + '<div class="wallet-row-main"><div class="wallet-row-title">Sent to customer</div><div class="wallet-row-sub">' + subc + '</div></div>'
+                        + '<div class="wallet-row-side"><div class="wallet-amount out">- ' + wAmt(a.amount) + '</div><span class="wallet-pill ' + clsc + '">' + txtc + '</span></div>'
                         + '</div>';
                 }
                 var isWithdrawal = a.kind === 'withdrawal';
@@ -7225,7 +7262,7 @@
             document.querySelectorAll('[data-wallet-close]').forEach(function (b) {
                 b.addEventListener('click', function () { walletCloseSheet(b.getAttribute('data-wallet-close')); });
             });
-            ['withdraw', 'transfer', 'detail', 'move'].forEach(function (n) {
+            ['withdraw', 'transfer', 'detail', 'move', 'cust'].forEach(function (n) {
                 var ov = document.getElementById('wallet-' + n + '-overlay');
                 if (ov) ov.addEventListener('click', function (e) { if (e.target === ov) walletCloseSheet(n); });
             });
@@ -7762,6 +7799,100 @@
                 });
             });
 
+            // ---------- send to a customer (every admin and the super admin)
+            var custStage = 0, custReq = '';
+            function custNewRequestId() {
+                try { if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID(); } catch (e) { /* use the fallback */ }
+                return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+            }
+            function custReset() {
+                custStage = 0;
+                hide(document.getElementById('cu-who'));
+                document.getElementById('cu-submit').textContent = 'Check and send';
+            }
+            function walletOpenCust() {
+                walletSheetError('cu-error', null);
+                ['cu-to', 'cu-amount', 'cu-note', 'cu-pin'].forEach(function (id) { document.getElementById(id).value = ''; });
+                custNameSeq++; clearTimeout(custNameTimer); hide(document.getElementById('cu-name'));
+                custReset();
+                custReq = custNewRequestId();
+                var s = walletState.summary;
+                var avail = !s ? null : (s.superAdmin ? s.withdrawable : s.myBalance);
+                document.getElementById('cu-available').textContent = avail != null
+                    ? 'You can send up to ' + wMoney(avail) + '.'
+                    : 'The balance is not available right now.';
+                walletOpenSheet('cust');
+            }
+            document.getElementById('wallet-cust-btn').addEventListener('click', walletOpenCust);
+            ['cu-to', 'cu-amount'].forEach(function (id) { document.getElementById(id).addEventListener('input', custReset); });
+            // The moment a valid phone number or account number is typed, show whose account it is.
+            var custNameTimer = null, custNameSeq = 0;
+            document.getElementById('cu-to').addEventListener('input', function () {
+                clearTimeout(custNameTimer);
+                custNameSeq++;
+                var box = document.getElementById('cu-name');
+                hide(box);
+                var q = this.value.replace(/[\s+-]/g, '');
+                if (!/^(\d{8}|\d{9}|232\d{8}|2320\d{8})$/.test(q)) return;
+                var to = this.value.trim();
+                custNameTimer = setTimeout(function () {
+                    var seq = ++custNameSeq;
+                    box.className = 'wallet-note'; box.textContent = 'Checking...'; show(box);
+                    adminApiRequest('/api/admin/wallet/customer-lookup', { params: { to: to }, quiet: true }).then(function (c) {
+                        if (seq !== custNameSeq) return;
+                        box.className = 'wallet-note ok';
+                        box.textContent = c.name + ' (account ' + c.accountNumber + ', ' + c.phone + ')';
+                    }).catch(function (e) {
+                        if (seq !== custNameSeq) return;
+                        box.className = 'wallet-note bad';
+                        box.textContent = (e && e.message) || 'We could not find that customer.';
+                    });
+                }, 450);
+            });
+            document.getElementById('cu-submit').addEventListener('click', function () {
+                var btn = this;
+                var to = document.getElementById('cu-to').value.trim();
+                var amount = wParseAmount(document.getElementById('cu-amount').value);
+                var note = document.getElementById('cu-note').value.trim();
+                var pin = document.getElementById('cu-pin').value.trim();
+                walletSheetError('cu-error', null);
+                if (!to) { walletSheetError('cu-error', 'Enter the customer\'s phone number or 9-digit account number.'); return; }
+                if (!amount) { walletSheetError('cu-error', 'Enter an amount of at least 1.00 (up to 2 decimals).'); return; }
+                if (!/^\d{4}$/.test(pin)) { walletSheetError('cu-error', 'Enter your 4-digit PIN.'); return; }
+                btn.disabled = true;
+                if (custStage === 0) {
+                    btn.textContent = 'Checking...';
+                    adminApiRequest('/api/admin/wallet/customer-lookup', { params: { to: to } }).then(function (c) {
+                        var who = document.getElementById('cu-who');
+                        who.textContent = 'Send SLE ' + Number(amount).toFixed(2) + ' to ' + c.name + ' (account ' + c.accountNumber + ', ' + c.phone + ')? Check the name, then tap Confirm and send.';
+                        show(who);
+                        custStage = 1;
+                        btn.textContent = 'Confirm and send';
+                    }).catch(function (e) {
+                        walletSheetError('cu-error', e.message || 'We could not find that customer.');
+                        btn.textContent = 'Check and send';
+                    }).finally(function () { btn.disabled = false; });
+                    return;
+                }
+                btn.textContent = 'Sending...';
+                adminApiRequest('/api/admin/wallet/customer-send', {
+                    method: 'POST',
+                    body: { to: to, amount: amount, note: note || null, pin: pin, requestId: custReq }
+                }).then(function (s) {
+                    walletState.summary = s; renderWalletHero();
+                    walletCloseSheet('cust');
+                    custReq = custNewRequestId();
+                    showToast('Sent. The customer was told. See Activity for the status.');
+                    walletSetTab('activity');
+                }).catch(function (e) {
+                    walletSheetError('cu-error', e.message || 'The money could not be sent.');
+                }).finally(function () {
+                    btn.disabled = false;
+                    btn.textContent = custStage ? 'Confirm and send' : 'Check and send';
+                    document.getElementById('cu-pin').value = '';
+                });
+            });
+
             // USERS (list)
             var allUsers = [];
 
@@ -7830,7 +7961,7 @@
                 users.forEach(function (user) {
                     var card = document.createElement('div');
                     card.className = 'item-card';
-                    var initial = (user.fullName || user.username || '?')[0].toUpperCase();
+                    var initial = (user.fullName || '?')[0].toUpperCase();
                     var isActive = user.active !== false;
                     var isLocked = user.locked === true;
                     var isSuper = user.role === 'SUPER_ADMIN';
@@ -7854,7 +7985,7 @@
                     card.innerHTML =
                         '<div class="item-avatar" data-photo-uid="' + escapeHtml(String(user.id)) + '">' + escapeHtml(initial) + '</div>' +
                         '<div class="item-info">' +
-                        '<div class="name">' + escapeHtml(user.fullName || user.username) + '</div>' +
+                        '<div class="name">' + escapeHtml(user.fullName || 'Customer') + '</div>' +
                         '<div class="meta">' +
                         '<span>' + escapeHtml(user.email) + '</span>' +
                         '<span class="badge ' + (user.emailVerified ? 'verified' : 'unverified') + '">' + (user.emailVerified ? '✅ Verified' : '❌ Unverified') + '</span>' +
@@ -7958,7 +8089,7 @@
                 var isVerified = user.emailVerified === true;
                 var isSuper = user.role === 'SUPER_ADMIN';
                 var isAdmin = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN';
-                var name = user.fullName || user.username || 'Account';
+                var name = user.fullName || 'Account';
                 var initial = String(name).trim().charAt(0).toUpperCase() || 'A';
                 var roleLabel = isSuper ? 'SUPER ADMIN' : (isAdmin ? 'ADMIN' : 'CUSTOMER');
                 var statusLabel = isLocked ? '🔒 Locked' : (isActive ? '● Active' : '● Inactive');
@@ -7986,7 +8117,6 @@
                         </div>
                         <div class="account-detail-grid">
                             <div class="account-detail-stat"><span class="account-detail-stat-label">Account Number</span><span class="account-detail-stat-value">${escapeHtml(user.accountNumber || '—')}</span></div>
-                            <div class="account-detail-stat"><span class="account-detail-stat-label">Username</span><span class="account-detail-stat-value">${escapeHtml(user.username || '—')}</span></div>
                         </div>
                     </section>
 
@@ -7997,7 +8127,6 @@
                         </div>
                         <div class="account-detail-info">
                             <div class="account-detail-row"><span class="label">Full Name</span><span class="value">${escapeHtml(user.fullName || '—')}</span></div>
-                            <div class="account-detail-row"><span class="label">Username</span><span class="value">${escapeHtml(user.username || '—')}</span></div>
                             <div class="account-detail-row"><span class="label">Phone</span><span class="value">${escapeHtml(user.phone || '—')}</span></div>
                             <div class="account-detail-row"><span class="label">Email</span><span class="value">${escapeHtml(user.email || '—')}</span></div>
                             <div class="account-detail-row"><span class="label">Role</span><span class="value">${escapeHtml(user.role || 'USER')}</span></div>
@@ -8007,11 +8136,13 @@
                     <section class="account-detail-section account-detail-contact">
                         <div class="account-detail-section-head">
                             <div class="account-detail-section-icon">✎</div>
-                            <div><h2 class="account-detail-section-title">Contact Management</h2><p class="account-detail-section-sub">Update the account email and phone number</p></div>
+                            <div><h2 class="account-detail-section-title">Contact Management</h2><p class="account-detail-section-sub">Update the account name, email and phone number</p></div>
                         </div>
+                        <input id="admin-user-first" class="text-input" type="text" maxlength="50" value="${escapeHtml((user.fullName || '').trim().split(/\s+/)[0] || '')}" placeholder="First name" autocomplete="off" />
+                        <input id="admin-user-last" class="text-input" type="text" maxlength="70" value="${escapeHtml((user.fullName || '').trim().split(/\s+/).slice(1).join(' '))}" placeholder="Last name" autocomplete="off" />
                         <input id="admin-user-email" class="text-input" type="email" value="${escapeHtml(user.email || '')}" placeholder="Email" autocomplete="off" />
                         <input id="admin-user-phone" class="text-input" type="tel" inputmode="tel" value="${escapeHtml(user.phone || '')}" placeholder="+232XXXXXXXX" autocomplete="off" />
-                        <button id="admin-save-contact-btn" class="btn-sm success" style="margin-top:9px;min-height:40px;width:100%;">Save email &amp; phone</button>
+                        <button id="admin-save-contact-btn" class="btn-sm success" style="margin-top:9px;min-height:40px;width:100%;">Save name, email &amp; phone</button>
                         <div id="admin-contact-error" class="error-state hidden" style="margin-top:8px;"></div>
                         <div class="account-detail-note"><span>ⓘ</span><span><strong>Note:</strong> changing the email may require the user to verify the new address.</span></div>
                     </section>
@@ -8049,21 +8180,26 @@
                 var saveContactBtn = document.getElementById('admin-save-contact-btn');
                 if (saveContactBtn) {
                     saveContactBtn.addEventListener('click', function () {
+                        var firstName = document.getElementById('admin-user-first').value.trim().replace(/\s+/g, ' ');
+                        var lastName = document.getElementById('admin-user-last').value.trim().replace(/\s+/g, ' ');
+                        var fullName = (firstName + ' ' + lastName).trim();
                         var email = document.getElementById('admin-user-email').value.trim();
                         var phone = document.getElementById('admin-user-phone').value.trim();
                         var errorEl = document.getElementById('admin-contact-error');
                         hide(errorEl);
+                        if (!firstName || (!isAdmin && !lastName)) { errorEl.textContent = isAdmin ? 'Enter the first name.' : 'Enter the first name and the last name.'; show(errorEl); return; }
+                        if (/[<>]/.test(fullName)) { errorEl.textContent = "The name cannot contain '<' or '>'."; show(errorEl); return; }
                         if (!email || !/^\S+@\S+\.\S+$/.test(email)) { errorEl.textContent = 'Enter a valid email address.'; show(errorEl); return; }
                         if (!/^\+232\d{8}$/.test(phone)) { errorEl.textContent = 'Phone must be in format +232XXXXXXXX.'; show(errorEl); return; }
                         saveContactBtn.disabled = true; saveContactBtn.textContent = 'Saving...';
-                        adminApiRequest('/api/admin/users/' + user.id + '/contact', { method: 'PUT', body: { email: email, phone: phone } })
+                        adminApiRequest('/api/admin/users/' + user.id + '/contact', { method: 'PUT', body: { fullName: fullName, email: email, phone: phone } })
                             .then(function (updated) {
-                                showToast(updated.emailVerified ? 'Contact details updated.' : 'Contact updated. A verification code was sent to the new email.');
+                                showToast(updated.emailVerified ? 'Details updated.' : 'Details updated. A verification code was sent to the new email.');
                                 if (returnScreen === 'admin-management') loadAdminList(); else loadUsers();
                                 openUserDetail(updated, accountDetailReturnScreen);
                             })
                             .catch(function (e) { errorEl.textContent = e.message || 'Failed to update contact details.'; show(errorEl); })
-                            .finally(function () { saveContactBtn.disabled = false; saveContactBtn.textContent = 'Save email & phone'; });
+                            .finally(function () { saveContactBtn.disabled = false; saveContactBtn.textContent = 'Save name, email & phone'; });
                     });
                 }
 
@@ -8561,7 +8697,7 @@
                 selected.slice(0, 5).forEach(function (user) {
                     var chip = document.createElement('span');
                     chip.className = 'messaging-selection-chip';
-                    chip.textContent = user.fullName || user.username || 'Customer';
+                    chip.textContent = user.fullName || 'Customer';
                     preview.appendChild(chip);
                 });
                 if (selected.length > 5) {
@@ -8601,7 +8737,7 @@
                     info.className = 'messaging-user-info';
                     var name = document.createElement('div');
                     name.className = 'messaging-user-name';
-                    name.textContent = user.fullName || user.username || 'Customer';
+                    name.textContent = user.fullName || 'Customer';
                     var meta = document.createElement('div');
                     meta.className = 'messaging-user-meta';
                     meta.textContent = [user.email, user.phone, user.accountNumber ? 'Acc. ' + user.accountNumber : '']
@@ -8644,7 +8780,6 @@
                 if (!q) return messagingUsers.slice();
                 return messagingUsers.filter(function (user) {
                     return (user.fullName || '').toLowerCase().includes(q) ||
-                        (user.username || '').toLowerCase().includes(q) ||
                         (user.email || '').toLowerCase().includes(q) ||
                         (user.phone || '').toLowerCase().includes(q) ||
                         (user.accountNumber || '').toLowerCase().includes(q);
@@ -9118,7 +9253,7 @@
                         adminApiRequest('/api/admin/users')
                             .then(function (users) {
                                 var found = users.find(function (u) {
-                                    return u.email === query || u.phone === query || u.username === query || u.accountNumber === query;
+                                    return u.email === query || u.phone === query || u.accountNumber === query;
                                 });
                                 if (found) {
                                     showToast('User found: ' + found.fullName);

@@ -435,7 +435,7 @@ public class CrossBorderController {
     /** pawaPay needs a first and a last name, so the KYC name is split at its last word. */
     static String[] splitName(String full) {
         String n = full == null ? "" : full.trim().replaceAll("\\s+", " ");
-        int i = n.lastIndexOf(' ');
+        int i = n.indexOf(' ');
         if (i <= 0) throw new IllegalArgumentException("Your KYC name needs a first and a last name. Contact support.");
         return new String[]{n.substring(0, i), n.substring(i + 1)};
     }

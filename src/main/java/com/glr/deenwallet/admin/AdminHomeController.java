@@ -2,7 +2,6 @@ package com.glr.deenwallet.admin;
 
 import com.glr.deenwallet.kyc.KycStatus;
 import com.glr.deenwallet.kyc.KycSubmissionRepository;
-import com.glr.deenwallet.user.UserRepository;
 import com.glr.deenwallet.waec.WaecPinService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -29,14 +28,14 @@ public class AdminHomeController {
     private static final long CACHE_MS = 20_000;
 
     /** Home page figures. Volume and fee fields are SLE amounts, not minor units. */
-    public record Home(long totalUsers, long emailVerifiedUsers, long kycVerifiedUsers,
+    public record Home(long totalUsers, long totalAdmins, long emailVerifiedUsers, long kycVerifiedUsers,
                        long failedPayouts, long kycPending,
                        long waecAvailable, boolean waecOperational,
                        long todayTransactions, double todayVolumeSle,
                        long monthTransactions, double monthVolumeSle, double monthFeesSle,
                        long onlineNow) {
         Home withOnline(long n) {
-            return new Home(totalUsers, emailVerifiedUsers, kycVerifiedUsers, failedPayouts, kycPending,
+            return new Home(totalUsers, totalAdmins, emailVerifiedUsers, kycVerifiedUsers, failedPayouts, kycPending,
                     waecAvailable, waecOperational, todayTransactions, todayVolumeSle,
                     monthTransactions, monthVolumeSle, monthFeesSle, n);
         }
@@ -44,8 +43,6 @@ public class AdminHomeController {
 
     @PersistenceContext
     private EntityManager em;
-
-    private final UserRepository users;
     private final KycSubmissionRepository kycSubmissions;
     private final WaecPinService waecPins;
     private final com.glr.deenwallet.user.PresenceService presence;
@@ -53,10 +50,9 @@ public class AdminHomeController {
     private volatile Home cached;
     private volatile long cachedAt;
 
-    public AdminHomeController(UserRepository users, KycSubmissionRepository kycSubmissions, WaecPinService waecPins,
+    public AdminHomeController(KycSubmissionRepository kycSubmissions, WaecPinService waecPins,
                                com.glr.deenwallet.user.PresenceService presence) {
         this.presence = presence;
-        this.users = users;
         this.kycSubmissions = kycSubmissions;
         this.waecPins = waecPins;
     }
@@ -109,8 +105,9 @@ public class AdminHomeController {
         long monthFees = n(live[2]) + n(old[2]);
 
         return new Home(
-                n(em.createNativeQuery("SELECT COUNT(*) FROM users WHERE role <> 'DELETED'").getSingleResult()),
-                users.countByEmailVerifiedTrue(),
+                n(em.createNativeQuery("SELECT COUNT(*) FROM users WHERE role = 'USER'").getSingleResult()),
+                n(em.createNativeQuery("SELECT COUNT(*) FROM users WHERE role IN ('ADMIN','SUPER_ADMIN')").getSingleResult()),
+                n(em.createNativeQuery("SELECT COUNT(*) FROM users WHERE role = 'USER' AND email_verified = TRUE").getSingleResult()),
                 kycSubmissions.countByStatus(KycStatus.APPROVED),
                 failedPayouts,
                 kycSubmissions.countByStatus(KycStatus.PENDING),

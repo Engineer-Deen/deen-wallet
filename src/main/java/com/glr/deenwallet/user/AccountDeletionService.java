@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
 /**
- * Deletes an account the safe way. The person disappears (name, email, phone, username, sign-in, devices, saved
+ * Deletes an account the safe way. The person disappears (name, email, phone, sign-in, devices, saved
  * recipients, notifications are removed or blanked and the account can never sign in again), but the money records stay:
  * transactions and KYC records are kept for the books, now shown as "Deleted account".
  * The email address and phone number become free to register again.
@@ -82,7 +82,6 @@ public class AccountDeletionService {
         // Unique placeholders keep the unique phone and email columns valid and free the real values for reuse.
         String tag = id.toString().replace("-", "").substring(0, 12);
         u.setFullName("Deleted account");
-        u.setUsername("deleted_" + tag);
         u.setPhone("del-" + tag);
         u.setEmail("deleted-" + tag + "@deleted.invalid");
         u.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));

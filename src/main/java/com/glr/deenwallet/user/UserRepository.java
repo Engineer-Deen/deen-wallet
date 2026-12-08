@@ -37,11 +37,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     Optional<User> findByUsernameAndRoleIn(String username, java.util.Collection<String> roles);
 
-    /** A customer username only competes with other customers; an admin or super admin username only with other admins. */
-    default Optional<User> findByUsernameInGroupOf(String username, String role) {
-        return "USER".equals(role)
-                ? findByUsernameAndRole(username, "USER")
-                : findByUsernameAndRoleIn(username, java.util.List.of("ADMIN", "SUPER_ADMIN"));
+    /** Only admins and super admins have a username, and it must be unique among them. */
+    default Optional<User> findAdminByUsername(String username) {
+        return findByUsernameAndRoleIn(username, java.util.List.of("ADMIN", "SUPER_ADMIN"));
     }
 
     Optional<User> findByPhone(String phone);
@@ -54,8 +52,6 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByEmail(String email);
 
-    boolean existsByUsername(String username);
-
     boolean existsByPhone(String phone);
 
     boolean existsByAccountNumber(String accountNumber);
@@ -65,8 +61,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     /** Role filter and paging are done in SQL (uses idx_users_role_created_at). */
     List<User> findByRole(String role, Pageable pageable);
 
-    /** Admin Users search: customers whose name, username, email, phone or account number contains the text (q is already lower-case; locate() has no wildcard characters, so _ and % in an email are matched as typed). */
-    @Query("select u from User u where u.role = 'USER' and (locate(:q, lower(u.fullName)) > 0 or locate(:q, lower(u.username)) > 0 "
+    /** Admin Users search: customers whose name, email, phone or account number contains the text (q is already lower-case; locate() has no wildcard characters, so _ and % in an email are matched as typed). */
+    @Query("select u from User u where u.role = 'USER' and (locate(:q, lower(u.fullName)) > 0 "
             + "or locate(:q, lower(u.email)) > 0 or locate(:q, u.phone) > 0 or locate(:q, u.accountNumber) > 0)")
     List<User> searchCustomers(@Param("q") String q, Pageable pageable);
 

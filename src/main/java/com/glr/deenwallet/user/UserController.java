@@ -29,27 +29,6 @@ public class UserController {
         return ResponseEntity.ok(toResponse(u));
     }
 
-    @PutMapping("/me/profile")
-    public ResponseEntity<UserProfileResponse> updateProfile(
-            @Valid @RequestBody UserProfileUpdateRequest request
-    ) {
-        User user = current();
-        String username = request.username().trim();
-
-        repo.findByUsernameInGroupOf(username, user.getRole()).ifPresent(existing -> {
-            if (!existing.getId().equals(user.getId())) {
-                throw new IllegalArgumentException("Username already taken");
-            }
-        });
-
-        user.setFullName(request.fullName().trim());
-        user.setUsername(username);
-        repo.save(user);
-
-        log.info("Profile updated for user {}", user.getId());
-        return ResponseEntity.ok(toResponse(user));
-    }
-
     /** Changes the transaction PIN. The current PIN is required. */
     @PostMapping("/me/pin")
     public ResponseEntity<Void> setPin(@Valid @RequestBody SetPinRequest request) {
@@ -83,7 +62,6 @@ public class UserController {
         return new UserProfileResponse(
                 u.getFullName(),
                 u.getFirstName(),
-                u.getUsername(),
                 u.getPhone(),
                 u.getEmail(),
                 u.getAccountNumber(),

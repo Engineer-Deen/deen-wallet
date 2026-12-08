@@ -459,6 +459,11 @@ public class CryptoWithdrawService {
         }
     }
 
+    /** Closes a withdrawal that the customer's account could not fund: nothing was sent to its address. */
+    void abandon(UUID id, String reason) {
+        setFailed(id, reason);
+    }
+
     private void setFailed(UUID id, String reason) {
         tx.executeWithoutResult(st -> em.createNativeQuery(
                 "UPDATE crypto_withdrawals SET status = 'FAILED', failure_reason = :f, completed_at = now(), updated_at = now() WHERE id = :id AND status IN ('CREATED','PENDING')")

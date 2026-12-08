@@ -13,7 +13,7 @@ import java.util.UUID;
 public class User {
     @Id @GeneratedValue private UUID id;
     @Column(name="full_name", nullable=false) private String fullName;
-    @Column(nullable=false) private String username;
+    @Column private String username;   // admins and super admins only; customers have none
     @Column(nullable=false, unique=true) private String phone;
     @Column(nullable=false, unique=true) private String email;
     @Column(name="active", nullable=false) private boolean active;

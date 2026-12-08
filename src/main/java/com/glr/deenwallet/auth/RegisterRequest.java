@@ -17,11 +17,6 @@ public class RegisterRequest {
     @Pattern(regexp = "^[^<>]*$", message = "Full name cannot contain '<' or '>'")
     private String fullName;
 
-    @NotBlank(message = "Username is required")
-    @Size(max = 40, message = "Username must be at most 40 characters")
-    @Pattern(regexp = "^[^<>]*$", message = "Username cannot contain '<' or '>'")
-    private String username;
-
     @NotBlank(message = "Phone number is required")
     @Pattern(regexp = "^\\+232\\d{8}$", message = "Phone must be in format +232XXXXXXXX")
     private String phone;

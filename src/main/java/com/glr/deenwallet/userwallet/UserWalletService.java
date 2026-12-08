@@ -571,7 +571,7 @@ public class UserWalletService {
 
     public record Transferred(long amountMinor, String toName, long balanceMinor) { }
 
-    /** "Mohamed K." - enough to recognise the person, not enough to reveal the full name to a stranger. */
+    /** "Mohamed K." - used in what the RECEIVER sees about the sender, so the full name of a sender is not shown to a stranger. */
     private static String shortName(User u) {
         String full = u.getFullName() == null ? "" : u.getFullName().trim();
         if (full.isEmpty()) return "DeenWallet customer";
@@ -579,8 +579,21 @@ public class UserWalletService {
         return p.length == 1 ? p[0] : p[0] + " " + Character.toUpperCase(p[p.length - 1].charAt(0)) + ".";
     }
 
+    /** The full name, shown to the person who is sending money so they know exactly who receives it. */
+    private static String fullName(User u) {
+        String full = u.getFullName() == null ? "" : u.getFullName().trim().replaceAll("\\s+", " ");
+        return full.isEmpty() ? "DeenWallet customer" : full;
+    }
+
     /** Finds the receiving customer by phone (+232, with or without the code) or by the 9-digit account number. */
     private User findTransferRecipient(UUID senderId, String to) {
+        User u = findCustomerByNumber(to);
+        if (u.getId().equals(senderId)) throw new IllegalArgumentException("You cannot send money to yourself.");
+        return u;
+    }
+
+    /** The customer a phone number or 9-digit account number belongs to (active, unlocked, email verified); throws when there is none. */
+    public User findCustomerByNumber(String to) {
         String q = to == null ? "" : to.replaceAll("[\\s-]", "");
         Optional<User> found;
         // Customers are used to writing their number with a leading 0 (076123456). Account numbers never start with 0,
@@ -597,7 +610,6 @@ public class UserWalletService {
         }
         User u = found.filter(x -> "USER".equals(x.getRole()) && x.isActive() && !x.isLocked() && x.isEmailVerified())
                 .orElseThrow(() -> new IllegalArgumentException("We could not find a DeenWallet account with that number."));
-        if (u.getId().equals(senderId)) throw new IllegalArgumentException("You cannot send money to yourself.");
         return u;
     }
 
@@ -610,10 +622,10 @@ public class UserWalletService {
         if (!s.isEmailVerified()) throw new IllegalStateException("Please verify your email first.");
     }
 
-    /** Shows who the number belongs to (first name and last initial) before the customer sends. */
+    /** Shows who the number belongs to (full name) before the customer sends. */
     public TransferTarget lookupTransferRecipient(UUID senderId, String to) {
         requireCanSend(senderId);
-        return new TransferTarget(shortName(findTransferRecipient(senderId, to)));
+        return new TransferTarget(fullName(findTransferRecipient(senderId, to)));
     }
 
     /**
@@ -645,7 +657,7 @@ public class UserWalletService {
                 if (wallets.debit(senderId, minor) != 1) throw new IllegalArgumentException(low);   // rolls the credit back too
             }
             entries.save(WalletEntry.builder().id(UUID.randomUUID()).userId(senderId).kind(TRANSFER_OUT).status(COMPLETED).method("DEEN")
-                    .amountMinor(minor).feeMinor(0L).reference("dt-out-" + transferId).note(clip("To " + shortName(rcpt) + suffix)).completedAt(now).build());
+                    .amountMinor(minor).feeMinor(0L).reference("dt-out-" + transferId).note(clip("To " + fullName(rcpt) + suffix)).completedAt(now).build());
             entries.save(WalletEntry.builder().id(UUID.randomUUID()).userId(rid).kind(TRANSFER_IN).status(COMPLETED).method("DEEN")
                     .amountMinor(minor).feeMinor(0L).reference("dt-in-" + transferId).note(clip("From " + shortName(sender) + suffix)).completedAt(now).build());
             return wallets.findById(senderId).map(UserWallet::getBalanceMinor).orElse(0L);
@@ -654,20 +666,52 @@ public class UserWalletService {
 
         String amt = BigDecimal.valueOf(minor, 2).toPlainString();
         try {
-            String outMsg = "You sent SLE " + amt + " to " + shortName(rcpt) + " - no fee.";
-            notifications.create(senderId, "WALLET_SPEND", "DEBIT - Sent to " + shortName(rcpt), outMsg, null, null);
-            push.sendToUser(senderId, "DEBIT - Sent to " + shortName(rcpt), outMsg, Map.of("type", "WALLET_SPEND"));
+            String outMsg = "You sent SLE " + amt + " to " + fullName(rcpt) + " - no fee.";
+            notifications.create(senderId, "WALLET_SPEND", "DEBIT - Sent to " + fullName(rcpt), outMsg, null, null);
+            push.sendToUser(senderId, "DEBIT - Sent to " + fullName(rcpt), outMsg, Map.of("type", "WALLET_SPEND"));
             String inMsg = shortName(sender) + " sent you SLE " + amt + " on DeenWallet Transfer.";
             notifications.create(rid, "WALLET_TOPUP", "CREDIT - Money received", inMsg, null, null);
             push.sendToUser(rid, "CREDIT - Money received", inMsg, Map.of("type", "WALLET_TOPUP"));
         } catch (RuntimeException ex) {
             log.warn("Could not notify about DeenWallet transfer {}: {}", transferId, ex.toString());
         }
-        emailActivity(senderId, "DEBIT: Money sent to " + shortName(rcpt), "DEBIT - Money sent",
-                "You sent money to another DeenWallet customer. There was no fee.", minor, "To " + shortName(rcpt) + suffix);
+        emailActivity(senderId, "DEBIT: Money sent to " + fullName(rcpt), "DEBIT - Money sent",
+                "You sent money to another DeenWallet customer. There was no fee.", minor, "To " + fullName(rcpt) + suffix);
         emailActivity(rid, "CREDIT: Money received on DeenWallet", "CREDIT - Money received",
                 shortName(sender) + " sent you money.", minor, "From " + shortName(sender) + suffix);
-        return new Transferred(minor, shortName(rcpt), balance == null ? 0L : balance);
+        return new Transferred(minor, fullName(rcpt), balance == null ? 0L : balance);
+    }
+
+    /**
+     * Adds money an admin sent (Wallet screen, Send to customer), once per transfer. MUST run inside the caller's transaction, so the credit
+     * and the transfer's COMPLETED mark commit together. Returns false when it was already credited.
+     */
+    public boolean creditFromAdmin(UUID userId, UUID transferId, long amountMinor, String note) {
+        if (amountMinor <= 0) throw new IllegalArgumentException("Nothing to add.");
+        final String ref = "ac-" + transferId;
+        if (entries.findByReference(ref).isPresent()) return false;
+        wallets.ensure(userId);
+        wallets.credit(userId, amountMinor);
+        String text = "From DeenWallet Transfer" + (note == null || note.isBlank() ? "" : " - " + note.trim());
+        entries.save(WalletEntry.builder().id(UUID.randomUUID()).userId(userId).kind(TRANSFER_IN).status(COMPLETED).method("ADMIN")
+                .amountMinor(amountMinor).feeMinor(0L).reference(ref).note(clip(text)).completedAt(Instant.now()).build());
+        return true;
+    }
+
+    /** Tells the customer (in-app, push and email) that money was added by DeenWallet Transfer. Call it AFTER the credit has committed. Never throws. */
+    public void notifyFromAdmin(UUID userId, long amountMinor, String note) {
+        String amt = BigDecimal.valueOf(amountMinor, 2).toPlainString();
+        String extra = note == null || note.isBlank() ? "" : " Note: " + note.trim();
+        try {
+            String msg = "SLE " + amt + " was added to your DeenWallet balance by DeenWallet Transfer." + extra;
+            notifications.create(userId, "WALLET_TOPUP", "CREDIT - Money received", msg, null, null);
+            push.sendToUser(userId, "CREDIT - Money received", msg, Map.of("type", "WALLET_TOPUP"));
+        } catch (RuntimeException ex) {
+            log.warn("Could not notify about the money added by an admin to {}: {}", userId, ex.toString());
+        }
+        emailActivity(userId, "CREDIT: Money received on DeenWallet", "CREDIT - Money received",
+                "DeenWallet Transfer added money to your balance. There was no fee.", amountMinor,
+                "From DeenWallet Transfer" + (note == null || note.isBlank() ? "" : " - " + note.trim()));
     }
 
     // Catching up (missed webhooks)

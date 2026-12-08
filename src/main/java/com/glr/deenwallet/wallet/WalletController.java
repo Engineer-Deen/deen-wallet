@@ -31,6 +31,8 @@ public class WalletController {
 
     public record WithdrawRequest(String method, String providerId, String destination, BigDecimal amount, String pin, Boolean save, String account) { }
 
+    public record CustomerSendRequest(String to, BigDecimal amount, String note, String pin, String requestId) { }
+
     public record SavedRequest(String method, String providerId, String destination) { }
 
     public record AccountMoveRequest(String from, BigDecimal amount, String pin) { }
@@ -89,6 +91,18 @@ public class WalletController {
         User me = admin();
         requireSuper(me);
         return ResponseEntity.ok(wallet.transfer(me, r.adminId(), r.amount(), r.note(), r.pin()));
+    }
+
+    /** Any admin: who a phone number or account number belongs to, before sending. */
+    @GetMapping("/customer-lookup")
+    public ResponseEntity<WalletService.CustomerTarget> customerLookup(@RequestParam String to) {
+        return ResponseEntity.ok(wallet.lookupCustomer(admin(), to));
+    }
+
+    /** Any admin: send money (free) to a DeenWallet customer's balance. */
+    @PostMapping("/customer-send")
+    public ResponseEntity<WalletService.Summary> customerSend(@RequestBody CustomerSendRequest r) {
+        return ResponseEntity.ok(wallet.sendToCustomer(admin(), r.to(), r.amount(), r.note(), r.pin(), r.requestId()));
     }
 
     @PostMapping("/withdraw")

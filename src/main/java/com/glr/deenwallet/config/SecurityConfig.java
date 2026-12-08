@@ -120,6 +120,7 @@ public class SecurityConfig {
                                 "/api/admin/auth/**",
                                 "/api/v1/webhooks/monime",
                                 "/api/v1/webhooks/honeycoin",
+                                "/api/v1/webhooks/honeycoin-wallet/**",
                                 "/api/v1/webhooks/pawapay/**",
                                 "/api/errors",
                                 "/api/app/version",

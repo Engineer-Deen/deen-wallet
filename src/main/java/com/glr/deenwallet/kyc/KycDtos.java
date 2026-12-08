@@ -17,7 +17,7 @@ public final class KycDtos {
     public record DocumentOption(String code, String label, boolean needsBackPhoto, boolean needsExpiryDate) { }
 
     /** The details saved so far in a draft (so the customer can resume where they stopped). */
-    public record DraftDetails(String documentType, String fullNameOnDocument, String documentNumber,
+    public record DraftDetails(String documentType, String documentNumber,
                                String dateOfBirth, String documentExpiryDate,
                                String nationality, String addressLine, String city, String postalCode) { }
 
@@ -41,7 +41,7 @@ public final class KycDtos {
             long verifiedDailyLimitMinor,
             List<DocumentOption> documentTypes) { }
 
-    public record DraftRequest(String documentType, String fullNameOnDocument, String documentNumber,
+    public record DraftRequest(String documentType, String documentNumber,
                                String dateOfBirth, String documentExpiryDate,
                                String nationality, String addressLine, String city, String postalCode) { }
 
@@ -57,7 +57,7 @@ public final class KycDtos {
 
     public record AdminSummary(long pending, long approved, long rejected) { }
 
-    public record AdminCustomer(String id, String fullName, String username, String email, String phone,
+    public record AdminCustomer(String id, String fullName, String email, String phone,
                                 String accountNumber, boolean emailVerified, boolean active, boolean locked,
                                 Instant joinedAt) { }
 

@@ -2381,6 +2381,38 @@
         .pl-seg { display:flex; background:#EAF1F3; border-radius:14px; padding:4px; gap:4px; }
         .pl-seg button { flex:1; border:0; background:transparent; border-radius:11px; padding:10px 6px; font:inherit; font-size:13px; font-weight:700; color:var(--muted); cursor:pointer; }
         .cx-coins { display:flex; gap:10px; }
+        .cxa-card { display:flex; align-items:center; gap:12px; width:100%; margin-top:12px; padding:18px 16px; min-height:112px; border-radius:22px; border:0; background:linear-gradient(135deg,#4A9FB0 0%,#7CC3D3 55%,#A0D9EA 100%); color:#fff; font:inherit; text-align:left; cursor:pointer; box-shadow:0 8px 20px rgba(74,159,176,.28); }
+        .cxa-card:active { transform:scale(.99); }
+        .cxa-card .cx-coin-ico { background:#fff; }
+        .cxa-card .cxa-mid { flex:1; min-width:0; }
+        .cxa-card .cxa-mid b { display:block; font-size:16px; }
+        .cxa-card .cxa-mid small { opacity:.9; font-size:12px; }
+        .cxa-card .cxa-bal { font-weight:800; font-size:20px; white-space:nowrap; }
+        .cxa-addcard { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; width:100%; margin-top:12px; min-height:150px; border-radius:22px; border:0; background:linear-gradient(135deg,#4A9FB0 0%,#7CC3D3 55%,#A0D9EA 100%); color:#fff; font:inherit; cursor:pointer; box-shadow:0 8px 20px rgba(74,159,176,.28); }
+        .cxa-addcard:active { transform:scale(.99); }
+        .cxa-addplus { width:56px; height:56px; border-radius:50%; background:#fff; color:#2F8596; font-size:34px; line-height:56px; text-align:center; font-weight:300; }
+        .cxa-addtxt { font-size:17px; font-weight:700; }
+        .cxn-pick { display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:18px; background:#F7F7F7; }
+        .cxn-sel { flex:1; border:0; background:transparent; font:inherit; font-size:20px; font-weight:800; color:var(--text); outline:none; appearance:none; -webkit-appearance:none; }
+        .cxa-nets { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+        .cxa-nets button { border:1.5px solid #DCE7EA; background:#fff; border-radius:999px; padding:8px 14px; font:inherit; font-size:12px; font-weight:700; color:var(--muted); cursor:pointer; }
+        .cxa-nets button.on { border-color:var(--primary); background:#F1F8FA; color:var(--primary); }
+        .cxa-nets button:disabled { opacity:.45; cursor:default; }
+        .cxa-amtrow { display:flex; gap:8px; }
+        .cxa-amtrow .pl-inp { flex:1; min-width:0; }
+        .cxa-amtrow .btn-outline { padding:0 18px; }
+        .cxa-fail { text-decoration:line-through; opacity:.6; }
+        .cxa-bigbal { text-align:center; margin:14px 0 6px; }
+        .cxa-bigbal b { display:block; font-size:32px; letter-spacing:-.5px; }
+        .cxa-bigbal small { color:var(--muted); font-size:12px; }
+        .cxa-actions { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:14px 0; }
+        .cxa-actions button { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 4px; border-radius:16px; border:1px solid var(--border); background:#fff; font:inherit; font-size:12px; font-weight:700; color:var(--primary); cursor:pointer; }
+        .cxa-actions button[aria-pressed="true"] { background:#F1F8FA; border-color:var(--primary); }
+        .cxa-actions svg { width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+        .cxa-qr { width:200px; max-width:70%; margin:10px auto; background:#fff; padding:8px; border-radius:12px; }
+        .cxa-qr svg { width:100%; height:auto; display:block; }
+        .cxa-hist { display:flex; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px solid var(--border); font-size:13px; }
+        .cxa-hist small { display:block; color:var(--muted); font-size:11px; }
         .cx-coins button { flex:1; display:flex; align-items:center; gap:10px; border:1.5px solid #DCE7EA; background:#fff; border-radius:14px; padding:10px 12px; font:inherit; color:var(--muted); cursor:pointer; text-align:left; }
         .cx-coins button.on { border-color:var(--primary); background:#F1F8FA; color:var(--primary); box-shadow:0 2px 8px rgba(18,36,43,.08); }
         .cx-coin-ico { width:38px; height:38px; flex:0 0 38px; border-radius:50%; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#EAF1F3; }
@@ -2505,7 +2537,6 @@
         .profile-edit-card label,.pin-security-card label { display:block; margin:0 0 6px; font-size:12px; font-weight:700; color:var(--text); }
         .profile-edit-card label:not(:first-child) { margin-top:14px; }
         .profile-edit-card .text-input { width:100%; }
-        .profile-save-btn { margin-top:14px; }
         .profile-admin-note { margin:11px 0 0; font-size:11px; line-height:1.5; color:var(--muted); }
         .profile-security-card { display:flex; align-items:center; gap:12px; padding:15px; }
         .security-icon,.security-hero-icon { width:44px; height:44px; border-radius:14px; background:#EAF6F8; color:var(--primary); display:flex; align-items:center; justify-content:center; flex:0 0 44px; font-size:20px; }
@@ -3030,7 +3061,6 @@
         #screen-profile .pf-field label { position:absolute; left:16px; top:10px; margin:0; font-size:12px; font-weight:500; color:#9db5bc; pointer-events:none; }
         #screen-profile .pf-field .text-input { margin:0; height:64px; padding:26px 16px 8px; border-radius:16px; background:#0a2230; border:1px solid #1c3a48; color:#fff; font-size:16px; font-weight:800; box-sizing:border-box; }
         #screen-profile .pf-field .text-input:focus { border-color:#2e9fb0; }
-        #screen-profile .profile-save-btn { width:100%; margin-top:16px; height:56px; border-radius:999px; font-size:16.5px; font-weight:800; background:linear-gradient(135deg,#2098ae 0%,#117086 100%); }
         #screen-profile .profile-info-note { display:flex; align-items:flex-start; gap:8px; margin:14px 2px 0; font-size:12.5px; color:#9db5bc; }
         #screen-profile .profile-info-note svg { width:16px; height:16px; flex:0 0 16px; margin-top:1px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
         #screen-profile .danger-card { margin-top:26px; padding:18px 16px 16px; border-radius:22px; background:#1b1a22; border:1px solid #5a2a33; }
@@ -4165,27 +4195,13 @@
                 <p>Your registered DeenWallet Transfer details.</p>
             </div>
             <div class="profile-info-card">
-                <div class="profile-info-row"><div><span>Username</span><strong id="profile-username">—</strong></div><span class="profile-row-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg></span></div>
+                <div class="profile-info-row"><div><span>Name</span><strong id="profile-name-text">—</strong></div><span class="profile-row-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span></div>
                 <div class="profile-info-row"><div><span>Phone number</span><strong id="profile-phone">—</strong></div><span class="profile-row-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></span></div>
                 <div class="profile-info-row"><div><span>Email address</span><strong id="profile-email-text">—</strong></div><span class="profile-row-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg></span></div>
             </div>
 
-            <div class="profile-section-heading">
-                <h2>Profile details</h2>
-            </div>
             <div class="profile-edit-card">
-                <div class="pf-field">
-                    <label for="profile-full-name">Full name</label>
-                    <input class="text-input" id="profile-full-name" type="text" maxlength="120" autocomplete="name" />
-                </div>
-                <div class="pf-field">
-                    <label for="profile-username-edit">Username</label>
-                    <input class="text-input" id="profile-username-edit" type="text" maxlength="50" autocomplete="username" />
-                </div>
-                <button class="btn-primary profile-save-btn" id="profile-save-btn">Save profile</button>
-                <div id="profile-save-error" class="pin-error hidden"></div>
-                <div id="profile-save-success" class="pin-success hidden">Profile updated successfully</div>
-                <p class="profile-admin-note profile-info-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Email and phone number can only be changed by an administrator.</span></p>
+                <p class="profile-admin-note profile-info-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Your name, email and phone number can only be changed by an administrator.</span></p>
             </div>
 
             <div class="profile-edit-card danger-card" id="delete-account-card">
@@ -4427,7 +4443,7 @@
                 <p>This Privacy Policy explains how DeenWallet Transfer handles information provided when you register, authenticate, verify your identity, use wallet features, contact support, or complete transactions.</p>
 
                 <h2>1. Information We Collect</h2>
-                <p>Depending on the features you use, we may collect your name, username, phone number, email address, account number, authentication and security information, transaction details, saved recipient details, notification settings, the devices and sessions you sign in with, and technical records needed to operate and secure the service. If you choose to verify your identity we also collect the identity information described in section 3.</p>
+                <p>Depending on the features you use, we may collect your name, phone number, email address, account number, authentication and security information, transaction details, saved recipient details, notification settings, the devices and sessions you sign in with, and technical records needed to operate and secure the service. If you choose to verify your identity we also collect the identity information described in section 3.</p>
 
                 <h2>2. Why We Use Information</h2>
                 <p>We use information to create and maintain accounts, verify identity and contact details, apply the correct daily limits, authenticate users, process transactions, calculate applicable charges, send receipts and service notices, provide support, prevent fraud and unauthorized access, troubleshoot technical problems, maintain security logs, meet legal obligations, and improve the reliability of DeenWallet Transfer.</p>
@@ -4936,6 +4952,15 @@
                     <p class="greeting-sub">Choose what you want to do with USDT or USDC.</p>
                 </div>
             </div>
+            <div id="cxa-sec" class="hidden">
+                <div class="section-label">Your crypto accounts</div>
+                <div id="cxa-list"></div>
+                <div id="cxa-kyc" class="pl-fee hidden">Verify your identity first to open a crypto account. <a href="#" id="cxa-kyc-go" style="font-weight:700;">Verify now</a></div>
+                <button type="button" class="cxa-addcard hidden" id="cxa-add" aria-label="Create virtual account">
+                    <span class="cxa-addplus" aria-hidden="true">+</span>
+                    <span class="cxa-addtxt">Create virtual account</span>
+                </button>
+            </div>
             <button type="button" class="service-card" id="cxh-send">
                 <div class="service-card-icon ic-crypto" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg></div>
                 <div class="service-card-content">
@@ -4952,6 +4977,110 @@
                 </div>
                 <span class="service-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
             </button>
+        </div>
+    </div>
+
+    <!-- CRYPTO VIRTUAL ACCOUNT SCREEN (USDT or USDC) -->
+    <div class="screen" id="screen-cryptoacct">
+        <div class="scroll">
+            <button class="ussd-back" id="cxa-back" style="padding-left:0;">&#8592; Back</button>
+            <div class="subscreen-heading">
+                <div class="subscreen-heading-icon" aria-hidden="true">&#8383;</div>
+                <div class="subscreen-heading-copy">
+                    <h1 class="greeting-title" id="cxa-title">USDT account</h1>
+                    <p class="greeting-sub" id="cxa-sub"></p>
+                </div>
+            </div>
+            <div class="cxa-bigbal"><b id="cxa-bal">0.00</b><small id="cxa-bal-u">USDT</small></div>
+            <div class="cxa-actions" id="cxa-actions">
+                <button type="button" data-act="send"><svg viewBox="0 0 24 24"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>Send</button>
+                <button type="button" data-act="withdraw"><svg viewBox="0 0 24 24"><path d="M12 4v12"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>Withdraw</button>
+                <button type="button" data-act="deposit" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M12 20V8"/><path d="M7 13l5-5 5 5"/><path d="M5 4h14"/></svg>Deposit</button>
+                <button type="button" data-act="scan"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3"/><path d="M16 4h3a1 1 0 011 1v3"/><path d="M20 16v3a1 1 0 01-1 1h-3"/><path d="M8 20H5a1 1 0 01-1-1v-3"/><path d="M4 12h16"/></svg>Scan Pay</button>
+            </div>
+            <div id="cxa-scan" class="hidden">
+                <div class="pl-fee">Scan the QR code of a crypto wallet to pay it. The code must show a wallet address, for example the Receive screen of Binance, Trust Wallet or MetaMask. Merchant payment codes, such as Binance Pay, cannot be paid from here.</div>
+                <button type="button" class="btn-fill" id="cxa-scan-go" style="width:100%;margin-top:14px;padding:14px;font-size:15px;">Open camera</button>
+                <button type="button" class="btn-outline" id="cxa-scan-pick" style="width:100%;margin-top:8px;padding:12px;">Choose a photo of the QR code</button>
+                <input type="file" id="cxa-scan-file" accept="image/*" class="hidden" />
+                <div id="cxa-scan-err" class="inline-error hidden"><span><i class="ic ic-warn" aria-hidden="true"></i></span><span id="cxa-scan-err-text"></span></div>
+            </div>
+            <div id="cxa-dep">
+                <div class="section-label">Network</div>
+                <div class="cxa-nets" id="cxa-nets" role="tablist" aria-label="Network"></div>
+                <div id="cxa-noaddr" class="hidden">
+                    <div class="pl-fee" id="cxa-noaddr-t"></div>
+                    <div id="cxa-addr-error" class="inline-error hidden"><span><i class="ic ic-warn" aria-hidden="true"></i></span><span id="cxa-addr-error-text"></span></div>
+                    <button type="button" class="btn-fill" id="cxa-getaddr" style="width:100%;margin-top:12px;padding:14px;font-size:15px;">Get my address</button>
+                </div>
+                <div id="cxa-have">
+                    <div class="pl-fee" id="cxa-warn"></div>
+                    <div class="cxa-qr hidden" id="cxa-qr"></div>
+                    <div class="cxa-addr" id="cxa-addr"></div>
+                    <button type="button" class="btn-outline" id="cxa-copy" style="width:100%;padding:12px;">Copy address</button>
+                </div>
+            </div>
+            <div id="cxa-send" class="hidden">
+                <div id="cxs-note" class="pl-fee hidden"></div>
+                <div class="section-label">Network</div>
+                <div class="cxa-nets" id="cxs-nets" role="tablist" aria-label="Network"></div>
+                <div id="cxs-none" class="pl-fee hidden">You have no balance to send yet. Deposit first.</div>
+                <div class="pl-help" id="cxs-avail"></div>
+                <div class="section-label">Send to this wallet address</div>
+                <input class="pl-inp" id="cxs-to" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Wallet address" />
+                <div class="section-label">Amount</div>
+                <div class="cxa-amtrow"><input class="pl-inp" id="cxs-amt" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" /><button type="button" class="btn-outline" id="cxs-max">Max</button></div>
+                <div class="pl-help" id="cxs-limits"></div>
+                <div id="cxs-err" class="inline-error hidden"><span><i class="ic ic-warn" aria-hidden="true"></i></span><span id="cxs-err-text"></span></div>
+                <button type="button" class="btn-fill" id="cxs-next" style="width:100%;margin-top:16px;padding:14px;font-size:15px;">Review</button>
+            </div>
+            <div id="cxa-wd" class="hidden">
+                <div id="cxw-off" class="pl-empty hidden"><b>Not available</b>Withdrawing to mobile money is not available right now.</div>
+                <div id="cxw-form">
+                    <div class="section-label">Network</div>
+                    <div class="cxa-nets" id="cxw-nets" role="tablist" aria-label="Network"></div>
+                    <div id="cxw-none" class="pl-fee hidden">You have no balance on a network that supports mobile money withdrawals. Deposit first.</div>
+                    <div class="pl-help" id="cxw-avail"></div>
+                    <div class="section-label">Amount to withdraw</div>
+                    <div class="cxa-amtrow"><input class="pl-inp" id="cxw-amt" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" /><button type="button" class="btn-outline" id="cxw-max">Max</button></div>
+                    <div class="pl-help" id="cxw-quote"></div>
+                    <div class="section-label">Receive the money with</div>
+                    <div class="pl-seg" id="cxw-op"></div>
+                    <div class="section-label">Number that receives the money</div>
+                    <div class="cx-phone"><span>+232</span><input class="pl-inp" id="cxw-phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="76 123456" /></div>
+                    <div class="pl-help">It must be registered in your own name.</div>
+                    <div id="cxw-err" class="inline-error hidden"><span><i class="ic ic-warn" aria-hidden="true"></i></span><span id="cxw-err-text"></span></div>
+                    <button type="button" class="btn-fill" id="cxw-next" style="width:100%;margin-top:16px;padding:14px;font-size:15px;">Review</button>
+                </div>
+            </div>
+            <div id="cxa-rev" class="hidden">
+                <div class="section-label">Check before you confirm</div>
+                <div id="cxa-rev-lines"></div>
+                <div class="pl-fee" id="cxa-rev-warn"></div>
+                <div class="section-label">Your PIN</div>
+                <input class="pl-inp" id="cxa-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="PIN" />
+                <div id="cxa-rev-err" class="inline-error hidden"><span><i class="ic ic-warn" aria-hidden="true"></i></span><span id="cxa-rev-err-text"></span></div>
+                <button type="button" class="btn-fill" id="cxa-rev-go" style="width:100%;margin-top:16px;padding:14px;font-size:15px;">Confirm</button>
+                <button type="button" class="btn-outline" id="cxa-rev-back" style="width:100%;margin-top:8px;padding:12px;">Back</button>
+            </div>
+            <div id="cxa-res" class="hidden">
+                <div class="pl-fee" id="cxa-res-box"></div>
+                <button type="button" class="btn-fill" id="cxa-res-done" style="width:100%;margin-top:16px;padding:14px;font-size:15px;">Done</button>
+            </div>
+            <div class="section-label" style="margin-top:18px;">Recent activity</div>
+            <div id="cxa-hist"></div>
+        </div>
+    </div>
+
+    <!-- CREATE CRYPTO VIRTUAL ACCOUNT: choose the coin -->
+    <div class="screen" id="screen-cryptonew">
+        <div class="scroll">
+            <button class="ussd-back" id="cxn-back" style="padding-left:0;">&#8592; Back</button>
+            <h1 class="greeting-title" style="margin-top:14px;">Select currency</h1>
+            <p class="greeting-sub" style="margin-bottom:18px;">You can open one virtual account for each coin: USDT and USDC. You can receive on several networks inside each account.</p>
+            <div class="cxn-pick"><span id="cxn-ico"></span><select id="cxn-sel" class="cxn-sel" aria-label="Currency"></select></div>
+            <div id="cxn-error" class="inline-error hidden"><span><i class="ic ic-warn" aria-hidden="true"></i></span><span id="cxn-error-text"></span></div>
+            <button type="button" class="btn-fill" id="cxn-go" style="width:100%;margin-top:22px;padding:15px;font-size:15px;border-radius:999px;">Create account</button>
         </div>
     </div>
 
@@ -6889,11 +7018,6 @@
         // ELEMENTS - PROFILE
         const profileBackBtn = document.getElementById('profile-back-btn');
         const profilePinDisplay = document.getElementById('profile-pin-display');
-        const profileSaveBtn = document.getElementById('profile-save-btn');
-        const profileFullNameInput = document.getElementById('profile-full-name');
-        const profileUsernameEdit = document.getElementById('profile-username-edit');
-        const profileSaveError = document.getElementById('profile-save-error');
-        const profileSaveSuccess = document.getElementById('profile-save-success');
         const newPinInput = document.getElementById('new-pin-input');
         const confirmPinInput = document.getElementById('confirm-pin-input');
         const updatePinBtn = document.getElementById('update-pin-btn');
@@ -7933,7 +8057,7 @@
             const d = kycState.data;
             const dr = d && d.draft ? d.draft : {};
             kycState.form = {
-                documentType: dr.documentType || '', fullNameOnDocument: dr.fullNameOnDocument || '', documentNumber: dr.documentNumber || '',
+                documentType: dr.documentType || '', documentNumber: dr.documentNumber || '',
                 dateOfBirth: dr.dateOfBirth || '', documentExpiryDate: dr.documentExpiryDate || '', consent: false,
                 nationality: dr.nationality || 'SLE', addressLine: dr.addressLine || '', city: dr.city || '', postalCode: dr.postalCode || ''
             };
@@ -7967,8 +8091,6 @@
                     '<span class="ico">' + (KYC_DOC_ICON[o.code] || '<i class="ic ic-idcard" aria-hidden="true"></i>') + '</span><span><div class="t">' + kycEsc(o.label) + '</div><div class="s">' +
                     kycEsc(KYC_DOC_SUB[o.code] || '') + '</div></span><span class="dot"></span></button>').join('');
                 kycRoot.innerHTML = kycStepsBar() + '<div class="kyc-card" style="margin-top:0"><h2>Choose your ID</h2><div class="kyc-docs">' + docs + '</div>' +
-                    '<label class="kyc-label" for="kyc-name">Full name exactly as on the ID</label>' +
-                    '<input class="kyc-input" id="kyc-name" data-field="fullNameOnDocument" autocomplete="off" autocapitalize="words" value="' + kycEsc(f.fullNameOnDocument) + '">' +
                     '<label class="kyc-label" for="kyc-number">' + (nin ? 'NIN number' : 'ID number') + '</label>' +
                     '<input class="kyc-input upper" id="kyc-number" data-field="documentNumber" autocomplete="off" autocapitalize="characters" spellcheck="false"' + (nin ? ' placeholder="8 letters and numbers"' : '') + ' value="' + kycEsc(f.documentNumber) + '">' +
                     '<div class="kyc-row2"><div><label class="kyc-label" for="kyc-dob">Date of birth</label>' +
@@ -8001,7 +8123,6 @@
             const meta = kycDocMeta(f.documentType) || {};
             kycRoot.innerHTML = kycStepsBar() + '<div class="kyc-card" style="margin-top:0"><h2>Check and submit</h2><div class="kyc-sum">' +
                 '<div><span>ID type</span><strong>' + kycEsc(meta.label || f.documentType) + '</strong></div>' +
-                '<div><span>Name on ID</span><strong>' + kycEsc(f.fullNameOnDocument) + '</strong></div>' +
                 '<div><span>' + (f.documentType === 'NATIONAL_ID' ? 'NIN number' : 'ID number') + '</span><strong>' + kycEsc(f.documentNumber) + '</strong></div>' +
                 '<div><span>Date of birth</span><strong>' + kycEsc(kycDate(f.dateOfBirth + 'T00:00:00')) + '</strong></div>' +
                 (meta.needsExpiryDate ? '<div><span>Expiry</span><strong>' + kycEsc(kycDate(f.documentExpiryDate + 'T00:00:00')) + '</strong></div>' : '') +
@@ -8144,7 +8265,7 @@
                 const data = await apiRequest('/api/users/kyc/draft', {
                     method: 'PUT',
                     body: {
-                        documentType: f.documentType, fullNameOnDocument: f.fullNameOnDocument.trim(),
+                        documentType: f.documentType,
                         documentNumber: f.documentNumber.trim(), dateOfBirth: f.dateOfBirth,
                         documentExpiryDate: meta && meta.needsExpiryDate ? f.documentExpiryDate : '',
                         nationality: f.nationality, addressLine: f.addressLine.trim(), city: f.city.trim(), postalCode: f.postalCode.trim()
@@ -8199,7 +8320,6 @@
             if (act === 's1next') {
                 const f = kycState.form;
                 if (!f.documentType) { kycState.error = 'Please choose which ID you will use.'; kycRender(); return; }
-                if (f.fullNameOnDocument.trim().length < 3) { kycState.error = 'Enter your full name exactly as it appears on the ID.'; kycRender(); return; }
                 if (f.documentType === 'NATIONAL_ID') {
                     if (!/^[A-Z0-9]{8}$/.test(f.documentNumber)) { kycState.error = 'Enter your NIN number: exactly 8 letters and numbers.'; kycRender(); return; }
                 } else if (f.documentNumber.trim().length < 5) { kycState.error = 'Enter the ID number printed on the document.'; kycRender(); return; }
@@ -8804,7 +8924,6 @@
         async function openProfile() {
             document.getElementById('profile-account').textContent = (currentUser && currentUser.accountNumber) || '—';
             document.getElementById('profile-name').textContent = (currentUser && currentUser.firstName) || '—';
-            document.getElementById('profile-username').textContent = 'Loading…';
             document.getElementById('profile-phone').textContent = 'Loading…';
             document.getElementById('profile-email-text').textContent = 'Loading…';
             document.getElementById('profile-note').textContent = '';
@@ -8821,16 +8940,13 @@
                 document.getElementById('profile-name').textContent = profile.fullName || profile.firstName || '—';
                 const profileAvatar = document.getElementById('profile-avatar');
                 if (profileAvatar) profileAvatar.textContent = (profile.fullName || profile.firstName || 'A').trim().charAt(0).toUpperCase();
-                document.getElementById('profile-username').textContent = profile.username || '—';
-                if (profileFullNameInput) profileFullNameInput.value = profile.fullName || '';
-                if (profileUsernameEdit) profileUsernameEdit.value = profile.username || '';
+                document.getElementById('profile-name-text').textContent = profile.fullName || '—';
                 document.getElementById('profile-phone').textContent = profile.phone || '—';
                 document.getElementById('profile-email-text').textContent = profile.email || '—';
                 document.getElementById('profile-email-badge').classList.toggle('hidden', !profile.emailVerified);
                 document.getElementById('profile-note').textContent = '';
             } catch (error) {
                 console.error('Profile load error:', error);
-                document.getElementById('profile-username').textContent = '—';
                 document.getElementById('profile-phone').textContent = '—';
                 document.getElementById('profile-email-text').textContent = '—';
                 if (error.status === 401 || error.status === 403) {
@@ -8867,29 +8983,6 @@
                 }
             });
         })();
-
-        if (profileSaveBtn) {
-            profileSaveBtn.addEventListener('click', async function () {
-                const fullName = profileFullNameInput ? profileFullNameInput.value.trim() : '';
-                const username = profileUsernameEdit ? profileUsernameEdit.value.trim() : '';
-                if (profileSaveError) profileSaveError.classList.add('hidden');
-                if (profileSaveSuccess) profileSaveSuccess.classList.add('hidden');
-                if (!fullName || !username) {
-                    if (profileSaveError) { profileSaveError.textContent = 'Full name and username are required.'; profileSaveError.classList.remove('hidden'); }
-                    return;
-                }
-                profileSaveBtn.disabled = true; profileSaveBtn.textContent = 'Saving...';
-                try {
-                    const updated = await apiRequest('/api/users/me/profile', { method: 'PUT', body: { fullName, username } });
-                    document.getElementById('profile-name').textContent = updated.fullName || updated.firstName || '—';
-                    document.getElementById('profile-username').textContent = updated.username || '—';
-                    if (profileSaveSuccess) profileSaveSuccess.classList.remove('hidden');
-                    showToast('Profile updated successfully');
-                } catch (error) {
-                    if (profileSaveError) { profileSaveError.textContent = error.message || 'Failed to update profile.'; profileSaveError.classList.remove('hidden'); }
-                } finally { profileSaveBtn.disabled = false; profileSaveBtn.textContent = 'Save profile'; }
-            });
-        }
 
         profileBackBtn.addEventListener('click', () => {
             screenProfile.classList.remove('active');
@@ -13063,13 +13156,590 @@
                 if (o.phase === 'waiting') cwWatch(id);
             } catch (e) { plAuthFail(e); }
         }
+        // ---- Crypto virtual accounts (USDT / USDC) ----
+        let cxaCfg = null;
+        let cxaAsset = '';        // the account that is open
+        let cxaChain = '';        // the network shown inside the open account ('' = the default one)
+        let cxaTimer = null;
+        let cxaReq = 0;
+        let cxaBusy = false;
+        let cxaShown = null;      // the last answer for the open account
+        function cxaStop() { if (cxaTimer) { clearInterval(cxaTimer); cxaTimer = null; } cxaWatchStop(); }
+        function cxaCoinIcon(id) {
+            return '<span class="cx-coin-ico" data-v="' + escapeHtml(id) + '"><img src="assets/crypto-logos/' + escapeHtml(id.toLowerCase()) + '.png" alt="" /></span>';
+        }
+        function cxaFixIcons(box) {
+            box.querySelectorAll('img').forEach((img) => img.addEventListener('error', () => {
+                const fb = document.createElement('span');
+                fb.className = 'cx-coin-fb';
+                fb.textContent = img.closest('[data-v]') ? img.closest('[data-v]').getAttribute('data-v') : '';
+                img.replaceWith(fb);
+            }));
+        }
+        async function cxaLoad() {
+            const my = ++cxaReq;
+            try {
+                const c = await apiRequest('/api/crypto/accounts');
+                if (my !== cxaReq) return;
+                cxaCfg = c;
+            } catch (e) {
+                if (my !== cxaReq) return;
+                cxaCfg = null;
+                plAuthFail(e);
+            }
+            cxaRender();
+        }
+        function cxaRender() {
+            const c = cxaCfg;
+            const sec = plEl('cxa-sec');
+            if (!c || !c.enabled) { sec.classList.add('hidden'); return; }
+            sec.classList.remove('hidden');
+            const list = plEl('cxa-list');
+            list.innerHTML = (c.accounts || []).filter((a) => a.created).map((a) =>
+                '<button type="button" class="cxa-card" data-v="' + escapeHtml(a.id) + '">' + cxaCoinIcon(a.id) +
+                '<span class="cxa-mid"><b>' + escapeHtml(a.id) + ' account</b><small>' + escapeHtml(a.name) + '</small></span>' +
+                '<span class="cxa-bal">' + escapeHtml(a.balance) + '</span></button>').join('');
+            cxaFixIcons(list);
+            const missing = (c.accounts || []).filter((a) => !a.created);
+            plEl('cxa-kyc').classList.toggle('hidden', !(c.needsVerification && missing.length));
+            plEl('cxa-add').classList.toggle('hidden', !missing.length || !!c.needsVerification);
+        }
+        function cxnErr(msg) { plEl('cxn-error-text').textContent = msg || ''; plEl('cxn-error').classList.toggle('hidden', !msg); }
+        function cxnIcon() {
+            const box = plEl('cxn-ico');
+            box.innerHTML = cxaCoinIcon(plEl('cxn-sel').value);
+            cxaFixIcons(box);
+        }
+        function cxaOpenNew() {
+            const c = cxaCfg;
+            if (!c) return;
+            const missing = (c.accounts || []).filter((a) => !a.created);
+            if (!missing.length) return;
+            plEl('cxn-sel').innerHTML = missing.map((a) => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.id) + ' - ' + escapeHtml(a.name) + '</option>').join('');
+            cxnIcon();
+            cxnErr('');
+            plShowScreen('screen-cryptonew');
+        }
+        async function cxaCreate() {
+            if (cxaBusy) return;
+            const asset = plEl('cxn-sel').value;
+            if (!asset) return;
+            cxaBusy = true;
+            const btn = plEl('cxn-go');
+            btn.disabled = true; btn.textContent = 'Creating...';
+            cxnErr('');
+            try {
+                await apiRequest('/api/crypto/accounts', { method: 'POST', timeoutMs: 40000, body: { asset } });
+                cxHubOpen();
+                showToast(asset + ' account created');
+            } catch (e) {
+                if (!plAuthFail(e)) cxnErr((e && e.message) || 'Could not create the account. Please try again.');
+            } finally {
+                cxaBusy = false; btn.disabled = false; btn.textContent = 'Create account';
+            }
+        }
+        // ---- Send and withdraw from a crypto account ----
+        let cxaDraft = null;
+        let cxaWdCfg = null;
+        let cxaWdOp = '';
+        let cxaWatchT = null;
+        let cxaWatchId = '';
+        let cxaQuoteT = null;
+        const cxaSel = { send: '', withdraw: '' };
+        function cxaUuid() {
+            try { if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID(); } catch (_) { /* fall through */ }
+            const h = '0123456789abcdef';
+            let s = '';
+            for (let i = 0; i < 36; i++) {
+                if (i === 8 || i === 13 || i === 18 || i === 23) s += '-';
+                else if (i === 14) s += '4';
+                else if (i === 19) s += h[(Math.random() * 4 | 0) + 8];
+                else s += h[Math.random() * 16 | 0];
+            }
+            return s;
+        }
+        function cxaShort(a) { return a && a.length > 14 ? a.slice(0, 6) + '...' + a.slice(-4) : (a || ''); }
+        function cxaPanel(name) {
+            ['dep', 'send', 'wd', 'rev', 'res', 'scan'].forEach((p) => plEl('cxa-' + p).classList.toggle('hidden', p !== name));
+        }
+        function cxaTab(act) {
+            plEl('cxa-actions').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.getAttribute('data-act') === act ? 'true' : 'false'));
+            cxaDraft = null;
+            if (act === 'deposit') cxaPanel('dep');
+            else if (act === 'send') { cxaPanel('send'); cxsOpen(); }
+            else if (act === 'withdraw') { cxaPanel('wd'); cxwOpen(); }
+            else { cxaPanel('scan'); cxaErrAt('cxa-scan-err', ''); }
+        }
+        function cxaChainList(mode) {
+            const a = cxaShown;
+            return a ? (a.chains || []).filter((c) => c.hasAddress && (mode === 'send' || c.withdrawable)) : [];
+        }
+        function cxaChainBal(mode) {
+            const c = ((cxaShown && cxaShown.chains) || []).find((x) => x.id === cxaSel[mode]);
+            return c ? parseFloat(c.balance) || 0 : 0;
+        }
+        function cxaNets(mode) {
+            const box = plEl(mode === 'send' ? 'cxs-nets' : 'cxw-nets');
+            const list = cxaChainList(mode);
+            if (!list.some((c) => c.id === cxaSel[mode])) {
+                const best = list.slice().sort((x, y) => (parseFloat(y.balance) || 0) - (parseFloat(x.balance) || 0))[0];
+                cxaSel[mode] = best ? best.id : '';
+            }
+            box.innerHTML = list.map((c) => '<button type="button" data-v="' + escapeHtml(c.id) + '" class="' + (c.id === cxaSel[mode] ? 'on' : '') + '"' +
+                ((parseFloat(c.balance) || 0) > 0 ? '' : ' disabled') + '>' + escapeHtml(c.name) + ' &middot; ' + escapeHtml(c.balance) + '</button>').join('');
+            plEl(mode === 'send' ? 'cxs-none' : 'cxw-none').classList.toggle('hidden', list.some((c) => (parseFloat(c.balance) || 0) > 0));
+            cxaAvail(mode);
+        }
+        function cxaAvail(mode) {
+            const a = cxaShown;
+            const c = ((a && a.chains) || []).find((x) => x.id === cxaSel[mode]);
+            plEl(mode === 'send' ? 'cxs-avail' : 'cxw-avail').textContent = c ? 'Available on ' + c.name + ': ' + c.balance + ' ' + a.asset : '';
+        }
+        function cxaErrAt(id, msg) { plEl(id + '-text').textContent = msg || ''; plEl(id).classList.toggle('hidden', !msg); }
+        function cxsOpen() {
+            cxaErrAt('cxs-err', '');
+            plEl('cxs-note').classList.add('hidden');
+            const a = cxaShown;
+            if (!a) return;
+            plEl('cxs-limits').textContent = 'Smallest ' + a.limits.minSend + ' ' + a.asset + ', largest ' + a.limits.maxSend + ' ' + a.asset + ' for one transfer. Up to ' + a.limits.maxDay + ' USD in 24 hours.';
+            cxaNets('send');
+        }
+        async function cxwOpen() {
+            cxaErrAt('cxw-err', '');
+            if (!cxaWdCfg) {
+                try { cxaWdCfg = await apiRequest('/api/crypto/withdrawals/config'); }
+                catch (e) { if (plAuthFail(e)) return; cxaWdCfg = { enabled: false }; }
+            }
+            const on = !!cxaWdCfg.enabled && !cxaWdCfg.needsVerification;
+            plEl('cxw-off').classList.toggle('hidden', on);
+            plEl('cxw-form').classList.toggle('hidden', !on);
+            if (!on) return;
+            plEl('cxw-op').innerHTML = (cxaWdCfg.operators || []).map((o, i) => '<button type="button" data-v="' + escapeHtml(o.id) + '" aria-pressed="' + (i === 0) + '">' + escapeHtml(o.name) + '</button>').join('');
+            cxaWdOp = ((cxaWdCfg.operators || [])[0] || {}).id || '';
+            cxaNets('withdraw');
+        }
+        function cxaAmount(id) {
+            const t = plEl(id).value.trim().replace(',', '.');
+            return /^\d+(\.\d{1,6})?$/.test(t) && parseFloat(t) > 0 ? t : '';
+        }
+        function cxaNeed(mode, amt) {
+            const a = cxaShown;
+            const v = parseFloat(amt);
+            if (!amt) return 'Enter a valid amount.';
+            if (!cxaSel[mode]) return 'Choose a network where you have a balance.';
+            const min = mode === 'send' ? parseFloat(a.limits.minSend) : parseFloat(cxaWdCfg.minAmount || a.limits.minSend);
+            const max = mode === 'send' ? parseFloat(a.limits.maxSend) : Math.min(parseFloat(cxaWdCfg.maxAmount || a.limits.maxSend), parseFloat(a.limits.maxSend));
+            if (v < min) return 'The smallest amount is ' + min + ' ' + a.asset + '.';
+            if (v > max) return 'The largest amount for one transfer is ' + max + ' ' + a.asset + '.';
+            if (v > cxaChainBal(mode) + 1e-9) return 'Your balance on this network is too low for this amount.';
+            return '';
+        }
+        function cxaReviewRows(rows) {
+            plEl('cxa-rev-lines').innerHTML = rows.map((r) => '<div class="cxa-hist"><span>' + escapeHtml(r[0]) + '</span><b style="word-break:break-all;text-align:right;">' + escapeHtml(r[1]) + '</b></div>').join('');
+        }
+        function cxaChainName(id) { const c = ((cxaShown && cxaShown.chains) || []).find((x) => x.id === id); return c ? c.name : id; }
+        function cxsReview() {
+            const a = cxaShown;
+            const amt = cxaAmount('cxs-amt');
+            const to = plEl('cxs-to').value.trim();
+            let err = !to ? 'Enter the wallet address.' : cxaNeed('send', amt);
+            if (err) { cxaErrAt('cxs-err', err); return; }
+            cxaErrAt('cxs-err', '');
+            const chain = cxaSel.send;
+            cxaDraft = { mode: 'send', asset: a.asset, chain, amount: amt, to, requestId: cxaUuid() };
+            cxaReviewRows([['You send', amt + ' ' + a.asset], ['Network', cxaChainName(chain)], ['To', to]]);
+            plEl('cxa-rev-warn').textContent = 'Crypto transfers cannot be reversed. Check that the address is correct and is on the ' + cxaChainName(chain) + ' network, or the money can be lost.';
+            cxaOpenReview();
+        }
+        function cxwReview() {
+            const a = cxaShown;
+            const amt = cxaAmount('cxw-amt');
+            const digits = plEl('cxw-phone').value.replace(/\D/g, '').replace(/^232/, '').replace(/^0+/, '');
+            let err = cxaNeed('withdraw', amt);
+            if (!err && !cxaWdOp) err = 'Choose how you want to receive the money.';
+            if (!err && digits.length < 8) err = 'Enter the mobile money number that receives the money.';
+            if (err) { cxaErrAt('cxw-err', err); return; }
+            cxaErrAt('cxw-err', '');
+            const chain = cxaSel.withdraw;
+            const op = (cxaWdCfg.operators || []).find((o) => o.id === cxaWdOp);
+            cxaDraft = { mode: 'withdraw', asset: a.asset, chain, amount: amt, operator: cxaWdOp, phone: '+232' + digits, requestId: cxaUuid() };
+            cxaReviewRows([['You withdraw', amt + ' ' + a.asset], ['From network', cxaChainName(chain)], ['Money goes to', '+232 ' + digits + (op ? ' (' + op.name + ')' : '')]]);
+            plEl('cxa-rev-warn').textContent = 'You receive Leones. The final amount depends on the exchange rate and fee when your coin arrives. If the payout fails, your coin comes back to this account.';
+            cxaOpenReview();
+        }
+        function cxaOpenReview() {
+            plEl('cxa-pin').value = '';
+            cxaErrAt('cxa-rev-err', '');
+            cxaPanel('rev');
+        }
+        async function cxaConfirm() {
+            const d = cxaDraft;
+            if (cxaBusy || !d) return;
+            const pin = plEl('cxa-pin').value.trim();
+            if (pin.length < 4) { cxaErrAt('cxa-rev-err', 'Enter your PIN.'); return; }
+            cxaBusy = true;
+            const btn = plEl('cxa-rev-go');
+            btn.disabled = true; btn.textContent = 'Please wait...';
+            cxaErrAt('cxa-rev-err', '');
+            const body = d.mode === 'send'
+                ? { chain: d.chain, to: d.to, amount: d.amount, pin, requestId: d.requestId }
+                : { chain: d.chain, amount: d.amount, operator: d.operator, phone: d.phone, pin, requestId: d.requestId };
+            try {
+                const r = await apiRequest('/api/crypto/accounts/' + encodeURIComponent(d.asset) + '/' + d.mode, { method: 'POST', timeoutMs: 60000, body });
+                cxaDraft = null;
+                cxaResult(r);
+            } catch (e) {
+                // The same request id is kept, so pressing Confirm again can never send twice.
+                if (!plAuthFail(e)) cxaErrAt('cxa-rev-err', (e && e.message) || 'We could not confirm the result. Check your activity below before trying again.');
+            } finally {
+                cxaBusy = false; btn.disabled = false; btn.textContent = 'Confirm';
+                plEl('cxa-pin').value = '';
+            }
+        }
+        function cxaResult(r) {
+            cxaPanel('res');
+            const title = r.phase === 'done' ? 'Sent' : r.phase === 'failed' ? 'Not completed' : 'Processing';
+            plEl('cxa-res-box').innerHTML = '<b>' + escapeHtml(title) + '</b><br>' + escapeHtml(r.amount + ' ' + r.asset) + '<br>' + escapeHtml(r.message || '');
+            cxaRefresh();
+            if (r.withdrawalId && r.phase === 'processing') cxaWatch(r.withdrawalId, r.asset, r.amount);
+        }
+        function cxaWatchStop() { if (cxaWatchT) { clearTimeout(cxaWatchT); cxaWatchT = null; } cxaWatchId = ''; }
+        function cxaWatch(id, asset, amount) {
+            cxaWatchStop();
+            cxaWatchId = id;
+            let tries = 0;
+            const tick = async () => {
+                if (cxaWatchId !== id || !plEl('screen-cryptoacct').classList.contains('active') || plEl('cxa-res').classList.contains('hidden')) return;
+                tries++;
+                try {
+                    const o = await apiRequest('/api/crypto/withdrawals/' + encodeURIComponent(id));
+                    if (cxaWatchId !== id) return;
+                    if (o.phase === 'done') {
+                        plEl('cxa-res-box').innerHTML = '<b>Paid</b><br>' + escapeHtml(amount + ' ' + asset) + '<br>The money was sent to your mobile money number.';
+                        cxaRefresh(); return;
+                    }
+                    if (o.phase === 'failed') {
+                        plEl('cxa-res-box').innerHTML = '<b>Not completed</b><br>' + escapeHtml(amount + ' ' + asset) + '<br>The payout did not go through. Your coin is returned to this account and shows in your activity within a few minutes.';
+                        cxaRefresh(); return;
+                    }
+                } catch (_) { /* keep watching */ }
+                if (tries < 100) cxaWatchT = setTimeout(tick, 6000);
+            };
+            cxaWatchT = setTimeout(tick, 6000);
+        }
+        // ---- Scan Pay: scan a wallet QR code and open Send with its address ----
+        let cxaJsQr = null;
+        let cxaScanClose = null;
+        const CXA_EVM_IDS = { 1: 'ETH', 56: 'BSC', 137: 'MATIC', 8453: 'BASE', 42161: 'ARB', 10: 'OPTIMISM' };
+        function cxaLoadJsQr() {
+            if (window.jsQR) return Promise.resolve(window.jsQR);
+            if (cxaJsQr) return cxaJsQr;
+            cxaJsQr = new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = 'jsqr.js?v=1';
+                s.onload = () => (window.jsQR ? resolve(window.jsQR) : reject(new Error('scanner')));
+                s.onerror = () => reject(new Error('scanner'));
+                document.head.appendChild(s);
+            }).catch((e) => { cxaJsQr = null; throw e; });
+            return cxaJsQr;
+        }
+        // Reads only the receiving address (and a network hint). An amount in the code is never used: the customer types it.
+        function cxaParseQr(text) {
+            let body = String(text || '').trim();
+            if (!body || body.length > 300) return null;
+            let hint = '';
+            const m = body.match(/^(ethereum|tron|solana):(.+)$/i);
+            if (m) {
+                const scheme = m[1].toLowerCase();
+                body = m[2].replace(/^pay-/i, '');
+                const q = body.indexOf('?');
+                const params = new URLSearchParams(q >= 0 ? body.slice(q + 1) : '');
+                if (q >= 0) body = body.slice(0, q);
+                if (scheme === 'ethereum') {
+                    const slash = body.indexOf('/');
+                    const fn = slash >= 0 ? body.slice(slash + 1) : '';
+                    if (slash >= 0) body = body.slice(0, slash);
+                    const at = body.indexOf('@');
+                    if (at >= 0) { hint = CXA_EVM_IDS[parseInt(body.slice(at + 1), 10)] || ''; body = body.slice(0, at); }
+                    if (fn === 'transfer' && params.get('address')) body = params.get('address');   // a token payment: the receiver, not the token contract
+                    else if (fn) return null;
+                }
+            }
+            if (/^0x[0-9a-fA-F]{40}$/.test(body)) return { address: body, kind: 'EVM', chain: hint };
+            if (/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(body)) return { address: body, kind: 'TRON', chain: 'TRON' };
+            if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(body)) return { address: body, kind: 'SOLANA', chain: 'SOLANA' };
+            return null;
+        }
+        function cxaScanApply(r) {
+            cxaTab('send');
+            const list = cxaChainList('send');
+            const has = (id) => list.some((c) => c.id === id);
+            const bal = (id) => { const c = list.find((x) => x.id === id); return c ? parseFloat(c.balance) || 0 : 0; };
+            let chain = '';
+            if (r.kind === 'EVM') {
+                const evm = list.filter((c) => c.id !== 'TRON' && c.id !== 'SOLANA').sort((x, y) => (parseFloat(y.balance) || 0) - (parseFloat(x.balance) || 0));
+                if (r.chain && has(r.chain) && bal(r.chain) > 0) chain = r.chain;
+                else if (cxaSel.send && evm.some((c) => c.id === cxaSel.send) && bal(cxaSel.send) > 0) chain = cxaSel.send;
+                else if (evm[0] && (parseFloat(evm[0].balance) || 0) > 0) chain = evm[0].id;
+            } else if (has(r.chain) && bal(r.chain) > 0) {
+                chain = r.chain;
+            }
+            if (chain) cxaSel.send = chain;
+            plEl('cxs-to').value = r.address;
+            cxaNets('send');
+            const note = plEl('cxs-note');
+            note.textContent = 'Address scanned. Check that the network below is the one this wallet uses, enter the amount, then review.';
+            note.classList.remove('hidden');
+            if (!chain) cxaErrAt('cxs-err', r.kind === 'EVM' ? 'You have no balance on an Ethereum-style network to send from.' : 'You have no ' + (r.kind === 'TRON' ? 'Tron' : 'Solana') + ' balance to send from.');
+            plEl('cxs-amt').focus();
+        }
+        function cxaScanDecode(jsQR, source, w, h) {
+            const scale = Math.min(1, 720 / Math.max(w, h));
+            const cw = Math.max(1, Math.round(w * scale));
+            const ch = Math.max(1, Math.round(h * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = cw; canvas.height = ch;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(source, 0, 0, cw, ch);
+            const img = ctx.getImageData(0, 0, cw, ch);
+            const code = jsQR(img.data, cw, ch, { inversionAttempts: 'attemptBoth' });
+            return code && code.data ? code.data : '';
+        }
+        async function cxaScanStart() {
+            cxaErrAt('cxa-scan-err', '');
+            if (cxaScanClose) return;
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                cxaErrAt('cxa-scan-err', 'The camera is not available here. Choose a photo of the QR code instead.');
+                return;
+            }
+            let stream;
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+            } catch (_) {
+                cxaErrAt('cxa-scan-err', 'The camera could not be opened. Allow the camera for this app, or choose a photo of the QR code instead.');
+                return;
+            }
+            let jsQR;
+            try {
+                jsQR = await cxaLoadJsQr();
+            } catch (_) {
+                stream.getTracks().forEach((t) => t.stop());
+                cxaErrAt('cxa-scan-err', 'The scanner could not be loaded. Check your connection and try again.');
+                return;
+            }
+            const overlay = document.createElement('div');
+            overlay.className = 'kyc-cam';
+            overlay.innerHTML = '<video playsinline muted autoplay></video><div class="kyc-cam-top" id="cxa-scan-top">Point the camera at the wallet QR code</div>' +
+                '<div class="kyc-cam-bar"><button type="button" class="kyc-cam-cancel">Cancel</button><span class="kyc-cam-spacer"></span><span class="kyc-cam-spacer"></span></div>';
+            document.body.appendChild(overlay);
+            const video = overlay.querySelector('video');
+            video.srcObject = stream;
+            let timer = null;
+            let closed = false;
+            const close = () => {
+                if (closed) return;
+                closed = true;
+                clearTimeout(timer);
+                document.removeEventListener('keydown', onKey);
+                stream.getTracks().forEach((t) => t.stop());
+                overlay.remove();
+                cxaScanClose = null;
+            };
+            const onKey = (e) => { if (e.key === 'Escape') close(); };
+            document.addEventListener('keydown', onKey);
+            overlay.querySelector('.kyc-cam-cancel').addEventListener('click', close);
+            cxaScanClose = close;
+            try { await video.play(); } catch (_) { /* autoplay already started it */ }
+            const tick = () => {
+                if (closed) return;
+                try {
+                    if (video.readyState >= 2 && video.videoWidth) {
+                        const text = cxaScanDecode(jsQR, video, video.videoWidth, video.videoHeight);
+                        if (text) {
+                            const r = cxaParseQr(text);
+                            if (r) { close(); cxaScanApply(r); return; }
+                            const top = overlay.querySelector('#cxa-scan-top');
+                            if (top) top.textContent = 'This QR code is not a wallet address. Merchant codes such as Binance Pay cannot be paid here.';
+                        }
+                    }
+                } catch (_) { /* a bad frame: try the next one */ }
+                timer = setTimeout(tick, 150);
+            };
+            tick();
+        }
+        async function cxaScanPhoto(file) {
+            cxaErrAt('cxa-scan-err', '');
+            if (!file) return;
+            try {
+                const jsQR = await cxaLoadJsQr();
+                const bmp = await createImageBitmap(file);
+                const text = cxaScanDecode(jsQR, bmp, bmp.width, bmp.height);
+                if (bmp.close) try { bmp.close(); } catch (_) { /* nothing to free */ }
+                if (!text) { cxaErrAt('cxa-scan-err', 'No QR code was found in that photo. Try a clearer, closer photo.'); return; }
+                const r = cxaParseQr(text);
+                if (!r) { cxaErrAt('cxa-scan-err', 'This QR code is not a wallet address. Merchant codes such as Binance Pay cannot be paid here.'); return; }
+                cxaScanApply(r);
+            } catch (_) {
+                cxaErrAt('cxa-scan-err', 'That photo could not be read. Try another one.');
+            }
+        }
+        function cxwQuote() {
+            clearTimeout(cxaQuoteT);
+            const q = plEl('cxw-quote');
+            const amt = cxaAmount('cxw-amt');
+            if (!amt || !cxaShown) { q.textContent = ''; return; }
+            cxaQuoteT = setTimeout(async () => {
+                try {
+                    const r = await apiRequest('/api/crypto/withdrawals/quote?amount=' + encodeURIComponent(amt) + '&asset=' + encodeURIComponent(cxaShown.asset));
+                    q.textContent = r && r.estimatedSle ? 'You receive about ' + plMoney(Math.round(r.estimatedSle * 100)) + '. The final amount depends on the rate and fee when your coin arrives.' : '';
+                } catch (_) { q.textContent = ''; }
+            }, 500);
+        }
+        async function cxaOpenAcct(asset) {
+            cxaAsset = asset;
+            cxaChain = '';
+            cxaShown = null;
+            cxaStop();
+            plShowScreen('screen-cryptoacct');
+            plEl('cxa-title').textContent = asset + ' account';
+            plEl('cxa-bal-u').textContent = asset;
+            plEl('cxa-sub').textContent = '';
+            plEl('cxa-hist').innerHTML = '';
+            plEl('cxa-nets').innerHTML = '';
+            plEl('cxa-noaddr').classList.add('hidden');
+            plEl('cxa-have').classList.add('hidden');
+            cxaTab('deposit');
+            await cxaRefresh();
+            cxaTimer = setInterval(() => {
+                if (!plEl('screen-cryptoacct').classList.contains('active')) { cxaStop(); return; }
+                cxaRefresh();
+            }, 20000);
+        }
+        async function cxaRefresh() {
+            const asset = cxaAsset;
+            const want = cxaChain;
+            try {
+                const a = await apiRequest('/api/crypto/accounts/' + encodeURIComponent(asset), { params: want ? { chain: want } : {} });
+                if (asset !== cxaAsset || want !== cxaChain) return;   // the customer switched coin or network meanwhile
+                cxaShown = a;
+                cxaChain = a.chain;
+                plEl('cxa-bal').textContent = a.balance;
+                plEl('cxa-sub').textContent = a.name + ' · all networks';
+                plEl('cxa-nets').innerHTML = (a.chains || []).map((c) =>
+                    '<button type="button" role="tab" data-v="' + escapeHtml(c.id) + '" class="' + (c.id === a.chain ? 'on' : '') + '">' + escapeHtml(c.name) + '</button>').join('');
+                const has = !!a.hasAddress;
+                plEl('cxa-have').classList.toggle('hidden', !has);
+                plEl('cxa-noaddr').classList.toggle('hidden', has);
+                if (has) {
+                    plEl('cxa-warn').textContent = 'Send only ' + a.asset + ' on the ' + a.chainName + ' network to this address. Other coins or networks can be lost.';
+                    plEl('cxa-addr').textContent = a.address;
+                    let svg = '';
+                    try { if (window.DWQR) svg = window.DWQR.svg(a.address, {}); } catch (_) { svg = ''; }
+                    plEl('cxa-qr').innerHTML = svg || '';
+                    plEl('cxa-qr').classList.toggle('hidden', !svg);
+                } else {
+                    plEl('cxa-noaddr-t').textContent = 'You have no ' + a.chainName + ' address yet. Get one to receive ' + a.asset + ' on ' + a.chainName + '. Your balance stays in one ' + a.asset + ' account.';
+                    plEl('cxa-getaddr').textContent = 'Get my ' + a.chainName + ' address';
+                }
+                const h = a.history || [];
+                plEl('cxa-hist').innerHTML = h.length ? h.map((x) => {
+                    const out = x.kind !== 'DEPOSIT';
+                    const label = x.kind === 'SEND' ? 'Sent' + (x.to ? ' to ' + cxaShort(x.to) : '') : x.kind === 'WITHDRAW' ? 'Withdrawal to mobile money' : 'Deposit';
+                    const st = x.status === 'FAILED' ? ' · Failed' : (x.status === 'PENDING' || x.status === 'REVIEW') ? ' · Processing' : '';
+                    return '<div class="cxa-hist"><span>' + escapeHtml(label) + '<small>' + escapeHtml(x.chainName || '') + ' · ' + escapeHtml(new Date(x.at).toLocaleString()) + st + '</small></span>' +
+                        '<b class="' + (x.status === 'FAILED' ? 'cxa-fail' : '') + '">' + (out ? '-' : '+') + escapeHtml(x.amount) + ' ' + escapeHtml(a.asset) + '</b></div>';
+                }).join('')
+                    : '<div class="pl-empty"><b>No activity yet</b>Deposit ' + escapeHtml(a.asset) + ' with your address above. Deposits, sends and withdrawals show here.</div>';
+                if (!plEl('cxa-send').classList.contains('hidden')) cxaNets('send');
+                if (!plEl('cxa-wd').classList.contains('hidden') && cxaWdCfg) cxaNets('withdraw');
+            } catch (e) {
+                if (!plAuthFail(e)) { plEl('cxa-sub').textContent = (e && e.message) || 'Could not load this account.'; }
+            }
+        }
+        async function cxaGetAddr() {
+            if (cxaBusy || !cxaAsset || !cxaChain) return;
+            cxaBusy = true;
+            const btn = plEl('cxa-getaddr');
+            btn.disabled = true; btn.textContent = 'Getting your address...';
+            plEl('cxa-addr-error').classList.add('hidden');
+            try {
+                await apiRequest('/api/crypto/accounts/' + encodeURIComponent(cxaAsset) + '/address', { method: 'POST', timeoutMs: 40000, body: { chain: cxaChain } });
+                await cxaRefresh();
+            } catch (e) {
+                if (!plAuthFail(e)) {
+                    plEl('cxa-addr-error-text').textContent = (e && e.message) || 'Could not get the address. Please try again.';
+                    plEl('cxa-addr-error').classList.remove('hidden');
+                }
+            } finally {
+                cxaBusy = false; btn.disabled = false;
+                if (cxaShown && !cxaShown.hasAddress) btn.textContent = 'Get my ' + cxaShown.chainName + ' address';
+            }
+        }
         function cxHandleBack() {
+            if (cxaScanClose) { cxaScanClose(); return true; }
+            if (plEl('screen-cryptonew').classList.contains('active')) { plEl('cxn-back').click(); return true; }
+            if (plEl('screen-cryptoacct').classList.contains('active')) { plEl('cxa-back').click(); return true; }
             if (plEl('screen-crypto').classList.contains('active')) { plEl('cx-back').click(); return true; }
             if (plEl('screen-cryptowd').classList.contains('active')) { plEl('cxw-back').click(); return true; }
             if (plEl('screen-cryptohub').classList.contains('active')) { plEl('cxh-back').click(); return true; }
             return false;
         }
-        function cxHubOpen() { cxStop(); plShowScreen('screen-cryptohub'); }
+        function cxHubOpen() { cxStop(); cxaStop(); plShowScreen('screen-cryptohub'); cxaLoad(); }
+        plEl('cxa-add').addEventListener('click', cxaOpenNew);
+        plEl('cxn-back').addEventListener('click', cxHubOpen);
+        plEl('cxn-sel').addEventListener('change', cxnIcon);
+        plEl('cxn-go').addEventListener('click', cxaCreate);
+        plEl('cxa-nets').addEventListener('click', (e) => {
+            const b = e.target.closest('button[data-v]');
+            if (!b || b.getAttribute('data-v') === cxaChain) return;
+            cxaChain = b.getAttribute('data-v');
+            plEl('cxa-nets').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+            plEl('cxa-have').classList.add('hidden');
+            plEl('cxa-noaddr').classList.add('hidden');
+            cxaRefresh();
+        });
+        plEl('cxa-getaddr').addEventListener('click', cxaGetAddr);
+        ['send', 'withdraw'].forEach((mode) => {
+            plEl(mode === 'send' ? 'cxs-nets' : 'cxw-nets').addEventListener('click', (e) => {
+                const b = e.target.closest('button[data-v]');
+                if (!b || b.disabled) return;
+                cxaSel[mode] = b.getAttribute('data-v');
+                cxaNets(mode);
+            });
+            plEl(mode === 'send' ? 'cxs-max' : 'cxw-max').addEventListener('click', () => {
+                const a = cxaShown;
+                if (!a) return;
+                const cap = mode === 'send' ? parseFloat(a.limits.maxSend) : Math.min(parseFloat((cxaWdCfg && cxaWdCfg.maxAmount) || a.limits.maxSend), parseFloat(a.limits.maxSend));
+                plEl(mode === 'send' ? 'cxs-amt' : 'cxw-amt').value = String(Math.floor(Math.min(cxaChainBal(mode), cap) * 1e6) / 1e6);
+                if (mode === 'withdraw') cxwQuote();
+            });
+        });
+        plEl('cxs-next').addEventListener('click', cxsReview);
+        plEl('cxw-next').addEventListener('click', cxwReview);
+        plEl('cxw-amt').addEventListener('input', cxwQuote);
+        plEl('cxw-op').addEventListener('click', (e) => {
+            const b = e.target.closest('button[data-v]');
+            if (!b) return;
+            cxaWdOp = b.getAttribute('data-v');
+            plEl('cxw-op').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+        });
+        plEl('cxa-scan-go').addEventListener('click', cxaScanStart);
+        plEl('cxa-scan-pick').addEventListener('click', () => plEl('cxa-scan-file').click());
+        plEl('cxa-scan-file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; cxaScanPhoto(f); });
+        plEl('cxa-rev-go').addEventListener('click', cxaConfirm);
+        plEl('cxa-rev-back').addEventListener('click', () => cxaPanel(cxaDraft && cxaDraft.mode === 'withdraw' ? 'wd' : 'send'));
+        plEl('cxa-res-done').addEventListener('click', () => { cxaWatchStop(); cxaTab('deposit'); });
+        plEl('cxa-list').addEventListener('click', (e) => {
+            const b = e.target.closest('button[data-v]');
+            if (b) cxaOpenAcct(b.getAttribute('data-v'));
+        });
+        plEl('cxa-kyc-go').addEventListener('click', (e) => { e.preventDefault(); openCustomerSubScreen('screen-kyc'); loadKycScreen(); });
+        plEl('cxa-back').addEventListener('click', () => { cxaStop(); cxHubOpen(); });
+        plEl('cxa-actions').addEventListener('click', (e) => {
+            const b = e.target.closest('button[data-act]');
+            if (b) cxaTab(b.getAttribute('data-act'));
+        });
+        plEl('cxa-copy').addEventListener('click', () => cwCopy(plEl('cxa-addr').textContent));
         plEl('services-crypto-card').addEventListener('click', cxHubOpen);
         plEl('cxh-send').addEventListener('click', cxOpen);
         plEl('cxh-wd').addEventListener('click', cwOpen);

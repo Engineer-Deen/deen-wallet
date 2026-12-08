@@ -92,7 +92,7 @@ public class AdminController {
         boolean phoneTaken = userRepository.findByPhoneAndRole(phone, "ADMIN").filter(x -> !x.getId().equals(me.getId())).isPresent()
                 || userRepository.findByPhoneAndRole(phone, "SUPER_ADMIN").filter(x -> !x.getId().equals(me.getId())).isPresent();
         if (phoneTaken) throw new IllegalArgumentException("Phone number already registered");
-        if (userRepository.findByUsernameInGroupOf(username, me.getRole()).filter(x -> !x.getId().equals(me.getId())).isPresent()) {
+        if (userRepository.findAdminByUsername(username).filter(x -> !x.getId().equals(me.getId())).isPresent()) {
             throw new IllegalArgumentException("Username already in use");
         }
         boolean emailChanged = !email.equalsIgnoreCase(me.getEmail());
@@ -279,7 +279,7 @@ public class AdminController {
         }
 
         String username = request.getUsername().trim();
-        if (userRepository.findByUsernameInGroupOf(username, role).isPresent()) {
+        if (userRepository.findAdminByUsername(username).isPresent()) {
             throw new IllegalArgumentException("Username already in use");
         }
 
@@ -337,7 +337,7 @@ public class AdminController {
         boolean phoneTaken = userRepository.findByPhoneAndRole(phone, "ADMIN").filter(x -> !x.getId().equals(target.getId())).isPresent()
                 || userRepository.findByPhoneAndRole(phone, "SUPER_ADMIN").filter(x -> !x.getId().equals(target.getId())).isPresent();
         if (phoneTaken) throw new IllegalArgumentException("Phone number already registered");
-        if (userRepository.findByUsernameInGroupOf(username, target.getRole()).filter(x -> !x.getId().equals(target.getId())).isPresent()) {
+        if (userRepository.findAdminByUsername(username).filter(x -> !x.getId().equals(target.getId())).isPresent()) {
             throw new IllegalArgumentException("Username already in use");
         }
         String newPin = request.getNewPin() == null ? "" : request.getNewPin().trim();
@@ -471,6 +471,10 @@ public class AdminController {
             }
         }
 
+        String newName = request.getFullName() == null ? "" : request.getFullName().trim().replaceAll("\\s+", " ");
+        if (!newName.isEmpty() && "USER".equals(target.getRole())) newName = com.glr.deenwallet.user.PersonName.require(newName);
+        boolean nameChanged = !newName.isEmpty() && !newName.equals(target.getFullName());
+        if (nameChanged) target.setFullName(newName);
         boolean emailChanged = !email.equalsIgnoreCase(target.getEmail());
         boolean phoneChanged = !phone.equals(target.getPhone());
         target.setEmail(email);
@@ -487,7 +491,7 @@ public class AdminController {
                 throw new IllegalStateException("Email was changed, but the verification email could not be sent. Please use Resend Verification from the login screen.");
             }
         }
-        log.info("Admin {} updated contact details for user {} (emailChanged={}, phoneChanged={})", admin.getEmail(), target.getId(), emailChanged, phoneChanged);
+        log.info("Admin {} updated details for user {} (nameChanged={}, emailChanged={}, phoneChanged={})", admin.getEmail(), target.getId(), nameChanged, emailChanged, phoneChanged);
         return ResponseEntity.ok(AdminUserResponse.from(target));
     }
 
@@ -797,6 +801,9 @@ public class AdminController {
 
     @Data
     public static class UpdateUserContactRequest {
+        @jakarta.validation.constraints.Size(min = 3, max = 100, message = "Full name must be between 3 and 100 characters")
+        @Pattern(regexp = "^[^<>]*$", message = "Name cannot contain '<' or '>'")
+        private String fullName;
         @NotBlank @Email private String email;
         @NotBlank @Pattern(regexp = "^\\+232\\d{8}$", message = "Phone must be in format +232XXXXXXXX") private String phone;
     }

@@ -38,6 +38,9 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
 
     // Codes are stored upper-case. Upper-casing the parameter (not the column) keeps the
     // unique index usable; LOWER(column) forced a full table scan.
+    @Query("SELECT t FROM Transaction t WHERE t.status = :status AND t.sourcePhone = 'WALLET' AND t.paymentRequestId IS NULL ORDER BY t.createdAt")
+    List<Transaction> findWalletFundedByStatus(@Param("status") TransactionStatus status, Pageable pageable);
+
     @Query("SELECT t FROM Transaction t WHERE t.transactionCode = UPPER(:transactionCode)")
     Optional<Transaction> findByTransactionCodeIgnoreCase(@Param("transactionCode") String transactionCode);
 

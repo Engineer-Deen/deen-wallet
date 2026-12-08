@@ -46,7 +46,6 @@ public class KycService {
     static final int MAX_IMAGE_BYTES = 700_000;
     static final int MIN_IMAGE_BYTES = 3_000;
     private static final int MAX_SUBMISSIONS_PER_DAY = 3;
-    private static final Pattern NAME = Pattern.compile("^[\\p{L}][\\p{L} .'’-]{2,99}$");
     private static final Pattern NUMBER = Pattern.compile("^[A-Z0-9/]{5,24}$");
     /** National ID card: the NIN is exactly 8 characters, capital letters and digits only. */
     private static final Pattern NIN = Pattern.compile("^[A-Z0-9]{8}$");
@@ -92,11 +91,11 @@ public class KycService {
     @Transactional
     public KycDtos.StatusResponse saveDraft(UUID userId, KycDtos.DraftRequest req) {
         requireAvailable();
-        lockEligibleUser(userId);
+        User owner = lockEligibleUser(userId);
         if (submissions.existsByUserIdAndStatus(userId, KycStatus.APPROVED)) {
             throw new IllegalStateException("Your identity is already verified.");
         }
-        Details d = validate(req);
+        Details d = validate(req, owner);
 
         KycSubmission s = submissions.findOpenByUserIdForUpdate(userId).orElse(null);
         if (s != null && s.getStatus() == KycStatus.PENDING) {
@@ -394,7 +393,7 @@ public class KycService {
         return clean.length() > 300 ? clean.substring(0, 300) : clean;
     }
 
-    private Details validate(KycDtos.DraftRequest r) {
+    private Details validate(KycDtos.DraftRequest r, User owner) {
         if (r == null) throw new IllegalArgumentException("Please fill in your document details.");
         KycDocumentType type;
         try {
@@ -402,10 +401,10 @@ public class KycService {
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Please choose the type of document.");
         }
-        String name = r.fullNameOnDocument() == null ? "" : r.fullNameOnDocument().trim().replaceAll("\\s+", " ");
-        if (!NAME.matcher(name).matches()) {
-            throw new IllegalArgumentException("Enter your full name exactly as it appears on the document (letters only).");
-        }
+        // The name is the one the customer registered with (an admin can correct it); the form does not ask for it.
+        String name = owner.getFullName() == null ? "" : owner.getFullName().trim().replaceAll("\\s+", " ");
+        if (name.isEmpty()) throw new IllegalStateException("Your account has no name. Please contact support.");
+        if (name.length() > 120) name = name.substring(0, 120);
         String number = r.documentNumber() == null ? "" : r.documentNumber().toUpperCase(Locale.ROOT).replaceAll("[\\s-]", "");
         if (!NUMBER.matcher(number).matches()) {
             throw new IllegalArgumentException("The document number looks wrong. Enter it exactly as printed (letters and numbers only).");
@@ -541,7 +540,7 @@ public class KycService {
         KycDtos.DraftDetails draft = null;
         if (open != null && open.getStatus() == KycStatus.DRAFT && open.getDocumentType() != null
                 && open.getDocumentNumberEnc() != null && crypto.isConfigured()) {
-            draft = new KycDtos.DraftDetails(open.getDocumentType().name(), open.getFullNameOnDocument(),
+            draft = new KycDtos.DraftDetails(open.getDocumentType().name(),
                     crypto.decryptText(open.getDocumentNumberEnc(), open.getId() + ":NUMBER"),
                     open.getDateOfBirth() == null ? null : open.getDateOfBirth().toString(),
                     open.getDocumentExpiryDate() == null ? null : open.getDocumentExpiryDate().toString(),
@@ -594,7 +593,7 @@ public class KycService {
                 .toList();
 
         KycDtos.AdminCustomer customer = u == null ? null : new KycDtos.AdminCustomer(
-                u.getId().toString(), u.getFullName(), u.getUsername(), u.getEmail(), u.getPhone(),
+                u.getId().toString(), u.getFullName(), u.getEmail(), u.getPhone(),
                 u.getAccountNumber(), u.isEmailVerified(), u.isActive(), u.isLocked(), u.getCreatedAt());
 
         boolean pending = s.getStatus() == KycStatus.PENDING;
@@ -620,7 +619,7 @@ public class KycService {
     private static boolean matches(String needle, KycSubmission s, User u) {
         if (u != null) {
             if (contains(u.getFullName(), needle) || contains(u.getEmail(), needle)
-                    || contains(u.getPhone(), needle) || contains(u.getUsername(), needle)
+                    || contains(u.getPhone(), needle)
                     || contains(u.getAccountNumber(), needle)) {
                 return true;
             }

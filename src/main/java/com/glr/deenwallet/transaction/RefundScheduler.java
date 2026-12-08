@@ -20,6 +20,19 @@ public class RefundScheduler {
     private final TransactionRepository transactionRepository;
     private final TransactionService transactionService;
 
+    /** A failed payout that was paid from the DeenWallet balance goes back to the balance by itself (also catches any the instant refund missed). */
+    @Scheduled(fixedDelay = 60_000, initialDelay = 45_000)
+    public void refundFailedWalletPayouts() {
+        transactionRepository.findWalletFundedByStatus(TransactionStatus.PAYOUT_FAILED, PageRequest.of(0, 50))
+                .forEach(t -> {
+                    try {
+                        transactionService.autoRefundWalletPayout(t.getId(), true);
+                    } catch (Exception e) {
+                        log.warn("Automatic wallet refund for {} will be retried: {}", t.getTransactionCode(), e.toString());
+                    }
+                });
+    }
+
     @Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
     public void processPendingRefunds() {
         transactionRepository.findByStatusAndCreatedAtBefore(

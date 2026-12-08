@@ -902,11 +902,11 @@
 
     <div class="auth-card">
       <h2>Your details</h2>
-      <label for="reg-full-name">Full name</label>
-      <input class="text-input" id="reg-full-name" type="text" placeholder="Your full name" />
+      <label for="reg-first-name">First name</label>
+      <input class="text-input" id="reg-first-name" type="text" maxlength="50" autocomplete="given-name" placeholder="Your first name" />
 
-      <label for="reg-username">Username</label>
-      <input class="text-input" id="reg-username" type="text" placeholder="Choose a username" />
+      <label for="reg-last-name">Last name</label>
+      <input class="text-input" id="reg-last-name" type="text" maxlength="50" autocomplete="family-name" placeholder="Your last name" />
 
       <label for="reg-phone">Phone number</label>
       <div class="phone-card">
@@ -1139,8 +1139,8 @@
       const registerBtn = document.getElementById('register-btn');
       const registerError = document.getElementById('register-error');
       const registerErrorText = document.getElementById('register-error-text');
-      const regFullName = document.getElementById('reg-full-name');
-      const regUsername = document.getElementById('reg-username');
+      const regFirstName = document.getElementById('reg-first-name');
+      const regLastName = document.getElementById('reg-last-name');
       const regPhone = document.getElementById('reg-phone');
       const regEmail = document.getElementById('reg-email');
 
@@ -1539,8 +1539,9 @@
       // REGISTER – with phone sanitization
       if (registerBtn) {
         registerBtn.addEventListener('click', async function () {
-          const fullName = regFullName ? regFullName.value.trim() : '';
-          const username = regUsername ? regUsername.value.trim() : '';
+          const firstName = regFirstName ? regFirstName.value.trim().replace(/\s+/g, ' ') : '';
+          const lastName = regLastName ? regLastName.value.trim().replace(/\s+/g, ' ') : '';
+          const fullName = firstName && lastName ? firstName + ' ' + lastName : '';
           const localPhone = regPhone ? cleanLocalPhone(regPhone.value) : '';
           const email = regEmail ? regEmail.value.trim() : '';
 
@@ -1575,7 +1576,7 @@
             return;
           }
 
-          if (!fullName || !username || localPhone.length < 8 || !email) {
+          if (!fullName || localPhone.length < 8 || !email) {
             if (registerErrorText) registerErrorText.textContent =
                     'Please fill in every field with a valid phone number.';
             if (registerError) registerError.classList.remove('hidden');
@@ -1590,7 +1591,6 @@
               method: 'POST',
               body: {
                 fullName,
-                username,
                 phone: phone,      // cleaned number
                 email,
                 pin: pin,

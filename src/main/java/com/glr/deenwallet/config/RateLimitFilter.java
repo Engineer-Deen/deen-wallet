@@ -74,8 +74,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("verifyacc", "GET", "/api/bank-transfers/verify-account", 20, 60, true),
             new Rule("cryptopay", "POST", "/api/crypto/orders", 6, 60, true),
             new Rule("cryptoquote", "GET", "/api/crypto/quote", 30, 60, true),
+            new Rule("cryptoacctnew", "POST", "/api/crypto/accounts", 6, 60, true),
+            new Rule("cryptoacct", "GET", "/api/crypto/accounts", 60, 60, true),
             new Rule("fee", "GET", "/api/transactions/preview-fee", 60, 60, true),
 
+            new Rule("admcustsend", "POST", "/api/admin/wallet/customer-send", 10, 60, true),
+            new Rule("admcustlook", "GET", "/api/admin/wallet/customer-lookup", 30, 300, true),
             // Wallet money, payment links and transfers abroad
             new Rule("wlpay", "POST", "/api/my-wallet/pay", 6, 60, true),
             new Rule("wlsend", "POST", "/api/my-wallet/send", 6, 60, true),

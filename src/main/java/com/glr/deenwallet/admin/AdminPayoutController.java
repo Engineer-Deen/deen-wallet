@@ -125,7 +125,7 @@ public class AdminPayoutController {
                 t.getDestinationProviderId(), t.getDestinationPhone(), t.getDestinationHolderName(),
                 t.getDestinationBankName(), t.getDestinationBankAccountNumber(), t.getDestinationBankHolderName(),
                 t.getMonimeUssdCode(), t.getMonimePayoutId(), t.getRefundPayoutId(),
-                u == null ? null : new Customer(u.getId(), u.getFullName(), u.getUsername(), u.getEmail(), u.getPhone(),
+                u == null ? null : new Customer(u.getId(), u.getFullName(), u.getEmail(), u.getPhone(),
                         u.getAccountNumber(), u.isActive(), u.isLocked(), u.isEmailVerified(), u.getCreatedAt()),
                 actionable, actionable, history);
     }
@@ -151,7 +151,7 @@ public class AdminPayoutController {
         }
     }
 
-    public record Customer(UUID id, String fullName, String username, String email, String phone, String accountNumber,
+    public record Customer(UUID id, String fullName, String email, String phone, String accountNumber,
                            boolean active, boolean locked, boolean emailVerified, Instant joinedAt) {}
 
     public record Event(String action, String actor, String detail, Instant at) {}

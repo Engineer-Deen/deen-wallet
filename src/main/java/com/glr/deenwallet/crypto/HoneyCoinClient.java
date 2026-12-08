@@ -334,4 +334,85 @@ public class HoneyCoinClient {
         }
         return null;
     }
+
+    /** A customer deposit wallet at HoneyCoin: its id and the on-chain address. */
+    public record WalletAddress(String walletId, String address) { }
+
+    private String wallets() { return trim(cryptoBase) + (sandbox ? "/sandbox/wallets" : "/wallets"); }
+
+    /** First non-empty text value among the given field names (top level only), or null. */
+    public static String firstText(JsonNode n, String... fields) {
+        if (n == null) return null;
+        for (String f : fields) {
+            String v = text(n, f);
+            if (v != null) return v;
+        }
+        return null;
+    }
+
+    /** Opens a new wallet (one deposit address) on a network, e.g. MATIC for Polygon. */
+    public WalletAddress createWallet(String chain) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("chain", chain);
+        JsonNode r = authed(HttpMethod.POST, wallets() + "/addresses", body);
+        JsonNode d = r.has("data") ? r.get("data") : r;
+        String id = firstText(d, "id", "walletId");
+        String address = firstText(d, "address");
+        if (id == null || address == null || !validWalletAddress(chain, address)) {
+            throw new HoneyCoinException(-1, "HoneyCoin's wallet answer has no recognisable id and address", false);
+        }
+        return new WalletAddress(id, address);
+    }
+
+    /** Solana addresses are 32-44 base58 characters, Tron addresses start with T (34 characters), all others are 0x + 40 hex. */
+    static boolean validWalletAddress(String chain, String address) {
+        if ("SOLANA".equalsIgnoreCase(chain)) return address.matches("^[1-9A-HJ-NP-Za-km-z]{32,44}$");
+        if ("TRON".equalsIgnoreCase(chain)) return address.matches("^T[1-9A-HJ-NP-Za-km-z]{33}$");
+        return address.matches("^0x[0-9a-fA-F]{40}$");
+    }
+
+    /** Asks HoneyCoin to call webhookUrl when the wallet receives money. */
+    public void subscribeWallet(String walletId, String chain, String webhookUrl) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("walletId", walletId);
+        body.put("chain", chain);
+        body.put("webhookUrl", webhookUrl);
+        authed(HttpMethod.POST, wallets() + "/subscriptions", body);
+    }
+
+    /** The wallet's latest transactions (deposits and sends), newest first as HoneyCoin returns them. */
+    public java.util.List<JsonNode> walletTransactions(String walletId, int limit) {
+        JsonNode r = authed(HttpMethod.GET, wallets() + "/transactions?walletId=" + URLEncoder.encode(walletId, StandardCharsets.UTF_8) + "&limit=" + limit, null);
+        JsonNode d = r.has("data") ? r.get("data") : r;
+        if (d != null && !d.isArray()) {
+            for (String k : new String[]{"transactions", "items", "results"}) {
+                if (d.has(k) && d.get(k).isArray()) { d = d.get(k); break; }
+            }
+        }
+        java.util.List<JsonNode> out = new java.util.ArrayList<>();
+        if (d != null && d.isArray()) d.forEach(out::add);
+        return out;
+    }
+
+    /** HoneyCoin's record of a transfer out of a customer wallet. */
+    public record WalletTransfer(String transactionId, String hash) { }
+
+    /**
+     * Sends a token from a customer wallet to an address. A refusal is "definite" (nothing was sent); a timeout or an answer we cannot read
+     * is not, because the transfer may have gone out.
+     */
+    public WalletTransfer transfer(String walletId, String to, java.math.BigDecimal amount, String token, String chain) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("walletId", walletId);
+        body.put("to", to);
+        body.put("amount", amount);
+        body.put("token", token);
+        body.put("chain", chain);
+        JsonNode r = authed(HttpMethod.POST, wallets() + "/transactions/transfer", body);
+        JsonNode d = r.has("data") ? r.get("data") : r;
+        String id = firstText(d, "transactionId", "id");
+        String hash = firstText(d, "transactionHash", "txHash", "hash");
+        if (id == null && hash == null) throw new HoneyCoinException(-1, "HoneyCoin's transfer answer has no transaction id", false);
+        return new WalletTransfer(id, hash);
+    }
 }
