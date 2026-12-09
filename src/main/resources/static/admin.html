@@ -685,18 +685,22 @@
         }
 
         .wallet-actions {
-            display: flex;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
             gap: 10px;
             margin-top: 14px;
         }
 
         .wallet-action {
-            flex: 1;
+            min-width: 0;
             display: inline-flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 8px;
-            padding: 12px 10px;
+            gap: 6px;
+            text-align: center;
+            line-height: 1.2;
+            padding: 12px 8px;
             border: none;
             border-radius: 14px;
             background: #fff;
@@ -5613,7 +5617,7 @@
             var MX_KIND = {
                 RATE_LIMIT: 'Too many requests (blocked)', LOGIN_FAILED: 'Wrong password (real check)', PIN_FAILED: 'Wrong PIN (real check)',
                 LOGIN_UNKNOWN: 'Login with an unknown account', HUMAN_FAILED: 'Human check failed', REJECTED: 'Rejected before the password / PIN check', AUTO_BAN: 'Blocked automatically (bot behaviour)',
-                AUTO_BAN_WATCH: 'Would be blocked automatically (watch mode, not blocked)', AUTO_BAN_SKIPPED: 'Looked like a bot, but a real customer uses this address (not blocked)',
+                AUTO_BAN_WATCH: 'Would be blocked automatically (watch mode, not blocked)',
                 SCAN: 'Probing for weak files', ADMIN_PROBE: 'Tried the admin area without signing in', SQLI: 'SQL injection attempt'
             };
             function mxKinds(obj) {
@@ -5752,12 +5756,10 @@
             function mxUsageCard(u) {
                 u = u || {};
                 var months = u.months || [];
-                var payg = u.plan === 'payg';
-                var inner = '<div class="mx-row"><span class="mx-pill ' + (payg ? 'warn' : 'ok') + '">' + (payg ? 'Pay As You Go' : 'Free tier') + '</span> ' +
-                    (payg ? (u.paygStart ? 'Paying since ' + escapeHtml(u.paygStart) + '.' : 'Pay As You Go is on.') : 'Not paying yet. Usage is recorded now, so the history is already here when you start paying.') + '</div>';
+                var inner = '<div class="mx-row"><span class="mx-pill ok">Pay As You Go</span> Oracle\'s free allowance is used first. You only pay for what goes above it.</div>';
                 if (u.available === false || !months.length) {
                     inner += '<div class="mx-row">Collecting the first numbers. Come back in a few minutes.</div>';
-                    return mxSection('Oracle usage and cost', 'What this month is using, against Oracle\'s free allowance.', inner);
+                    return mxSection('Oracle usage and cost', 'What this month is using, against the free allowance that comes with your account.', inner);
                 }
                 var cur = months[0];
                 var outGb = mxGb(cur.txBytes), diskGb = mxGb(cur.diskUsed);
@@ -5768,15 +5770,14 @@
                     mxStat('Data received', (mxGb(cur.rxBytes) < 10 ? mxGb(cur.rxBytes).toFixed(2) : Math.round(mxGb(cur.rxBytes))) + ' GB', 'Coming in is always free') +
                     mxStat('Busiest moment', 'CPU ' + Math.round(cur.cpuPeak) + '% · RAM ' + Math.round(cur.ramPeak) + '%', 'Highest this month') + '</div>';
                 inner += '<div class="mx-row"><b>Estimated extra cost this month: $' + Number(cur.estimatedCost || 0).toFixed(2) + '</b><br><span class="mx-muted">' +
-                    (cur.estimatedCost > 0 ? 'Only the part above the free allowance is charged.' : 'Everything is inside the free allowance, so nothing to pay for data or storage.') +
+                    (cur.estimatedCost > 0 ? 'Only the part above the free allowance is charged.' : 'Everything is inside the free allowance, so nothing extra to pay for data or storage.') +
                     ' This is an estimate from the numbers above (about $' + u.priceOutbound + ' per GB out, $' + u.priceStorage + ' per GB of storage per month). The exact bill is in the Oracle console: Billing &amp; Cost Management &gt; Cost Analysis. Machines and databases you create yourself are billed there too.</span></div>';
                 if (months.length > 1) {
                     inner += '<p class="mx-sub">Earlier months</p>' + months.slice(1, 7).map(function (m) {
                         return '<div class="mx-row"><b>' + escapeHtml(mxMonthName(m.month)) + '</b> · out ' + escapeHtml(mxGb(m.txBytes).toFixed(1)) + ' GB · storage ' + escapeHtml(Math.round(mxGb(m.diskUsed))) + ' GB · estimated $' + Number(m.estimatedCost || 0).toFixed(2) + '</div>';
                     }).join('');
                 }
-                inner += '<div class="mx-s-h">When you subscribe, add ORACLE_PLAN=payg (and ORACLE_PAYG_START=the date) to the server\'s environment file and restart. Prices can change: set ORACLE_PRICE_PER_GB_OUTBOUND and ORACLE_PRICE_PER_GB_STORAGE_MONTH if Oracle\'s differ.</div>';
-                return mxSection('Oracle usage and cost', 'Recorded every minute and kept month by month, even while you are on the free tier.', inner);
+                return mxSection('Oracle usage and cost', 'Recorded every minute and kept month by month.', inner);
             }
             // Oracle servers use iptables (not ufw). -I INPUT 1 puts the block at the very top, before the rules that let traffic in.
             function mxBlockCmd(ip) { return 'sudo ' + (String(ip).indexOf(':') >= 0 ? 'ip6tables' : 'iptables') + ' -I INPUT 1 -s ' + ip + ' -j DROP'; }

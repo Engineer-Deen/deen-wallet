@@ -346,6 +346,8 @@ public class WalletService {
             for (Draft o : drafts) {
                 if (o == f || o.isFee || !"debit".equals(o.kind) || !f.topOwner.equals(o.topOwner)) continue;
                 o.foldedFee += f.amount;
+                // The fee is taken right after the payout, so the balance left after BOTH is the lower of the two balances.
+                if (f.balanceAfter != null && (o.balanceAfter == null || f.balanceAfter < o.balanceAfter)) o.balanceAfter = f.balanceAfter;
                 f.folded = true;
                 break;
             }

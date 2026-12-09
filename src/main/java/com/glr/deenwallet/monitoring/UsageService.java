@@ -17,14 +17,11 @@ import java.util.Map;
 
 /**
  * Adds up what this server uses each month (data out, data in, storage, peaks) and stores it, so it survives restarts.
- * It also estimates what the usage would cost above Oracle's free allowance. The estimate is a guide only:
+ * This account is on Oracle Pay As You Go. It also estimates what the usage would cost above Oracle's free allowance. The estimate is a guide only:
  * Oracle's own Cost Analysis page is the real bill.
  */
 @Service
 public class UsageService {
-
-    @Value("${ORACLE_PLAN:free}")
-    private String plan;
 
     @Value("${ORACLE_FREE_OUTBOUND_GB:10240}")
     private double freeOutboundGb;
@@ -37,9 +34,6 @@ public class UsageService {
 
     @Value("${ORACLE_PRICE_PER_GB_STORAGE_MONTH:0.0255}")
     private double priceStorage;
-
-    @Value("${ORACLE_PAYG_START:}")
-    private String paygStart;
 
     @PersistenceContext
     private EntityManager em;
@@ -102,9 +96,7 @@ public class UsageService {
     @Transactional(readOnly = true)
     public Map<String, Object> overview() {
         Map<String, Object> out = new LinkedHashMap<>();
-        boolean payg = "payg".equalsIgnoreCase(plan) || "paid".equalsIgnoreCase(plan);
-        out.put("plan", payg ? "payg" : "free");
-        out.put("paygStart", paygStart == null || paygStart.isBlank() ? null : paygStart);
+        out.put("plan", "payg");
         out.put("freeOutboundGb", freeOutboundGb);
         out.put("freeStorageGb", freeStorageGb);
         out.put("priceOutbound", priceOutbound);

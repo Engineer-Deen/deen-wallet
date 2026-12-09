@@ -17,8 +17,9 @@ import java.util.regex.Pattern;
 
 /**
  * Watches every request from the outside. It never blocks or changes anything: after the request is finished it
- * (1) times it for the Metrics tab and (2) notes anything that looks like an attack - blocked by the rate limit,
- * wrong passwords / PINs, and scanners looking for files like .env or wp-login.php.
+ * (1) times it for the Metrics tab and (2) notes attacks: scanners looking for files like .env or wp-login.php, SQL injection and admin probing at once;
+ * wrong passwords / PINs and rate-limit hits only once one address makes them at bot speed (see AttackGate), so real customers
+ * who make a mistake never fill the attack section.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -83,6 +84,11 @@ public class SecurityMonitorFilter extends OncePerRequestFilter {
         }
     }
 
+    /** Attacks no real customer produces: always shown. Everything else (wrong password or PIN, rate limit) is shown only once an address behaves like a bot. */
+    private static boolean isClearAttack(String kind) {
+        return "SQLI".equals(kind) || "SCAN".equals(kind) || "ADMIN_PROBE".equals(kind);
+    }
+
     private void observe(HttpServletRequest req, int status, long ms, String body) {
         String path = req.getRequestURI() == null ? "" : req.getRequestURI();
         String method = req.getMethod();
@@ -110,7 +116,9 @@ public class SecurityMonitorFilter extends OncePerRequestFilter {
                     (status == 401 || status == 403) && lower.startsWith("/api/admin/") && req.getHeader("Authorization") == null);
         }
         if (kind != null) {
-            events.record(req.getRemoteAddr(), kind, method, path, status, req.getHeader("User-Agent"), detail);
+            if (isClearAttack(kind) || abuse.looksHostile(req.getRemoteAddr())) {
+                events.record(req.getRemoteAddr(), kind, method, path, status, req.getHeader("User-Agent"), detail);
+            }
             abuse.onFailure(req.getRemoteAddr(), method, path, kind, SecurityTag.accountOf(req), status, req.getHeader("User-Agent"));
         }
     }

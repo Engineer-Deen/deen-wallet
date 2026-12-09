@@ -16,7 +16,7 @@ import java.util.concurrent.Executors;
 /**
  * Automatic temporary ban for an address that behaves like a bot (see LoginAbuseTracker). Built to protect customers first:
  *   - an address that a signed-in customer or admin used in the last 30 days is NEVER blocked (shared mobile networks);
- *     it is only reported on the dashboard ("Looked like a bot, but a real customer uses this address");
+ *     it is not shown in the attack section either (only written to the server log);
  *   - it starts in WATCH mode: it only reports "Would be blocked automatically" and blocks nothing, until you switch it on;
  *   - it never blocks Cloudflare, private/local or invalid addresses (BlockedIpService refuses those), or AUTOBAN_ALLOW_IPS.
  * A ban uses the same blocked list as the admin Block button, so every ban can be seen and lifted in the admin Metrics tab.
@@ -39,6 +39,7 @@ public class LoginAbuseGuard {
     private final SecurityEventService events;
     private final KnownClientIps known;
     private final LoginAbuseTracker tracker = new LoginAbuseTracker();
+    private final AttackGate gate = new AttackGate();
     private final Map<String, Long> lastBan = new ConcurrentHashMap<>();
     private final Map<String, Long> lastNote = new ConcurrentHashMap<>();
     private final Map<String, Long> goodSeen = new ConcurrentHashMap<>();
@@ -94,6 +95,28 @@ public class LoginAbuseGuard {
         }
     }
 
+    /**
+     * True when this address has made enough wrong passwords / PINs / blocked requests, fast enough, to show in the attack section.
+     * An address a signed-in customer used recently is never shown for these soft failures. Never throws.
+     */
+    public boolean looksHostile(String ip) {
+        try {
+            if (ip == null || ip.isBlank()) return false;
+            long now = System.currentTimeMillis();
+            int s = gate.hit(ip, now);
+            if (s == AttackGate.FLAGGED) return true;
+            if (s == AttackGate.QUIET) return false;
+            if (goodSeen.containsKey(ip) || known.isKnown(ip)) {
+                gate.forget(ip);
+                return false;
+            }
+            gate.flag(ip, now);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     /** Called by the security monitor for every request that was classified as an attack record. Never throws. */
     public void onFailure(String ip, String method, String path, String kind, String account, int status, String userAgent) {
         try {
@@ -112,7 +135,7 @@ public class LoginAbuseGuard {
     private void decide(String ip, String m, String reason, String method, String path, int status, String ua) {
         try {
             if (goodSeen.containsKey(ip) || known.isKnown(ip)) {
-                note(ip, "AUTO_BAN_SKIPPED", method, path, status, ua, reason + " - NOT blocked: a signed-in customer used this address recently");
+                log.info("Auto-ban skipped for {}: {} - a signed-in customer used this address recently (not shown on the dashboard)", ip, reason);
                 return;
             }
             if (m.equals("watch")) {
