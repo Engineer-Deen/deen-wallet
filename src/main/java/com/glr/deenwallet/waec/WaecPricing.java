@@ -1,6 +1,4 @@
 package com.glr.deenwallet.waec;
-
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -8,29 +6,23 @@ import java.math.RoundingMode;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** Price, 2% service charge and purchase rules for WAEC Result Pins. All money is in minor units (1 SLE = 100). */
+/** Price (SLE 35 by default), service charge (2% by default) and purchase rules, all set in Fees & Limits, for WAEC Result Pins. All money is in minor units (1 SLE = 100). */
 @Component
 public class WaecPricing {
 
     private static final Pattern EMAIL =
             Pattern.compile("^[A-Za-z0-9._%+\\-]{1,64}@[A-Za-z0-9.\\-]{1,190}\\.[A-Za-z]{2,24}$");
 
-    /** 35.00 SLE per pin. */
-    @Value("${app.waec.unit-price-minor:3500}")
-    private long unitPriceMinor;
-
-    /** 2% service charge on the pin total. */
-    @Value("${app.waec.fee-rate:0.02}")
-    private BigDecimal feeRate;
-
-    @Value("${app.waec.max-quantity:5}")
-    private int configuredMaxQuantity;
+    /** The price of one pin in minor units (35.00 SLE by default). Set in Fees & Limits. */
+    private static long unitPriceMinor() {
+        return com.glr.deenwallet.settings.PlatformSettings.minor(com.glr.deenwallet.settings.PlatformSettings.WAEC_PRICE);
+    }
 
     public record Quote(int quantity, long unitPriceMinor, long amountMinor, long feeMinor, long totalMinor) {}
 
-    /** Pins allowed per purchase: the configured value, kept between 1 and 20. */
+    /** Pins allowed per purchase (5 by default, 1 to 20). Set in Fees & Limits. */
     public int maxQuantity() {
-        return Math.max(1, Math.min(configuredMaxQuantity, 20));
+        return com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.WAEC_MAX_PINS).intValueExact();
     }
 
     public int requireQuantity(Integer quantity) {
@@ -45,15 +37,17 @@ public class WaecPricing {
 
     /** A pin bought from the DeenWallet balance costs the pin price only: no service charge. */
     public Quote walletQuote(int quantity) {
-        long amount = Math.multiplyExact(unitPriceMinor, (long) quantity);
-        return new Quote(quantity, unitPriceMinor, amount, 0L, amount);
+        long price = unitPriceMinor();
+        long amount = Math.multiplyExact(price, (long) quantity);
+        return new Quote(quantity, price, amount, 0L, amount);
     }
 
     /** Quote for a card or mobile-money payment: pin price plus the service charge, rounded half up to a whole minor unit. */
     public Quote quote(int quantity) {
-        long amount = Math.multiplyExact(unitPriceMinor, (long) quantity);
-        long fee = BigDecimal.valueOf(amount).multiply(feeRate).setScale(0, RoundingMode.HALF_UP).longValueExact();
-        return new Quote(quantity, unitPriceMinor, amount, fee, amount + fee);
+        long price = unitPriceMinor();
+        long amount = Math.multiplyExact(price, (long) quantity);
+        long fee = BigDecimal.valueOf(amount).multiply(com.glr.deenwallet.settings.PlatformSettings.fraction(com.glr.deenwallet.settings.PlatformSettings.WAEC_FEE)).setScale(0, RoundingMode.HALF_UP).longValueExact();
+        return new Quote(quantity, price, amount, fee, amount + fee);
     }
 
     /** Uses the registered email unless the customer typed another one, which must look valid. */

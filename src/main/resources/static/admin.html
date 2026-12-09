@@ -2909,6 +2909,7 @@
                 <button type="button" class="admin-drawer-item" data-drawer-action="kyc"><span class="admin-drawer-icon">✔</span><span class="admin-drawer-label">KYC Verification</span><span class="admin-drawer-chevron">›</span></button>
                 <button type="button" class="admin-drawer-item" id="xbo-drawer-item" data-drawer-action="xborder" style="display:none;"><span class="admin-drawer-icon">&#127757;</span><span class="admin-drawer-label">Send Abroad</span><span class="admin-drawer-chevron">›</span></button>
                 <button type="button" class="admin-drawer-item" id="abr-drawer-item" data-drawer-action="abroad" style="display:none;"><span class="admin-drawer-icon">&#127758;</span><span class="admin-drawer-label">Receive Abroad</span><span class="admin-drawer-chevron">›</span></button>
+                <button type="button" class="admin-drawer-item" id="fees-drawer-item" data-drawer-action="fees" style="display:none;"><span class="admin-drawer-icon">%</span><span class="admin-drawer-label">Fees &amp; Limits</span><span class="admin-drawer-chevron">›</span></button>
                 <button type="button" class="admin-drawer-item" id="metrics-drawer-item" data-drawer-action="metrics" style="display:none;"><span class="admin-drawer-icon">◔</span><span class="admin-drawer-label">Server Metrics</span><span class="admin-drawer-chevron">›</span></button>
                 <button type="button" class="admin-drawer-item" data-drawer-action="waec-pins"><span class="admin-drawer-icon">▦</span><span class="admin-drawer-label">WAEC Pins</span><span class="admin-drawer-chevron">›</span></button>
                 <div class="admin-drawer-divider"></div>
@@ -3421,6 +3422,25 @@
         </div>
 
         <!-- SEND ABROAD (super admin) -->
+        <!-- FEES & LIMITS (super admin) -->
+        <div class="scroll hidden" id="tab-fees">
+            <div class="admin-card">
+                <p class="admin-card-title">Fees &amp; Limits</p>
+                <p class="admin-card-sub">Choose a section, change its fees or limits, then save with your PIN. The change starts at once. Every change is written to the Audit log.</p>
+                <div class="wallet-field"><label for="fees-section">Section</label><select id="fees-section" class="wallet-input"></select></div>
+                <div id="fees-about" class="wallet-note"></div>
+                <div id="fees-loading" class="loading-state hidden"><div class="spinner"></div>Loading…</div>
+                <div id="fees-error" class="error-state hidden"></div>
+                <div id="fees-fields"></div>
+                <div class="wallet-field" id="fees-pin-wrap"><label for="fees-pin">Your admin PIN</label><input id="fees-pin" class="wallet-input" type="password" autocomplete="off" inputmode="numeric" maxlength="4" placeholder="4 digits" /></div>
+                <div class="fp-actions">
+                    <button class="btn-sm refresh" id="fees-save">Save changes</button>
+                    <button class="btn-sm refresh" id="fees-reset">Put back the usual values</button>
+                </div>
+                <div id="fees-abroad" class="wallet-note hidden">Send Abroad fees are set per route in the Send Abroad menu, where each country and provider has its own rate and fee.</div>
+            </div>
+        </div>
+
         <div class="scroll hidden" id="tab-xborder">
             <div class="admin-card">
                 <p class="admin-card-title">Send Abroad</p>
@@ -4905,6 +4925,7 @@
                 'failed-payouts': document.getElementById('tab-failed-payouts'),
                 'payment-links': document.getElementById('tab-payment-links'),
                 'crypto': document.getElementById('tab-crypto'),
+                'fees': document.getElementById('tab-fees'),
                 'xborder': document.getElementById('tab-xborder'),
                 'abroad': document.getElementById('tab-abroad'),
                 'kyc': document.getElementById('tab-kyc'),
@@ -4912,7 +4933,7 @@
             };
 
             function showMainSection(section) {
-                if ((section === 'audit' || section === 'metrics') && !isSuperAdmin()) section = 'dashboard';
+                if ((section === 'audit' || section === 'metrics' || section === 'fees') && !isSuperAdmin()) section = 'dashboard';
                 var amKey = { 'kyc': 'kyc', 'failed-payouts': 'failed-payouts', 'payment-links': 'payment-links', 'crypto': 'crypto', 'waec-pins': 'waec', 'users': 'users', 'errors': 'errors', 'wallet': 'wallet', 'messaging': 'messaging', 'xborder': 'send-abroad', 'abroad': 'abroad' }[section];
                 if (amKey && adminDeniedSections().indexOf(amKey) >= 0) { showToast('You do not have access to that section. Ask a super admin.'); section = 'dashboard'; }
                 applyRoleNav();
@@ -4933,6 +4954,7 @@
                 if (section === 'failed-payouts') loadFailedPayouts();
                 if (section === 'payment-links') loadPaymentLinks();
                 if (section === 'crypto') loadCryptoOrders();
+                if (section === 'fees') loadFees();
                 if (section === 'xborder') loadXborder();
                 if (section === 'abroad') loadAbroadAdmin();
                 if (section === 'kyc') loadKyc();
@@ -5029,6 +5051,8 @@
                 if (btn) btn.style.display = sup ? '' : 'none';
                 var mxItem = document.getElementById('metrics-drawer-item');
                 if (mxItem) mxItem.style.display = sup ? '' : 'none';
+                var feesItem = document.getElementById('fees-drawer-item');
+                if (feesItem) feesItem.style.display = sup ? '' : 'none';
                 var xboItem = document.getElementById('xbo-drawer-item');
                 var denied = adminDeniedSections();
                 var abrItem = document.getElementById('abr-drawer-item');
@@ -5083,6 +5107,93 @@
             document.querySelectorAll('[data-drawer-action]').forEach(function(item){ item.addEventListener('click',function(){ drawerNavigate(item.dataset.drawerAction); }); });
             document.addEventListener('keydown',function(e){ if(e.key==='Escape' && adminDrawer.classList.contains('open')) closeAdminDrawer(); });
 
+
+            // FEES & LIMITS (super admin): pick a section, change its values, save with the PIN
+            var feesData = null;
+            function feesSection() {
+                var id = document.getElementById('fees-section').value;
+                return feesData ? (feesData.sections || []).filter(function (s) { return s.id === id; })[0] : null;
+            }
+            function feesRender() {
+                var s = feesSection();
+                var box = document.getElementById('fees-fields');
+                box.innerHTML = '';
+                document.getElementById('fees-about').textContent = s ? s.about : '';
+                document.getElementById('fees-pin').value = '';
+                if (!s) return;
+                s.items.forEach(function (it) {
+                    var wrap = document.createElement('div');
+                    wrap.className = 'wallet-field';
+                    var lab = document.createElement('label');
+                    lab.setAttribute('for', 'fees-f-' + it.key);
+                    lab.textContent = it.label + ' (' + it.unit + ')';
+                    var inp = document.createElement('input');
+                    inp.className = 'wallet-input';
+                    inp.id = 'fees-f-' + it.key;
+                    inp.setAttribute('inputmode', 'decimal');
+                    inp.setAttribute('autocomplete', 'off');
+                    inp.value = it.value;
+                    inp.setAttribute('data-key', it.key);
+                    var help = document.createElement('div');
+                    help.className = 'fp-sub';
+                    help.textContent = it.help + ' Usual value: ' + it.default + ' ' + it.unit + '.';
+                    wrap.appendChild(lab); wrap.appendChild(inp); wrap.appendChild(help);
+                    box.appendChild(wrap);
+                });
+            }
+            function loadFees() {
+                var loading = document.getElementById('fees-loading'), error = document.getElementById('fees-error');
+                show(loading); hide(error);
+                adminApiRequest('/api/admin/platform-settings').then(function (d) {
+                    hide(loading);
+                    var keep = document.getElementById('fees-section').value;
+                    feesData = d;
+                    var sel = document.getElementById('fees-section');
+                    sel.innerHTML = '';
+                    (d.sections || []).forEach(function (s) {
+                        var o = document.createElement('option'); o.value = s.id; o.textContent = s.title; sel.appendChild(o);
+                    });
+                    var ab = document.createElement('option'); ab.value = '__abroad'; ab.textContent = 'Send abroad'; sel.appendChild(ab);
+                    if (keep && Array.prototype.some.call(sel.options, function (o) { return o.value === keep; })) sel.value = keep;
+                    feesPick();
+                }).catch(function (e) {
+                    hide(loading);
+                    error.textContent = e.message || 'Could not load Fees & Limits.';
+                    show(error);
+                });
+            }
+            function feesPick() {
+                var abroad = document.getElementById('fees-section').value === '__abroad';
+                ['fees-save', 'fees-reset', 'fees-pin-wrap'].forEach(function (id) { document.getElementById(id).style.display = abroad ? 'none' : ''; });
+                document.getElementById('fees-abroad').classList.toggle('hidden', !abroad);
+                if (abroad) { document.getElementById('fees-fields').innerHTML = ''; document.getElementById('fees-about').textContent = ''; return; }
+                feesRender();
+            }
+            document.getElementById('fees-section').addEventListener('change', feesPick);
+            document.getElementById('fees-reset').addEventListener('click', function () {
+                var s = feesSection(); if (!s) return;
+                s.items.forEach(function (it) { var el = document.getElementById('fees-f-' + it.key); if (el) el.value = it.default; });
+                showToast('The usual values are filled in. Enter your PIN and tap Save to apply them.');
+            });
+            document.getElementById('fees-save').addEventListener('click', function () {
+                var btn = this, s = feesSection(); if (!s) return;
+                var error = document.getElementById('fees-error');
+                hide(error);
+                var pin = document.getElementById('fees-pin').value.trim();
+                if (!/^\d{4}$/.test(pin)) { error.textContent = 'Enter your 4-digit PIN.'; show(error); return; }
+                var values = {};
+                s.items.forEach(function (it) { values[it.key] = document.getElementById('fees-f-' + it.key).value.trim(); });
+                btn.disabled = true; btn.textContent = 'Saving...';
+                adminApiRequest('/api/admin/platform-settings', { method: 'PUT', body: { section: s.id, values: values, pin: pin } }).then(function (d) {
+                    feesData = d;
+                    feesRender();
+                    showToast(d.changed ? 'Saved. The new values are in use now.' : 'Nothing was changed.');
+                }).catch(function (e) {
+                    error.textContent = e.message || 'Could not save.';
+                    show(error);
+                    document.getElementById('fees-pin').value = '';
+                }).finally(function () { btn.disabled = false; btn.textContent = 'Save changes'; });
+            });
 
             // SEND ABROAD (super admin): switch, routes with rate / fees / limits, transfers
             var xboData = null;
@@ -7269,7 +7380,7 @@
 
             // AUDIT (what every admin did; an admin only sees their own lines)
             var AUDIT_CATS = [['', 'All'], ['USERS', 'Users'], ['KYC', 'KYC'], ['WAEC', 'WAEC'], ['ADMINS', 'Admins'], ['WALLET', 'Wallet'], ['LINKS', 'Payment links'], ['CRYPTO', 'Crypto orders'],
-                ['MESSAGING', 'Messaging'], ['PAYOUTS', 'Payouts'], ['SECURITY', 'Security'], ['SYSTEM', 'System']];
+                ['MESSAGING', 'Messaging'], ['PAYOUTS', 'Payouts'], ['SECURITY', 'Security'], ['FEES', 'Fees & limits'], ['SYSTEM', 'System']];
             var auditState = { cat: '', q: '', rows: [], more: false, seq: 0, loading: false, timer: null, built: false };
 
             function auditIsSuper() { return currentUserRole === 'SUPER_ADMIN'; }
@@ -7513,7 +7624,7 @@
                 if (!amt) { el.textContent = walletIsSuper() ? 'The service fee (' + pct + ') is worked out for you as soon as you enter an amount.' : 'Withdrawals from your wallet are free.'; el.className = 'wallet-note'; return; }
                 var parts = amt.split('.');
                 var minor = Number(parts[0]) * 100 + Number(((parts[1] || '') + '00').substring(0, 2));
-                var fee = Math.floor((minor + 50) / 100);
+                var fee = Math.floor((minor * Math.round((parseFloat(pct) || 1) * 100) + 5000) / 10000);
                 el.className = 'wallet-note ok';
                 el.textContent = walletIsSuper()
                     ? 'Service fee (' + pct + '): ' + wMoney(fee) + '. Total taken from the ' + (wdAccount === 'waec' ? 'WAEC pin account' : 'DeenWallet balance') + ': ' + wMoney(minor + fee) + '.'

@@ -180,7 +180,7 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
         <button type="button" class="prov wide soon" data-soon="1" aria-disabled="true"><span class="ic"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg></span><span class="pt"><b>Debit / credit card</b><small>Pay with your bank card</small></span><span class="tag">Coming soon</span></button></div>
         <p class="soonmsg hidden" id="card-soon">Card payments are coming soon. For now, please pay with Orange Money or Africell Money.</p></div>
       <div class="field"><label class="l" for="pname">Your name <small style="font-weight:600;color:#7a8e95">(optional, so they know it was you)</small></label><input class="inp" id="pname" maxlength="40" autocomplete="name" placeholder="e.g. Aminata" /></div>
-      <div class="sum" id="sum"><div><span>Amount</span><b id="s-amt">—</b></div><div><span id="s-fee-l">Service fee (2%)</span><b id="s-fee">—</b></div><div class="t"><span>You pay</span><b id="s-total">—</b></div></div>
+      <div class="sum" id="sum"><div><span>Amount</span><b id="s-amt">—</b></div><div><span id="s-fee-l">Service fee</span><b id="s-fee">—</b></div><div class="t"><span>You pay</span><b id="s-total">—</b></div></div>
       <button class="btn" id="pay" type="button">Continue</button>
       <p class="fine">You will get a one-time code to dial from any Orange Money or Africell Money number. Your mobile money PIN is only ever typed on your own phone.</p>
       <div class="ussdhint hidden" id="ussdhint"><b>No internet?</b> Dial <strong id="uh-dial"></strong> and enter link number <strong id="uh-num"></strong>.</div>
@@ -234,8 +234,11 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } return null; }
   function show(id) { ['step-form', 'step-dial', 'step-send', 'step-done', 'step-end'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); }); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   function fmt(minor) { return 'SLE ' + (Number(minor) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-  /* USSD / mobile money: 2%. Card: 3%. (Each 1% is rounded the way the server does.) */
-  function feeOf(minor, card) { return (card ? 3 : 2) * Math.floor((minor + 50) / 100); }
+  /* Each part is a percent from the server (view.feeMobileParts / view.feeCardParts), rounded half up on its own like the server does. */
+  function feeOf(minor, card) {
+    var parts = (view && (card ? view.feeCardParts : view.feeMobileParts)) || (card ? ['1', '1', '1'] : ['1', '1']);
+    return parts.reduce(function (sum, p) { return sum + Math.floor((minor * Math.round(Number(p) * 100) + 5000) / 10000); }, 0);
+  }
   function esc(s) { return String(s == null ? '' : s); }
   function api(path, opts) {
     opts = opts || {};
@@ -285,7 +288,8 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
 
   function renderSum() {
     var m = amountMinor(), card = selected() === 'card', fe = feeOf(m, card);
-    $('s-fee-l').textContent = 'Service fee (' + (card ? '3' : '2') + '%)';
+    var pp = (view && (card ? view.feeCardParts : view.feeMobileParts)) || (card ? ['1', '1', '1'] : ['1', '1']);
+    $('s-fee-l').textContent = 'Service fee (' + Math.round(pp.reduce(function (s, p) { return s + Number(p) * 100; }, 0)) / 100 + '%)';
     if (m >= 100) { $('s-amt').textContent = fmt(m); $('s-fee').textContent = fmt(fe); $('s-total').textContent = fmt(m + fe); $('pay').textContent = 'Continue to pay ' + fmt(m + fe); }
     else { $('s-amt').textContent = '—'; $('s-fee').textContent = '—'; $('s-total').textContent = '—'; $('pay').textContent = 'Continue'; }
   }

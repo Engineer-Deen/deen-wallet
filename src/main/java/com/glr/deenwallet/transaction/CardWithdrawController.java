@@ -33,7 +33,7 @@ public class CardWithdrawController {
 
     @GetMapping("/config")
     public ResponseEntity<BankWithdrawController.Config> config() {
-        return ResponseEntity.ok(new BankWithdrawController.Config(enabled, ConversionFee.TOTAL_PERCENT, kycLimits.isVerified(currentUserId())));
+        return ResponseEntity.ok(new BankWithdrawController.Config(enabled, ConversionFee.totalPercent(), kycLimits.isVerified(currentUserId())));
     }
 
     @PostMapping

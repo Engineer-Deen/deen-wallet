@@ -4884,7 +4884,7 @@
                 <button type="button" class="service-card" id="services-crypto-card">
                     <div class="service-card-icon ic-crypto" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 8.5h3.8a1.8 1.8 0 0 1 0 3.6H9.5m0 0h4.2a1.8 1.8 0 0 1 0 3.6H9.5M9.5 7v10M11.5 6v2M11.5 16v2"/></svg></div>
                     <div class="service-card-content">
-                        <strong>Send and receive crypto</strong>
+                        <strong>Crypto Wallet</strong>
                         <span>USDT and USDC</span>
                     </div>
                     <span class="service-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
@@ -4948,7 +4948,7 @@
             <div class="subscreen-heading">
                 <div class="subscreen-heading-icon" aria-hidden="true">&#8383;</div>
                 <div class="subscreen-heading-copy">
-                    <h1 class="greeting-title">Send and receive crypto</h1>
+                    <h1 class="greeting-title">Crypto Wallet</h1>
                     <p class="greeting-sub">Choose what you want to do with USDT or USDC.</p>
                 </div>
             </div>
@@ -5015,6 +5015,7 @@
                 </div>
                 <div id="cxa-have">
                     <div class="pl-fee" id="cxa-warn"></div>
+                    <div class="pl-fee hidden" id="cxa-depfee"></div>
                     <div class="cxa-qr hidden" id="cxa-qr"></div>
                     <div class="cxa-addr" id="cxa-addr"></div>
                     <button type="button" class="btn-outline" id="cxa-copy" style="width:100%;padding:12px;">Copy address</button>
@@ -5958,7 +5959,8 @@
                 amountSle = ($('wl-amount').value && isFinite(n) && n > 0) ? n : null;
                 if (!amountSle || !cfg) { hide($('wl-fee')); $('wl-add-go').disabled = true; return; }
                 const minor = Math.round(amountSle * 100);
-                const fee = Math.floor((minor + 50) / 100);   // 1%, rounded the same way the server does
+                const pct100 = Math.round(Number(cfg.topupFeePercent == null ? 1 : cfg.topupFeePercent) * 100);   // the fee percent from the server (1 = 1%)
+                const fee = Math.floor((minor * pct100 + 5000) / 10000);   // rounded half up the same way the server does
                 $('wl-fee-amount').textContent = money(minor);
                 $('wl-fee-fee').textContent = money(fee);
                 $('wl-fee-total').textContent = money(minor + fee);
@@ -12836,7 +12838,7 @@
             cxRenderCoins();
             if (!(cxCfg.assets || []).some((a) => a.id === cxAsset)) cxAsset = (cxCfg.assets && cxCfg.assets[0]) ? cxCfg.assets[0].id : 'USDT';
             cxPickCoin(cxAsset);
-            plEl('cx-limits').textContent = 'Smallest amount ' + plMoney(cxCfg.minMinor) + '. Left today: ' + plMoney(cxCfg.dailyLeftMinor) + '.';
+            plEl('cx-limits').textContent = 'Smallest amount ' + plMoney(cxCfg.minMinor) + '. Largest ' + plMoney(cxCfg.maxMinor) + '. Left in the next 24 hours: ' + plMoney(cxCfg.dailyLeftMinor) + '.';
             cxSetTab('wallet');
             plEl('cx-quote').textContent = '';
             cxShow('cx-form', true);
@@ -12895,7 +12897,8 @@
             if (!(v > 0)) return 'Enter the amount you want to pay.';
             const minor = Math.round(v * 100);
             if (minor < cxCfg.minMinor) return 'The smallest amount is ' + plMoney(cxCfg.minMinor) + '.';
-            if (minor > cxCfg.dailyLeftMinor) return 'This is more than your daily limit left (' + plMoney(cxCfg.dailyLeftMinor) + ').';
+            if (minor > cxCfg.maxMinor) return 'The largest amount for one payment is ' + plMoney(cxCfg.maxMinor) + '.';
+            if (minor > cxCfg.dailyLeftMinor) return 'This is more than your crypto limit left (' + plMoney(cxCfg.dailyLeftMinor) + ').';
             if (!/^\d{8}$/.test(plEl('cx-pay-phone').value)) return 'Enter the Orange Money or Africell Money number that will pay.';
             return '';
         }
@@ -13322,6 +13325,14 @@
             const t = plEl(id).value.trim().replace(',', '.');
             return /^\d+(\.\d{1,6})?$/.test(t) && parseFloat(t) > 0 ? t : '';
         }
+        // DeenWallet's fee in coins (percent from the server, usual value 0), rounded half up to 6 decimals like the server does.
+        function cxaFeePct(mode) { return Math.round((parseFloat(((cxaShown && cxaShown.fees) || {})[mode]) || 0) * 100); }
+        function cxaFeeOf(mode, v) { return Math.floor((Math.round(v * 1e6) * cxaFeePct(mode) + 5000) / 10000) / 1e6; }
+        function cxaNum(v) { return String(parseFloat(v.toFixed(6))); }
+        function cxaFeeRows(mode, amt, asset) {
+            const v = parseFloat(amt), fee = cxaFeeOf(mode, v);
+            return fee > 0 ? [['Fee (' + cxaFeePct(mode) / 100 + '%)', cxaNum(fee) + ' ' + asset], ['Total taken', cxaNum(v + fee) + ' ' + asset]] : [];
+        }
         function cxaNeed(mode, amt) {
             const a = cxaShown;
             const v = parseFloat(amt);
@@ -13331,7 +13342,7 @@
             const max = mode === 'send' ? parseFloat(a.limits.maxSend) : Math.min(parseFloat(cxaWdCfg.maxAmount || a.limits.maxSend), parseFloat(a.limits.maxSend));
             if (v < min) return 'The smallest amount is ' + min + ' ' + a.asset + '.';
             if (v > max) return 'The largest amount for one transfer is ' + max + ' ' + a.asset + '.';
-            if (v > cxaChainBal(mode) + 1e-9) return 'Your balance on this network is too low for this amount.';
+            if (v + cxaFeeOf(mode, v) > cxaChainBal(mode) + 1e-9) return 'Your balance on this network is too low for this amount' + (cxaFeeOf(mode, v) > 0 ? ' and the fee.' : '.');
             return '';
         }
         function cxaReviewRows(rows) {
@@ -13347,7 +13358,7 @@
             cxaErrAt('cxs-err', '');
             const chain = cxaSel.send;
             cxaDraft = { mode: 'send', asset: a.asset, chain, amount: amt, to, requestId: cxaUuid() };
-            cxaReviewRows([['You send', amt + ' ' + a.asset], ['Network', cxaChainName(chain)], ['To', to]]);
+            cxaReviewRows([['You send', amt + ' ' + a.asset]].concat(cxaFeeRows('send', amt, a.asset), [['Network', cxaChainName(chain)], ['To', to]]));
             plEl('cxa-rev-warn').textContent = 'Crypto transfers cannot be reversed. Check that the address is correct and is on the ' + cxaChainName(chain) + ' network, or the money can be lost.';
             cxaOpenReview();
         }
@@ -13363,7 +13374,7 @@
             const chain = cxaSel.withdraw;
             const op = (cxaWdCfg.operators || []).find((o) => o.id === cxaWdOp);
             cxaDraft = { mode: 'withdraw', asset: a.asset, chain, amount: amt, operator: cxaWdOp, phone: '+232' + digits, requestId: cxaUuid() };
-            cxaReviewRows([['You withdraw', amt + ' ' + a.asset], ['From network', cxaChainName(chain)], ['Money goes to', '+232 ' + digits + (op ? ' (' + op.name + ')' : '')]]);
+            cxaReviewRows([['You withdraw', amt + ' ' + a.asset]].concat(cxaFeeRows('withdraw', amt, a.asset), [['From network', cxaChainName(chain)], ['Money goes to', '+232 ' + digits + (op ? ' (' + op.name + ')' : '')]]));
             plEl('cxa-rev-warn').textContent = 'You receive Leones. The final amount depends on the exchange rate and fee when your coin arrives. If the payout fails, your coin comes back to this account.';
             cxaOpenReview();
         }
@@ -13632,6 +13643,9 @@
                 plEl('cxa-noaddr').classList.toggle('hidden', has);
                 if (has) {
                     plEl('cxa-warn').textContent = 'Send only ' + a.asset + ' on the ' + a.chainName + ' network to this address. Other coins or networks can be lost.';
+                    const dfee = parseFloat((a.fees || {}).deposit) || 0;
+                    plEl('cxa-depfee').textContent = dfee > 0 ? 'A fee of ' + dfee + '% is taken from each deposit.' : '';
+                    plEl('cxa-depfee').classList.toggle('hidden', !(dfee > 0));
                     plEl('cxa-addr').textContent = a.address;
                     let svg = '';
                     try { if (window.DWQR) svg = window.DWQR.svg(a.address, {}); } catch (_) { svg = ''; }
@@ -13643,8 +13657,10 @@
                 }
                 const h = a.history || [];
                 plEl('cxa-hist').innerHTML = h.length ? h.map((x) => {
-                    const out = x.kind !== 'DEPOSIT';
-                    const label = x.kind === 'SEND' ? 'Sent' + (x.to ? ' to ' + cxaShort(x.to) : '') : x.kind === 'WITHDRAW' ? 'Withdrawal to mobile money' : 'Deposit';
+                    const out = x.credit === undefined ? x.kind !== 'DEPOSIT' : !x.credit;
+                    const label = x.kind === 'SEND' ? 'Sent' + (x.to ? ' to ' + cxaShort(x.to) : '') : x.kind === 'WITHDRAW' ? 'Withdrawal to mobile money'
+                        : x.kind === 'SEND_FEE' || x.kind === 'WITHDRAW_FEE' ? (x.credit ? 'Fee given back' : 'Fee')
+                        : x.kind === 'DEPOSIT_FEE' ? (x.credit ? 'Deposit fee given back' : 'Deposit fee') : 'Deposit';
                     const st = x.status === 'FAILED' ? ' · Failed' : (x.status === 'PENDING' || x.status === 'REVIEW') ? ' · Processing' : '';
                     return '<div class="cxa-hist"><span>' + escapeHtml(label) + '<small>' + escapeHtml(x.chainName || '') + ' · ' + escapeHtml(new Date(x.at).toLocaleString()) + st + '</small></span>' +
                         '<b class="' + (x.status === 'FAILED' ? 'cxa-fail' : '') + '">' + (out ? '-' : '+') + escapeHtml(x.amount) + ' ' + escapeHtml(a.asset) + '</b></div>';
@@ -13710,7 +13726,13 @@
                 const a = cxaShown;
                 if (!a) return;
                 const cap = mode === 'send' ? parseFloat(a.limits.maxSend) : Math.min(parseFloat((cxaWdCfg && cxaWdCfg.maxAmount) || a.limits.maxSend), parseFloat(a.limits.maxSend));
-                plEl(mode === 'send' ? 'cxs-amt' : 'cxw-amt').value = String(Math.floor(Math.min(cxaChainBal(mode), cap) * 1e6) / 1e6);
+                const bal = cxaChainBal(mode);
+                let top = Math.floor(Math.min(bal, cap) * 1e6) / 1e6;
+                if (cxaFeePct(mode) > 0) {   // leave room for the fee
+                    top = Math.min(top, Math.floor(bal * 1e6 * 10000 / (10000 + cxaFeePct(mode))) / 1e6);
+                    while (top > 0 && top + cxaFeeOf(mode, top) > bal + 1e-9) top = (Math.round(top * 1e6) - 1) / 1e6;
+                }
+                plEl(mode === 'send' ? 'cxs-amt' : 'cxw-amt').value = String(top);
                 if (mode === 'withdraw') cxwQuote();
             });
         });

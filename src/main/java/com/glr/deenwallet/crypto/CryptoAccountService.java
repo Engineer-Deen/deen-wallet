@@ -160,8 +160,9 @@ public class CryptoAccountService {
         m.put("chain", ch);
         m.put("chainName", CHAIN_NAMES.getOrDefault(ch, ch));
         m.put("chains", chainOptions(userId, asset));
-        m.put("limits", Map.of("minSend", CryptoAccountTransferService.MIN_SEND.toPlainString(), "maxSend", CryptoAccountTransferService.MAX_SEND.toPlainString(),
-                "maxDay", CryptoAccountTransferService.MAX_DAY.toPlainString()));
+        m.put("limits", Map.of("minSend", CryptoAccountTransferService.minSend().stripTrailingZeros().toPlainString(), "maxSend", CryptoAccountTransferService.maxSend().stripTrailingZeros().toPlainString(),
+                "maxDay", CryptoAccountTransferService.maxDay().stripTrailingZeros().toPlainString()));
+        m.put("fees", Map.of("send", feePercent(com.glr.deenwallet.settings.PlatformSettings.CFEE_SEND), "withdraw", feePercent(com.glr.deenwallet.settings.PlatformSettings.CFEE_WITHDRAW), "deposit", feePercent(com.glr.deenwallet.settings.PlatformSettings.CFEE_DEPOSIT)));
         m.put("hasAddress", w != null);
         m.put("address", w == null ? null : String.valueOf(w[2]));
         m.put("balance", fmt(balanceMicro(userId, asset)));
@@ -260,6 +261,7 @@ public class CryptoAccountService {
         for (Object[] r : rows) {
             Map<String, Object> o = new LinkedHashMap<>();
             o.put("kind", String.valueOf(r[5]));
+            o.put("credit", ((Number) r[0]).longValue() > 0);   // money in (a deposit, or a fee given back)
             o.put("status", String.valueOf(r[6]));
             o.put("to", r[7] == null ? null : String.valueOf(r[7]));
             o.put("amount", fmt(Math.abs(((Number) r[0]).longValue())));
@@ -353,18 +355,36 @@ public class CryptoAccountService {
         return s == null ? null : s.trim().toUpperCase();
     }
 
+    /** True when this on-chain transaction is HoneyCoin returning the coin of one of this customer's failed withdrawals. */
+    private boolean refundOfWithdrawal(UUID userId, String hash) {
+        if (hash == null || hash.isBlank()) return false;
+        Number n = (Number) em.createNativeQuery("SELECT COUNT(*) FROM crypto_withdrawals WHERE user_id = :u AND refund_tx_id IS NOT NULL AND lower(refund_tx_id) = lower(:h)")
+                .setParameter("u", userId).setParameter("h", hash.trim()).getSingleResult();
+        return n != null && n.longValue() > 0;
+    }
+
     private void credit(UUID walletId, UUID userId, String asset, BigDecimal amount, String providerTxId, String hash, String from) {
         final long micro = amount.movePointRight(6).setScale(0, RoundingMode.DOWN).longValue();
         if (micro <= 0) return;
         final int[] added = new int[1];
-        tx.executeWithoutResult(st -> added[0] = em.createNativeQuery(
-                        "INSERT INTO crypto_account_entries (id, user_id, wallet_id, asset, kind, amount_micro, provider_tx_id, chain_tx_hash, from_address, status) "
-                                + "VALUES (:i, :u, :w, :a, 'DEPOSIT', :m, :p, CAST(:h AS text), CAST(:f AS text), 'CREDITED') ON CONFLICT (wallet_id, provider_tx_id) DO NOTHING")
-                .setParameter("i", UUID.randomUUID()).setParameter("u", userId).setParameter("w", walletId).setParameter("a", asset)
-                .setParameter("m", micro).setParameter("p", clip(providerTxId, 120)).setParameter("h", hash == null ? null : clip(hash, 140))
-                .setParameter("f", from == null ? null : clip(from, 120)).executeUpdate());
+        // DeenWallet's deposit fee (usual value 0). A coin that HoneyCoin returns after a failed withdrawal is never charged.
+        final long fee = refundOfWithdrawal(userId, hash) ? 0L : feeMicro(com.glr.deenwallet.settings.PlatformSettings.CFEE_DEPOSIT, micro);
+        tx.executeWithoutResult(st -> {
+            added[0] = em.createNativeQuery(
+                            "INSERT INTO crypto_account_entries (id, user_id, wallet_id, asset, kind, amount_micro, provider_tx_id, chain_tx_hash, from_address, status) "
+                                    + "VALUES (:i, :u, :w, :a, 'DEPOSIT', :m, :p, CAST(:h AS text), CAST(:f AS text), 'CREDITED') ON CONFLICT (wallet_id, provider_tx_id) DO NOTHING")
+                    .setParameter("i", UUID.randomUUID()).setParameter("u", userId).setParameter("w", walletId).setParameter("a", asset)
+                    .setParameter("m", micro).setParameter("p", clip(providerTxId, 120)).setParameter("h", hash == null ? null : clip(hash, 140))
+                    .setParameter("f", from == null ? null : clip(from, 120)).executeUpdate();
+            if (added[0] > 0 && fee > 0) {
+                em.createNativeQuery("INSERT INTO crypto_account_entries (id, user_id, wallet_id, asset, kind, amount_micro, provider_tx_id, status) "
+                                + "VALUES (:i, :u, :w, :a, 'DEPOSIT_FEE', :m, :p, 'CREDITED') ON CONFLICT (wallet_id, provider_tx_id) DO NOTHING")
+                        .setParameter("i", UUID.randomUUID()).setParameter("u", userId).setParameter("w", walletId).setParameter("a", asset)
+                        .setParameter("m", -fee).setParameter("p", clip("dfee:" + providerTxId, 120)).executeUpdate();
+            }
+        });
         if (added[0] == 0) return;   // already written
-        String shown = fmt(micro);
+        String shown = fmt(micro) + (fee > 0 ? " (fee " + fmt(fee) + ")" : "");
         try {
             notifications.create(userId, "CRYPTO_DEPOSIT", "Crypto deposit received",
                     "You received " + shown + " " + asset + " in your " + asset + " account.", null, clip(providerTxId, 24));
@@ -466,6 +486,15 @@ public class CryptoAccountService {
     boolean requiresKyc() { return requireKyc; }
 
     static String chainLabel(String c) { return CHAIN_NAMES.getOrDefault(c, c); }
+
+    /** DeenWallet's fee on a coin amount, in micro units, rounded half up. The percent comes from Fees & Limits (usual value 0). */
+    static long feeMicro(String key, long micro) {
+        return BigDecimal.valueOf(micro).multiply(com.glr.deenwallet.settings.PlatformSettings.fraction(key)).setScale(0, RoundingMode.HALF_UP).longValueExact();
+    }
+
+    static String feePercent(String key) {
+        return com.glr.deenwallet.settings.PlatformSettings.get(key).stripTrailingZeros().toPlainString();
+    }
 
     static String parseAsset(String a) {
         String s = a == null ? "" : a.trim().toUpperCase();

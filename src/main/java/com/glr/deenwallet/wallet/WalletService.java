@@ -74,15 +74,18 @@ public class WalletService {
     private static final long MIN_MINOR = 100;                    // SLE 1.00
     private static final long MAX_MINOR = 10_000_000_000L;        // SLE 100,000,000.00
     private static final long ADVISORY_LOCK = 7_340_035L;
-    /** Monime charges about 1% on every payout (same share the conversion fee already assumes). */
-    static final String FEE_PERCENT_TEXT = "1%";
+    /** The payout fee in percent, as text for the screens (for example "1%"). Set in Fees & Limits. */
+    static String feePercentText() {
+        return com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.WALLET_PAYOUT).stripTrailingZeros().toPlainString() + "%";
+    }
     private static final java.time.format.DateTimeFormatter WHEN =
             java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm 'UTC'", java.util.Locale.ENGLISH)
                     .withZone(java.time.ZoneOffset.UTC);
 
-    /** Monime payout fee for an amount, in minor units: 1%, rounded half up. */
+    /** Payout fee for an amount, in minor units: the wallet payout percent (1% by default), rounded half up. */
     static long feeOf(long minor) {
-        return (minor + 50) / 100;
+        return java.math.BigDecimal.valueOf(minor).multiply(com.glr.deenwallet.settings.PlatformSettings.fraction(com.glr.deenwallet.settings.PlatformSettings.WALLET_PAYOUT))
+                .setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
     }
     static final Map<String, String> MOMO_PROVIDERS = new LinkedHashMap<>();
     static {
@@ -649,7 +652,7 @@ public class WalletService {
         } catch (RuntimeException e) {
             log.warn("Wallet: could not load the bank list: {}", e.toString());
         }
-        return new Options(momo, bankList, FEE_PERCENT_TEXT);
+        return new Options(momo, bankList, feePercentText());
     }
 
     public Lookup lookup(User me, String method, String providerId, String destination) {

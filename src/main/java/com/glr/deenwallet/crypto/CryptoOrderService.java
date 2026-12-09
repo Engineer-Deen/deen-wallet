@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
 /**
  * "Send to a crypto wallet": the customer pays with Orange Money / Africell Money and HoneyCoin sends USDT or USDC to the wallet
  * address they give. DeenWallet never holds the money or the crypto: HoneyCoin charges the customer's phone directly.
- * On by default (it also needs the HoneyCoin keys); CRYPTO_ENABLED=false in the env file switches it off. Limits (env): CRYPTO_MIN_MINOR, CRYPTO_MAX_MINOR, CRYPTO_DAILY_LIMIT_MINOR,
+ * On by default (it also needs the HoneyCoin keys); CRYPTO_ENABLED=false in the env file switches it off. Limits: set by a super admin in Fees & Limits (separate from the KYC limit).
  * CRYPTO_REQUIRE_KYC (default true: only ID-verified customers).
  */
 @Service
@@ -107,12 +107,10 @@ public class CryptoOrderService {
 
     @Value("${CRYPTO_ENABLED:true}")
     private boolean enabled;
-    @Value("${CRYPTO_MIN_MINOR:500}")
-    private long minMinor;
-    @Value("${CRYPTO_MAX_MINOR:200000}")
-    private long maxMinor;
-    @Value("${CRYPTO_DAILY_LIMIT_MINOR:500000}")
-    private long dailyMinor;
+    /** The crypto buy limits (in minor units, 100 = SLE 1) come from Fees & Limits. They are separate from the KYC limit. */
+    private static long minMinor() { return com.glr.deenwallet.settings.PlatformSettings.minor(com.glr.deenwallet.settings.PlatformSettings.BUY_MIN); }
+    private static long maxMinor() { return com.glr.deenwallet.settings.PlatformSettings.minor(com.glr.deenwallet.settings.PlatformSettings.BUY_MAX); }
+    private static long dailyMinor() { return com.glr.deenwallet.settings.PlatformSettings.minor(com.glr.deenwallet.settings.PlatformSettings.BUY_DAY); }
     @Value("${CRYPTO_REQUIRE_KYC:true}")
     private boolean requireKyc;
     @Value("${HONEYCOIN_WEBHOOK_SECRET:}")
@@ -171,8 +169,9 @@ public class CryptoOrderService {
         m.put("sandbox", honey.sandbox());
         boolean verified = kyc.isVerified(userId);
         m.put("needsVerification", requireKyc && !verified);
-        m.put("minMinor", minMinor);
-        m.put("dailyLeftMinor", kyc.snapshot(userId).mobileMoney().remainingMinor());   // the customer's KYC daily limit is the only limit
+        m.put("minMinor", minMinor());
+        m.put("maxMinor", maxMinor());
+        m.put("dailyLeftMinor", Math.max(0L, dailyMinor() - usedLast24h(userId)));   // crypto has its own limits, not the KYC limit
         m.put("assets", assetList(false));
         m.put("operators", operatorList());
         return m;
@@ -273,7 +272,12 @@ public class CryptoOrderService {
             long open = count("SELECT COUNT(*) FROM crypto_orders WHERE user_id = :u AND status IN ('CREATED','PENDING') "
                     + "AND created_at > now() - interval '6 hours'", "u", userId);
             if (open >= 2) throw new IllegalStateException("You already have crypto payments waiting. Approve or wait for them to finish first.");
-            kyc.enforceGeneral(userId, minor);
+            long dayLeft = dailyMinor() - usedLast24h(userId);
+            if (minor > dayLeft) {
+                throw new IllegalStateException(dayLeft <= 0
+                        ? "You have reached the crypto limit of SLE " + money(dailyMinor()) + " in 24 hours. Please try again later."
+                        : "This is more than your crypto limit left. You can pay up to SLE " + money(dayLeft) + " more in the next 24 hours.");
+            }
             reference = newReference();
             tx.executeWithoutResult(st -> em.createNativeQuery(
                     "INSERT INTO crypto_orders (id, user_id, reference, amount_minor, operator, phone, asset, chain, address, status) "
@@ -496,7 +500,8 @@ public class CryptoOrderService {
     private long toMinor(BigDecimal a) {
         if (a == null || a.scale() > 2 || a.signum() <= 0) throw new IllegalArgumentException("Enter an amount in leones (up to 2 decimal places).");
         long minor = a.movePointRight(2).longValueExact();
-        if (minor < minMinor) throw new IllegalArgumentException("The smallest amount is SLE " + money(minMinor) + ".");
+        if (minor < minMinor()) throw new IllegalArgumentException("The smallest amount is SLE " + money(minMinor()) + ".");
+        if (minor > maxMinor()) throw new IllegalArgumentException("The largest amount for one payment is SLE " + money(maxMinor()) + ".");
         return minor;
     }
 

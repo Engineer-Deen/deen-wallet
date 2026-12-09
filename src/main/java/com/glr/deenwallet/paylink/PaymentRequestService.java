@@ -271,6 +271,9 @@ public class PaymentRequestService {
         m.put("payeeType", row[7]);
         m.put("payeePhoto", ownerPhoto(row[1]));
         m.put("cardEnabled", cardEnabled);
+        // The fee parts in percent, so the page adds them up the same way the server does (each part is rounded on its own).
+        m.put("feeMobileParts", java.util.List.of(com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.LINK_PART).toPlainString(), com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.LINK_PART).toPlainString()));
+        m.put("feeCardParts", java.util.List.of(com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.TRANSFER_COLLECT).toPlainString(), com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.TRANSFER_OWN).toPlainString(), com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.TRANSFER_PAYOUT).toPlainString()));
         // Card payments on a link are only for owners whose KYC identity verification was approved.
         m.put("cardOwnerVerified", !cardEnabled || kyc.isVerified(UUID.fromString(String.valueOf(row[1]))));
         m.put("shortCode", row.length > 18 ? row[18] : null);
@@ -278,8 +281,8 @@ public class PaymentRequestService {
         m.put("ussdDialFull", dialFull(row.length > 18 ? row[18] : null));
         if (row[5] != null) {
             long amount = ((Number) row[5]).longValue();
-            ConversionFee fee = ConversionFee.linkMobile(amount, "WALLET".equals(row[7]));   // USSD / mobile money: 2%
-            ConversionFee cardFee = ConversionFee.calculate(amount);                          // card: 3%
+            ConversionFee fee = ConversionFee.linkMobile(amount, "WALLET".equals(row[7]));   // USSD / mobile money (link fee parts)
+            ConversionFee cardFee = ConversionFee.calculate(amount);                          // card (transfer fee parts)
             m.put("amountMinor", amount);
             m.put("feeMinor", fee.feeValue());
             m.put("totalMinor", fee.totalChargedValue());

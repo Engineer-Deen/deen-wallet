@@ -595,7 +595,7 @@ public class TransactionService {
                 : p.bank() ? TransactionServiceType.BANK_TRANSFER : TransactionServiceType.MOBILE_MONEY;
         final long minorUnits = p.amountMinor();
         if (minorUnits < 100) throw new IllegalArgumentException("Amount must be at least 1.00");
-        final ConversionFee fee = ConversionFee.linkMobile(minorUnits, p.wallet());   // USSD / mobile money on a link: 2% (card keeps 3%)
+        final ConversionFee fee = ConversionFee.linkMobile(minorUnits, p.wallet());   // USSD / mobile money on a link: the link fee parts (card pays the transfer fee parts)
         final Money collectAmount = new Money("SLE", fee.totalChargedValue());
         final String transactionCode = generateTransactionCode();
 

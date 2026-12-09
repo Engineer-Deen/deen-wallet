@@ -58,15 +58,15 @@ public class BankWithdrawController {
         private String destinationPhone;
     }
 
-    /** feePercent is the total fee percentage (see ConversionFee.TOTAL_PERCENT). verified tells whether the customer is KYC verified. */
-    public record Config(boolean enabled, int feePercent, boolean verified) {}
+    /** feePercent is the total fee percentage (see ConversionFee.totalPercent()). verified tells whether the customer is KYC verified. */
+    public record Config(boolean enabled, java.math.BigDecimal feePercent, boolean verified) {}
 
     /** redirectUrl is the provider's hosted bank page; the customer returns to bank-return.html afterwards. */
     public record Started(TransactionResponse transaction, String redirectUrl) {}
 
     @GetMapping("/config")
     public ResponseEntity<Config> config() {
-        return ResponseEntity.ok(new Config(enabled, ConversionFee.TOTAL_PERCENT, kycLimits.isVerified(currentUserId())));
+        return ResponseEntity.ok(new Config(enabled, ConversionFee.totalPercent(), kycLimits.isVerified(currentUserId())));
     }
 
     @PostMapping

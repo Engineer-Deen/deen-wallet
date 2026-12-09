@@ -38,12 +38,14 @@ public class CryptoAccountTransferService {
 
     private static final Logger log = LoggerFactory.getLogger(CryptoAccountTransferService.class);
 
-    static final BigDecimal MIN_SEND = new BigDecimal("1");
-    static final BigDecimal MAX_SEND = new BigDecimal("1000");
+    /** Send limits come from Fees & Limits. */
+    static BigDecimal minSend() { return com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.SEND_MIN); }
+    static BigDecimal maxSend() { return com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.SEND_MAX); }
     /** All sends and withdrawals of one customer together, in the last 24 hours (USDT and USDC are both counted as one dollar). */
-    static final BigDecimal MAX_DAY = new BigDecimal("3000");
+    static BigDecimal maxDay() { return com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.SEND_DAY); }
 
-    private static final String ENTRY_COLUMNS = "CAST(e.id AS text), e.kind, e.status, e.asset, w.chain, e.amount_micro, e.to_address, CAST(e.withdrawal_id AS text), e.failure_reason";
+    private static final String ENTRY_COLUMNS = "CAST(e.id AS text), e.kind, e.status, e.asset, w.chain, e.amount_micro, e.to_address, CAST(e.withdrawal_id AS text), e.failure_reason, "
+            + "(SELECT COALESCE(-SUM(f.amount_micro), 0) FROM crypto_account_entries f WHERE f.user_id = e.user_id AND f.provider_tx_id = 'fee:' || CAST(e.request_id AS text) AND f.status <> 'FAILED')";
 
     private final HoneyCoinClient honey;
     private final CryptoAccountService accounts;
@@ -114,12 +116,12 @@ public class CryptoAccountTransferService {
     }
 
     /** What a request was checked to be: the coin, the network, the amount and the wallet it leaves from. */
-    private record Plan(String asset, String chain, BigDecimal amount, long micro, UUID requestId, UUID walletId, String providerWalletId, String address) { }
+    private record Plan(String asset, String chain, BigDecimal amount, long micro, UUID requestId, UUID walletId, String providerWalletId, String address, long feeMicro) { }
 
     // ---------- send ----------
 
     public Map<String, Object> send(UUID userId, String assetId, SendRequest b) {
-        Plan p = plan(userId, assetId, b.getChain(), b.getAmount(), b.getRequestId());
+        Plan p = plan(userId, assetId, b.getChain(), b.getAmount(), b.getRequestId(), com.glr.deenwallet.settings.PlatformSettings.CFEE_SEND);
         Map<String, Object> again = existing(userId, p.requestId());
         if (again != null) return again;
         String to = b.getTo() == null ? "" : b.getTo().trim();
@@ -139,7 +141,7 @@ public class CryptoAccountTransferService {
         if (!CryptoOrderService.offrampChainIds().contains(b.getChain() == null ? "" : b.getChain().trim().toUpperCase())) {
             throw new IllegalArgumentException("Withdrawing to mobile money is not available on that network. Choose another network.");
         }
-        Plan p = plan(userId, assetId, b.getChain(), b.getAmount(), b.getRequestId());
+        Plan p = plan(userId, assetId, b.getChain(), b.getAmount(), b.getRequestId(), com.glr.deenwallet.settings.PlatformSettings.CFEE_WITHDRAW);
         Map<String, Object> again = existing(userId, p.requestId());
         if (again != null) return again;
         auth.verifyPin(userId, b.getPin());
@@ -187,7 +189,7 @@ public class CryptoAccountTransferService {
     // ---------- shared steps ----------
 
     /** Checks everything that does not need the PIN: the service is on, the customer may use it, the coin, the network, the amount and the request id. */
-    private Plan plan(UUID userId, String assetId, String chainId, BigDecimal amount, String requestIdText) {
+    private Plan plan(UUID userId, String assetId, String chainId, BigDecimal amount, String requestIdText, String feeKey) {
         accounts.requireEnabled();
         safety.requireOpenForCustomers();
         User u = users.findById(userId).orElseThrow(() -> new IllegalArgumentException("User not found"));
@@ -197,8 +199,8 @@ public class CryptoAccountTransferService {
         final String chain = accounts.parseChain(chainId);
         if (!accounts.accountExists(userId, asset)) throw new IllegalArgumentException("Open this account first.");
         if (amount == null || amount.signum() <= 0 || amount.scale() > 6) throw new IllegalArgumentException("Enter a valid amount.");
-        if (amount.compareTo(MIN_SEND) < 0) throw new IllegalArgumentException("The smallest amount is " + MIN_SEND.toPlainString() + " " + asset + ".");
-        if (amount.compareTo(MAX_SEND) > 0) throw new IllegalArgumentException("The largest amount for one transfer is " + MAX_SEND.toPlainString() + " " + asset + ".");
+        if (amount.compareTo(minSend()) < 0) throw new IllegalArgumentException("The smallest amount is " + minSend().stripTrailingZeros().toPlainString() + " " + asset + ".");
+        if (amount.compareTo(maxSend()) > 0) throw new IllegalArgumentException("The largest amount for one transfer is " + maxSend().stripTrailingZeros().toPlainString() + " " + asset + ".");
         final UUID requestId;
         try {
             requestId = UUID.fromString(requestIdText == null ? "" : requestIdText.trim());
@@ -208,7 +210,7 @@ public class CryptoAccountTransferService {
         Object[] w = accounts.walletRow(userId, chain);
         if (w == null) throw new IllegalArgumentException("You have no " + CryptoAccountService.chainLabel(chain) + " balance. Choose a network where you have " + asset + ".");
         long micro = amount.movePointRight(6).longValueExact();
-        return new Plan(asset, chain, amount, micro, requestId, UUID.fromString(String.valueOf(w[0])), String.valueOf(w[1]), String.valueOf(w[2]));
+        return new Plan(asset, chain, amount, micro, requestId, UUID.fromString(String.valueOf(w[0])), String.valueOf(w[1]), String.valueOf(w[2]), CryptoAccountService.feeMicro(feeKey, micro));
     }
 
     /**
@@ -222,22 +224,29 @@ public class CryptoAccountTransferService {
             if (count("SELECT COUNT(*) FROM crypto_account_entries WHERE user_id = :u AND request_id = :r", "u", userId, "r", p.requestId()) > 0) return "DUP";
             long balance = count("SELECT COALESCE(SUM(amount_micro), 0) FROM crypto_account_entries WHERE wallet_id = :w AND asset = :a AND status <> 'FAILED'",
                     "w", p.walletId(), "a", p.asset());
-            if (balance < p.micro()) return "BALANCE";
+            if (balance < p.micro() + p.feeMicro()) return "BALANCE";   // the amount plus the DeenWallet fee (usual value 0)
             long day = count("SELECT COALESCE(SUM(-amount_micro), 0) FROM crypto_account_entries WHERE user_id = :u AND kind IN ('SEND', 'WITHDRAW') "
                     + "AND status <> 'FAILED' AND created_at > now() - interval '24 hours'", "u", userId, null, null);
-            if (day + p.micro() > MAX_DAY.movePointRight(6).longValueExact()) return "DAY";
+            if (day + p.micro() > maxDay().movePointRight(6).longValueExact()) return "DAY";
             em.createNativeQuery("INSERT INTO crypto_account_entries (id, user_id, wallet_id, asset, kind, amount_micro, provider_tx_id, to_address, request_id, status) "
                             + "VALUES (:i, :u, :w, :a, :k, :m, :pt, :to, :r, 'PENDING')")
                     .setParameter("i", entryId).setParameter("u", userId).setParameter("w", p.walletId()).setParameter("a", p.asset()).setParameter("k", kind)
                     .setParameter("m", -p.micro()).setParameter("pt", "out:" + p.requestId()).setParameter("to", to).setParameter("r", p.requestId()).executeUpdate();
+            if (p.feeMicro() > 0) {
+                // DeenWallet's fee: its own ledger row, written in the same transaction as the hold, and failed together with it.
+                em.createNativeQuery("INSERT INTO crypto_account_entries (id, user_id, wallet_id, asset, kind, amount_micro, provider_tx_id, status) "
+                                + "VALUES (:i, :u, :w, :a, :k, :m, :pt, 'SENT')")
+                        .setParameter("i", UUID.randomUUID()).setParameter("u", userId).setParameter("w", p.walletId()).setParameter("a", p.asset())
+                        .setParameter("k", kind + "_FEE").setParameter("m", -p.feeMicro()).setParameter("pt", "fee:" + p.requestId()).executeUpdate();
+            }
             return "OK";
         });
         if ("DUP".equals(outcome)) return null;
         if ("BALANCE".equals(outcome)) {
-            throw new IllegalStateException("Your " + p.asset() + " balance on " + CryptoAccountService.chainLabel(p.chain()) + " is too low for this amount.");
+            throw new IllegalStateException("Your " + p.asset() + " balance on " + CryptoAccountService.chainLabel(p.chain()) + " is too low for this amount" + (p.feeMicro() > 0 ? " and the fee" : "") + ".");
         }
         if ("DAY".equals(outcome)) {
-            throw new IllegalStateException("This is over the limit of " + MAX_DAY.toPlainString() + " USD of transfers in 24 hours. Try a smaller amount or try again later.");
+            throw new IllegalStateException("This is over the limit of " + maxDay().stripTrailingZeros().toPlainString() + " USD of transfers in 24 hours. Try a smaller amount or try again later.");
         }
         return entryId;
     }
@@ -267,9 +276,46 @@ public class CryptoAccountTransferService {
     }
 
     private void release(UUID entryId, String reason) {
-        tx.executeWithoutResult(st -> em.createNativeQuery("UPDATE crypto_account_entries SET status = 'FAILED', failure_reason = :f, updated_at = now() "
-                        + "WHERE id = :i AND status IN ('PENDING', 'REVIEW')")
-                .setParameter("f", reason).setParameter("i", entryId).executeUpdate());
+        tx.executeWithoutResult(st -> {
+            int moved = em.createNativeQuery("UPDATE crypto_account_entries SET status = 'FAILED', failure_reason = :f, updated_at = now() "
+                            + "WHERE id = :i AND status IN ('PENDING', 'REVIEW')")
+                    .setParameter("f", reason).setParameter("i", entryId).executeUpdate();
+            if (moved > 0) {
+                // Nothing was sent, so DeenWallet's fee for it is released too.
+                em.createNativeQuery("UPDATE crypto_account_entries SET status = 'FAILED', failure_reason = :f, updated_at = now() "
+                                + "WHERE status <> 'FAILED' AND kind IN ('SEND_FEE', 'WITHDRAW_FEE') AND amount_micro < 0 "
+                                + "AND provider_tx_id = 'fee:' || (SELECT CAST(m.request_id AS text) FROM crypto_account_entries m WHERE m.id = :i)")
+                        .setParameter("f", reason).setParameter("i", entryId).executeUpdate();
+            }
+        });
+    }
+
+    /**
+     * Gives fees back that should not have been kept: the fee of a withdrawal whose payout failed (HoneyCoin returns the coin), and the deposit fee
+     * taken from such a returned coin. Each is a new ledger row written once (the key stops a second one).
+     */
+    @Scheduled(fixedDelay = 120_000, initialDelay = 150_000)
+    public void giveBackFees() {
+        try {
+            tx.executeWithoutResult(st -> {
+                em.createNativeQuery("INSERT INTO crypto_account_entries (id, user_id, wallet_id, asset, kind, amount_micro, provider_tx_id, status) "
+                                + "SELECT gen_random_uuid(), f.user_id, f.wallet_id, f.asset, 'WITHDRAW_FEE', -f.amount_micro, 'fb:' || substring(f.provider_tx_id from 5), 'CREDITED' "
+                                + "FROM crypto_account_entries f "
+                                + "JOIN crypto_account_entries m ON m.user_id = f.user_id AND m.kind = 'WITHDRAW' AND CAST(m.request_id AS text) = substring(f.provider_tx_id from 5) "
+                                + "JOIN crypto_withdrawals w ON w.id = m.withdrawal_id "
+                                + "WHERE f.kind = 'WITHDRAW_FEE' AND f.amount_micro < 0 AND f.status <> 'FAILED' AND f.provider_tx_id LIKE 'fee:%' AND w.status = 'FAILED' "
+                                + "ON CONFLICT (wallet_id, provider_tx_id) DO NOTHING").executeUpdate();
+                em.createNativeQuery("INSERT INTO crypto_account_entries (id, user_id, wallet_id, asset, kind, amount_micro, provider_tx_id, status) "
+                                + "SELECT gen_random_uuid(), f.user_id, f.wallet_id, f.asset, 'DEPOSIT_FEE', -f.amount_micro, 'dfb:' || substring(f.provider_tx_id from 6), 'CREDITED' "
+                                + "FROM crypto_account_entries f "
+                                + "JOIN crypto_account_entries d ON d.wallet_id = f.wallet_id AND d.kind = 'DEPOSIT' AND d.provider_tx_id = substring(f.provider_tx_id from 6) "
+                                + "JOIN crypto_withdrawals w ON w.user_id = f.user_id AND w.refund_tx_id IS NOT NULL AND d.chain_tx_hash IS NOT NULL AND lower(w.refund_tx_id) = lower(d.chain_tx_hash) "
+                                + "WHERE f.kind = 'DEPOSIT_FEE' AND f.amount_micro < 0 AND f.status <> 'FAILED' AND f.provider_tx_id LIKE 'dfee:%' "
+                                + "ON CONFLICT (wallet_id, provider_tx_id) DO NOTHING").executeUpdate();
+            });
+        } catch (RuntimeException e) {
+            log.warn("Could not give crypto fees back: {}", e.toString());
+        }
     }
 
     /** The answer was lost or unclear, so the transfer may have gone out: keep the money held and tell an admin. */
@@ -305,6 +351,7 @@ public class CryptoAccountTransferService {
         m.put("chain", r[4]);
         m.put("chainName", CryptoAccountService.chainLabel(String.valueOf(r[4])));
         m.put("amount", CryptoAccountService.fmt(micro));
+        m.put("fee", CryptoAccountService.fmt(r.length > 9 && r[9] != null ? ((Number) r[9]).longValue() : 0L));
         m.put("withdrawalId", r[7]);
         String phase;
         String message;

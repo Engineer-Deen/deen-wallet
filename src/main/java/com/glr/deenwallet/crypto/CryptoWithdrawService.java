@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * "Withdraw from crypto wallet": the customer sends USDT or USDC to a one-off address from HoneyCoin and HoneyCoin pays leones to
  * the Orange Money / Africell Money number they give. DeenWallet never holds the crypto or the money. On by default (it also needs
- * the HoneyCoin keys); CRYPTO_WITHDRAW_ENABLED=false in the env file switches it off. Coin limits (env): CRYPTO_WITHDRAW_MIN, CRYPTO_WITHDRAW_MAX.
+ * the HoneyCoin keys); CRYPTO_WITHDRAW_ENABLED=false in the env file switches it off. Limits: set by a super admin in Fees & Limits.
  * Success is never taken from a webhook: the order is always re-read from HoneyCoin first.
  */
 @Service
@@ -55,17 +55,14 @@ public class CryptoWithdrawService {
 
     @Value("${CRYPTO_WITHDRAW_ENABLED:true}")
     private boolean enabled;
-    @Value("${CRYPTO_WITHDRAW_MIN:2}")
-    private BigDecimal minCoin;
-    @Value("${CRYPTO_WITHDRAW_MAX:1000}")
-    private BigDecimal maxCoin;
+    /** The withdraw limits come from Fees & Limits. */
+    private static BigDecimal minCoin() { return com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.WD_MIN); }
+    private static BigDecimal maxCoin() { return com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.WD_MAX); }
     @Value("${CRYPTO_REQUIRE_KYC:true}")
     private boolean requireKyc;
-    /** HoneyCoin's payout limits for Sierra Leone mobile money, in leones (Supported Countries & Limits: 5 to 15,000). */
-    @Value("${CRYPTO_WITHDRAW_MIN_SLE:5}")
-    private long minPayoutSle;
-    @Value("${CRYPTO_WITHDRAW_MAX_SLE:15000}")
-    private long maxPayoutSle;
+    /** The payout worth limits in leones (HoneyCoin's own limits for Sierra Leone mobile money are 5 to 15,000). Set in Fees & Limits. */
+    private static long minPayoutSle() { return com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.WD_MIN_SLE).longValueExact(); }
+    private static long maxPayoutSle() { return com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.WD_MAX_SLE).longValueExact(); }
 
     private final Map<UUID, Object> userLocks = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastChecked = new ConcurrentHashMap<>();
@@ -109,10 +106,10 @@ public class CryptoWithdrawService {
         m.put("enabled", enabled && honey.configured());
         m.put("sandbox", honey.sandbox());
         m.put("needsVerification", requireKyc && !kyc.isVerified(userId));
-        m.put("minAmount", minCoin);
-        m.put("maxAmount", maxCoin);
-        m.put("minPayoutSle", minPayoutSle);
-        m.put("maxPayoutSle", maxPayoutSle);
+        m.put("minAmount", minCoin());
+        m.put("maxAmount", maxCoin());
+        m.put("minPayoutSle", minPayoutSle());
+        m.put("maxPayoutSle", maxPayoutSle());
         m.put("assets", CryptoOrderService.assetList(true));
         m.put("operators", CryptoOrderService.operatorList());
         return m;
@@ -151,15 +148,15 @@ public class CryptoWithdrawService {
         if (!CryptoOrderService.offrampChainIds().contains(chain)) throw new IllegalArgumentException("Choose the network you will send " + asset + " on.");
         BigDecimal amount = b.getAmount();
         if (amount == null || amount.signum() <= 0 || amount.scale() > 6) throw new IllegalArgumentException("Enter how much " + asset + " you will send.");
-        if (amount.compareTo(minCoin) < 0) throw new IllegalArgumentException("The smallest amount is " + minCoin.stripTrailingZeros().toPlainString() + " " + asset + ".");
-        if (amount.compareTo(maxCoin) > 0) throw new IllegalArgumentException("The largest amount is " + maxCoin.stripTrailingZeros().toPlainString() + " " + asset + ".");
+        if (amount.compareTo(minCoin()) < 0) throw new IllegalArgumentException("The smallest amount is " + minCoin().stripTrailingZeros().toPlainString() + " " + asset + ".");
+        if (amount.compareTo(maxCoin()) > 0) throw new IllegalArgumentException("The largest amount is " + maxCoin().stripTrailingZeros().toPlainString() + " " + asset + ".");
         // The payout is limited per transaction (leones). With the indicative rate we refuse an amount that would land outside it,
         // before the customer sends anything. When the rate is unavailable HoneyCoin's own check applies.
         Double rate = honey.fxRate(asset);
         if (rate != null) {
             double est = rate > 1 ? amount.doubleValue() * rate : amount.doubleValue() / rate;
-            if (est < minPayoutSle) throw new IllegalArgumentException("That is too small to pay out. A withdrawal must be worth at least SLE " + minPayoutSle + ". Send a little more " + asset + ".");
-            if (est > maxPayoutSle) throw new IllegalArgumentException("That is more than one payout allows. A withdrawal can be worth at most SLE " + String.format("%,d", maxPayoutSle) + ". Send less " + asset + " or split it.");
+            if (est < minPayoutSle()) throw new IllegalArgumentException("That is too small to pay out. A withdrawal must be worth at least SLE " + minPayoutSle() + ". Send a little more " + asset + ".");
+            if (est > maxPayoutSle()) throw new IllegalArgumentException("That is more than one payout allows. A withdrawal can be worth at most SLE " + String.format("%,d", maxPayoutSle()) + ". Send less " + asset + " or split it.");
         }
         String operator = b.getOperator() == null ? "" : b.getOperator().trim().toLowerCase();
         if (!CryptoOrderService.operatorIds().contains(operator)) throw new IllegalArgumentException("Choose Orange Money or Africell Money.");
