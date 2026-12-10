@@ -2913,6 +2913,7 @@
                 <button type="button" class="admin-drawer-item" data-drawer-action="kyc"><span class="admin-drawer-icon">✔</span><span class="admin-drawer-label">KYC Verification</span><span class="admin-drawer-chevron">›</span></button>
                 <button type="button" class="admin-drawer-item" id="xbo-drawer-item" data-drawer-action="xborder" style="display:none;"><span class="admin-drawer-icon">&#127757;</span><span class="admin-drawer-label">Send Abroad</span><span class="admin-drawer-chevron">›</span></button>
                 <button type="button" class="admin-drawer-item" id="abr-drawer-item" data-drawer-action="abroad" style="display:none;"><span class="admin-drawer-icon">&#127758;</span><span class="admin-drawer-label">Receive Abroad</span><span class="admin-drawer-chevron">›</span></button>
+                <button type="button" class="admin-drawer-item" id="cashout-drawer-item" data-drawer-action="cashout" style="display:none;"><span class="admin-drawer-icon">&#128181;</span><span class="admin-drawer-label">Cash Out</span><span class="admin-drawer-chevron">&#8250;</span></button>
                 <button type="button" class="admin-drawer-item" id="fees-drawer-item" data-drawer-action="fees" style="display:none;"><span class="admin-drawer-icon">%</span><span class="admin-drawer-label">Fees &amp; Limits</span><span class="admin-drawer-chevron">›</span></button>
                 <button type="button" class="admin-drawer-item" id="metrics-drawer-item" data-drawer-action="metrics" style="display:none;"><span class="admin-drawer-icon">◔</span><span class="admin-drawer-label">Server Metrics</span><span class="admin-drawer-chevron">›</span></button>
                 <button type="button" class="admin-drawer-item" data-drawer-action="waec-pins"><span class="admin-drawer-icon">▦</span><span class="admin-drawer-label">WAEC Pins</span><span class="admin-drawer-chevron">›</span></button>
@@ -3127,6 +3128,7 @@
                     <button type="button" class="wallet-action hidden" id="wallet-move-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12M15 3l4 4-4 4"/><path d="M17 17H5M9 13l-4 4 4 4"/></svg><span>Move money</span></button>
                     <button type="button" class="wallet-action hidden" id="wallet-transfer-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg><span>Send to admin</span></button>
                     <button type="button" class="wallet-action" id="wallet-cust-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><span>Send to customer</span></button>
+                    <button type="button" class="wallet-action" id="wallet-cashout-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/></svg><span>Pay a cash out</span></button>
                 </div>
             </div>
             <div class="admin-card hidden" id="wallet-waec-card" style="margin-top:10px;padding:12px 14px;cursor:pointer;">
@@ -3226,6 +3228,18 @@
                     <div class="wallet-note hidden" id="cu-who"></div>
                     <div class="wallet-note bad hidden" id="cu-error"></div>
                     <button type="button" class="btn-primary" id="cu-submit" style="margin-top:14px;">Check and send</button>
+                </div>
+            </div>
+
+            <div class="wallet-sheet-overlay" id="wallet-cashout-overlay" aria-hidden="true">
+                <div class="wallet-sheet">
+                    <div class="wallet-sheet-head"><strong>Pay a customer's cash out</strong><button type="button" class="wallet-sheet-close" data-wallet-close="cashout" aria-label="Close">&times;</button></div>
+                    <div class="wallet-note">The customer shows you a 6-digit code. Check the name and the amount, hand over the cash, then confirm with your PIN. The amount is added to your wallet.</div>
+                    <div class="wallet-field"><label for="co-code">Customer's 6-digit code</label><input id="co-code" class="wallet-input" autocomplete="off" inputmode="numeric" maxlength="6" placeholder="000000" /></div>
+                    <div class="wallet-note hidden" id="co-who"></div>
+                    <div class="wallet-field"><label for="co-pin">Your admin PIN</label><input id="co-pin" class="wallet-input" type="password" autocomplete="off" inputmode="numeric" maxlength="4" placeholder="4 digits" /></div>
+                    <div class="wallet-note bad hidden" id="co-error"></div>
+                    <button type="button" class="btn-primary" id="co-submit" style="margin-top:14px;">Check the code</button>
                 </div>
             </div>
 
@@ -3442,6 +3456,27 @@
                     <button class="btn-sm refresh" id="fees-reset">Put back the usual values</button>
                 </div>
                 <div id="fees-abroad" class="wallet-note hidden">Send Abroad fees are set per route in the Send Abroad menu, where each country and provider has its own rate and fee.</div>
+            </div>
+        </div>
+
+        <!-- CASH OUT (super admin) -->
+        <div class="scroll hidden" id="tab-cashout">
+            <div class="admin-card">
+                <p class="admin-card-title">Cash Out</p>
+                <p class="admin-card-sub">Cash that DeenWallet agents paid to customers, and the requests still waiting. Volume counts only cash that was really paid.</p>
+                <div id="cx-loading" class="loading-state hidden"><div class="spinner"></div>Loading&hellip;</div>
+                <div id="cx-error" class="error-state hidden"></div>
+                <div class="stats-grid" id="cx-stats"></div>
+                <div class="stats-grid" id="cx-periods"></div>
+                <div id="cx-agents"></div>
+            </div>
+            <div class="admin-card" style="padding:6px 12px 10px;">
+                <p class="admin-card-title" style="margin:10px 0 0;">History</p>
+                <p class="admin-card-sub" style="margin:2px 0 8px;">Every customer's cash out, newest first. Tap a waiting one to cancel it and return the money.</p>
+                <div class="wallet-search-wrap"><input id="cx-search" class="wallet-input" type="search" autocomplete="off" placeholder="Search customer name, phone or email" /></div>
+                <div class="audit-chips" id="cx-chips" style="margin-top:10px;"></div>
+                <div id="cx-list"></div>
+                <button type="button" class="btn-sm refresh hidden" id="cx-more" style="margin:10px 0 4px;width:100%;">Load more</button>
             </div>
         </div>
 
@@ -4071,6 +4106,7 @@
                 localStorage.removeItem('deenwallet_admin_refresh_token');
                 sessionStorage.removeItem('deenwallet_admin_session_last_active');
                 sessionStorage.removeItem('deenwallet_admin_profile');
+                sessionStorage.removeItem('deenwallet_admin_home');
             }
 
             // ADMIN API
@@ -4930,6 +4966,7 @@
                 'payment-links': document.getElementById('tab-payment-links'),
                 'crypto': document.getElementById('tab-crypto'),
                 'fees': document.getElementById('tab-fees'),
+                'cashout': document.getElementById('tab-cashout'),
                 'xborder': document.getElementById('tab-xborder'),
                 'abroad': document.getElementById('tab-abroad'),
                 'kyc': document.getElementById('tab-kyc'),
@@ -4937,7 +4974,7 @@
             };
 
             function showMainSection(section) {
-                if ((section === 'audit' || section === 'metrics' || section === 'fees') && !isSuperAdmin()) section = 'dashboard';
+                if ((section === 'audit' || section === 'metrics' || section === 'fees' || section === 'cashout') && !isSuperAdmin()) section = 'dashboard';
                 var amKey = { 'kyc': 'kyc', 'failed-payouts': 'failed-payouts', 'payment-links': 'payment-links', 'crypto': 'crypto', 'waec-pins': 'waec', 'users': 'users', 'errors': 'errors', 'wallet': 'wallet', 'messaging': 'messaging', 'xborder': 'send-abroad', 'abroad': 'abroad' }[section];
                 if (amKey && adminDeniedSections().indexOf(amKey) >= 0) { showToast('You do not have access to that section. Ask a super admin.'); section = 'dashboard'; }
                 applyRoleNav();
@@ -4959,6 +4996,7 @@
                 if (section === 'payment-links') loadPaymentLinks();
                 if (section === 'crypto') loadCryptoOrders();
                 if (section === 'fees') loadFees();
+                if (section === 'cashout') loadCashoutMenu();
                 if (section === 'xborder') loadXborder();
                 if (section === 'abroad') loadAbroadAdmin();
                 if (section === 'kyc') loadKyc();
@@ -5055,6 +5093,8 @@
                 if (btn) btn.style.display = sup ? '' : 'none';
                 var mxItem = document.getElementById('metrics-drawer-item');
                 if (mxItem) mxItem.style.display = sup ? '' : 'none';
+                var cashItem = document.getElementById('cashout-drawer-item');
+                if (cashItem) cashItem.style.display = sup ? '' : 'none';
                 var feesItem = document.getElementById('fees-drawer-item');
                 if (feesItem) feesItem.style.display = sup ? '' : 'none';
                 var xboItem = document.getElementById('xbo-drawer-item');
@@ -5111,6 +5151,120 @@
             document.querySelectorAll('[data-drawer-action]').forEach(function(item){ item.addEventListener('click',function(){ drawerNavigate(item.dataset.drawerAction); }); });
             document.addEventListener('keydown',function(e){ if(e.key==='Escape' && adminDrawer.classList.contains('open')) closeAdminDrawer(); });
 
+
+            // CASH OUT (super admin): totals, volume, agents and every customer's cash out
+            var cxStatus = 'ALL', cxPage = 0, cxQuery = '', cxTimer = null, cxItems = [];
+            var CX_LABEL = { OPEN: 'Waiting', PAID: 'Paid', CANCELLED: 'Cancelled', EXPIRED: 'Expired' };
+            function cxStat(label, big, sub, cls) {
+                return '<div class="stat-card ' + (cls || '') + '"><div class="number">' + big + '</div><div class="label">' + escapeHtml(label) + '</div>'
+                    + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div>';
+            }
+            function loadCashoutMenu() {
+                var loading = document.getElementById('cx-loading'), error = document.getElementById('cx-error');
+                hide(error); show(loading);
+                adminApiRequest('/api/admin/cashouts/summary').then(function (s) {
+                    var paid = s.paid || {}, open = s.open || {}, avg = paid.count ? Math.round(paid.amountMinor / paid.count) : 0;
+                    document.getElementById('cx-stats').innerHTML =
+                        cxStat('Paid out in cash', wMoney(paid.amountMinor || 0), (paid.count || 0) + ((paid.count || 0) === 1 ? ' cash out' : ' cash outs'), 'success')
+                        + cxStat('Fees earned', wMoney(paid.feeMinor || 0), 'from paid cash outs', 'primary')
+                        + cxStat('Waiting for an agent', String(open.count || 0), 'holding ' + wMoney((open.amountMinor || 0) + (open.feeMinor || 0)), 'warning')
+                        + cxStat('Average cash out', wMoney(avg), '&nbsp;')
+                        + cxStat('Cancelled', String((s.cancelled || {}).count || 0), 'by customers or admins')
+                        + cxStat('Expired', String((s.expired || {}).count || 0), 'not collected in 24 hours');
+                    document.getElementById('cx-periods').innerHTML =
+                        cxStat('Volume today', wMoney((s.today || {}).amountMinor || 0), ((s.today || {}).count || 0) + ' paid')
+                        + cxStat('Last 7 days', wMoney((s.week || {}).amountMinor || 0), ((s.week || {}).count || 0) + ' paid')
+                        + '<div style="grid-column:1 / -1;">' + cxStat('Last 30 days', wMoney((s.month || {}).amountMinor || 0), ((s.month || {}).count || 0) + ' paid') + '</div>';
+                    var ag = s.agents || [], h = '';
+                    if (ag.length) {
+                        h = '<p class="admin-card-title" style="margin:6px 0 4px;font-size:15px;">Agents - last 30 days</p>';
+                        ag.forEach(function (a) {
+                            h += '<div class="fp-row"><span>' + escapeHtml(a.name) + ' <span style="color:var(--muted);">(' + a.count + ')</span></span><strong>' + wMoney(a.amountMinor) + '</strong></div>';
+                        });
+                    }
+                    document.getElementById('cx-agents').innerHTML = h;
+                }).catch(function (e) {
+                    error.textContent = e.message || 'Could not load Cash Out.';
+                    show(error);
+                }).finally(function () { hide(loading); });
+                cxRenderChips();
+                cxLoadList(true);
+            }
+            function cxRenderChips() {
+                var box = document.getElementById('cx-chips');
+                box.innerHTML = [['ALL', 'All'], ['OPEN', 'Waiting'], ['PAID', 'Paid'], ['CANCELLED', 'Cancelled'], ['EXPIRED', 'Expired']].map(function (c) {
+                    return '<button type="button" class="audit-chip' + (cxStatus === c[0] ? ' active' : '') + '" data-cx="' + c[0] + '">' + c[1] + '</button>';
+                }).join('');
+            }
+            document.getElementById('cx-chips').addEventListener('click', function (ev) {
+                var b = ev.target.closest('[data-cx]');
+                if (!b) return;
+                cxStatus = b.getAttribute('data-cx');
+                cxRenderChips();
+                cxLoadList(true);
+            });
+            document.getElementById('cx-search').addEventListener('input', function () {
+                var v = this.value.trim();
+                clearTimeout(cxTimer);
+                cxTimer = setTimeout(function () { cxQuery = v; cxLoadList(true); }, 350);
+            });
+            document.getElementById('cx-more').addEventListener('click', function () { cxPage++; cxLoadList(false); });
+            function cxLoadList(reset) {
+                if (reset) { cxPage = 0; cxItems = []; document.getElementById('cx-list').innerHTML = '<div class="loading-state"><div class="spinner"></div>Loading&hellip;</div>'; }
+                var more = document.getElementById('cx-more');
+                adminApiRequest('/api/admin/cashouts', { params: { status: cxStatus, q: cxQuery, page: cxPage } }).then(function (d) {
+                    cxItems = cxItems.concat(d.items || []);
+                    cxRenderList();
+                    if (d.hasMore) show(more); else hide(more);
+                }).catch(function (e) {
+                    document.getElementById('cx-list').innerHTML = '<div class="error-state">' + escapeHtml(e.message || 'Could not load the history.') + '</div>';
+                    hide(more);
+                });
+            }
+            function cxRenderList() {
+                var box = document.getElementById('cx-list');
+                if (!cxItems.length) { box.innerHTML = '<div class="wallet-note" style="margin:10px 0;">No cash outs found.</div>'; return; }
+                box.innerHTML = cxItems.map(function (c, i) {
+                    var when = wTime(c.status === 'PAID' ? c.paidAt : (c.closedAt || c.createdAt));
+                    var cls = c.status === 'PAID' ? 'ok' : (c.status === 'OPEN' ? '' : 'bad');
+                    var line2 = c.status === 'PAID' ? 'Paid by ' + escapeHtml(c.agentName || 'an agent')
+                        : (c.status === 'OPEN' ? 'Asked ' + wTime(c.createdAt) : escapeHtml(CX_LABEL[c.status] || c.status));
+                    return '<div class="audit-row" data-cxi="' + i + '"><div class="audit-main"><div class="audit-title">' + escapeHtml(c.customerName) + ' &middot; ' + wMoney(c.amountMinor) + '</div>'
+                        + '<div class="audit-sub">' + escapeHtml(c.customerPhone) + '<br>' + line2 + (c.feeMinor ? ' &middot; fee ' + wMoney(c.feeMinor) : '') + '</div>'
+                        + '<div id="cx-act-' + i + '"></div></div>'
+                        + '<div class="audit-time"><span class="wallet-pill ' + cls + '">' + (CX_LABEL[c.status] || c.status) + '</span><br>' + (when || '') + '</div></div>';
+                }).join('');
+            }
+            document.getElementById('cx-list').addEventListener('click', function (ev) {
+                var conf = ev.target.closest('[data-cx-confirm]');
+                if (conf) { cxCancel(parseInt(conf.getAttribute('data-cx-confirm'), 10), conf); return; }
+                if (ev.target.closest('.cx-pin') || ev.target.closest('[data-cx-confirm]')) return;
+                var row = ev.target.closest('[data-cxi]');
+                if (!row) return;
+                var i = parseInt(row.getAttribute('data-cxi'), 10), c = cxItems[i];
+                var slot = document.getElementById('cx-act-' + i);
+                if (!c || c.status !== 'OPEN' || !slot) return;
+                if (slot.innerHTML) { slot.innerHTML = ''; return; }
+                slot.innerHTML = '<div class="cx-pin" style="margin-top:8px;"><div class="wallet-note">Cancel this cash out and return ' + wMoney(c.amountMinor + c.feeMinor) + ' to the customer?</div>'
+                    + '<input class="wallet-input" id="cx-pin-' + i + '" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Your admin PIN" style="margin-top:6px;" />'
+                    + '<div class="wallet-note bad hidden" id="cx-err-' + i + '"></div>'
+                    + '<button type="button" class="btn-sm refresh" data-cx-confirm="' + i + '" style="margin-top:6px;width:100%;">Cancel and return the money</button></div>';
+            });
+            function cxCancel(i, btn) {
+                var c = cxItems[i], pin = (document.getElementById('cx-pin-' + i) || {}).value || '', err = document.getElementById('cx-err-' + i);
+                hide(err);
+                if (!c) return;
+                if (!/^\d{4}$/.test(pin.trim())) { err.textContent = 'Enter your 4-digit PIN.'; show(err); return; }
+                btn.disabled = true; btn.textContent = 'Cancelling...';
+                adminApiRequest('/api/admin/cashouts/' + encodeURIComponent(c.id) + '/cancel', { method: 'POST', body: { pin: pin.trim() } }).then(function () {
+                    showToast('Cancelled. The money is back in the customer\'s balance.');
+                    loadCashoutMenu();
+                }).catch(function (e) {
+                    err.textContent = e.message || 'Could not cancel.';
+                    show(err);
+                    btn.disabled = false; btn.textContent = 'Cancel and return the money';
+                });
+            }
 
             // FEES & LIMITS (super admin): pick a section, change its values, save with the PIN
             var feesData = null;
@@ -6976,11 +7130,12 @@
             function loadDashboard() {
                 var loading = document.getElementById('dashboard-loading');
                 var error = document.getElementById('dashboard-error');
-                show(loading);
                 hide(error);
+                // Show what was on the Home screen last time at once, then refresh it quietly (no waiting spinner when you come back to Home).
+                var cachedHome = null;
+                try { cachedHome = JSON.parse(sessionStorage.getItem('deenwallet_admin_home') || 'null'); } catch (e) { cachedHome = null; }
 
-                adminApiRequest('/api/admin/home')
-                    .then(function (h) {
+                var paintHome = function (h) {
                         function money(v) { return Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
                         function num(v) { return Number(v || 0).toLocaleString(); }
                         document.getElementById('stat-users').textContent = num(h.totalUsers);
@@ -7023,9 +7178,16 @@
                             box.appendChild(b);
                         });
                         hide(loading);
+                };
+                if (cachedHome) paintHome(cachedHome); else show(loading);
+                adminApiRequest('/api/admin/home')
+                    .then(function (h) {
+                        try { sessionStorage.setItem('deenwallet_admin_home', JSON.stringify(h)); } catch (e) { }
+                        paintHome(h);
                     })
                     .catch(function (e) {
                         hide(loading);
+                        if (cachedHome) return;
                         error.textContent = e.message || 'Failed to load dashboard.';
                         show(error);
                     });
@@ -7161,6 +7323,14 @@
                         + '<div class="wallet-row-icon neutral">' + W_ICON_DOT + '</div>'
                         + '<div class="wallet-row-main"><div class="wallet-row-title">Money moved between accounts</div><div class="wallet-row-sub">' + subx + '</div></div>'
                         + '<div class="wallet-row-side"><div class="wallet-amount">' + wAmt(a.amount) + '</div><span class="wallet-pill ' + clsx + '">' + txtx + '</span></div>'
+                        + '</div>';
+                }
+                if (a.kind === 'cashout') {
+                    var tco = wTime(a.at);
+                    return '<div class="wallet-row">'
+                        + '<div class="wallet-row-icon">' + W_ICON_IN + '</div>'
+                        + '<div class="wallet-row-main"><div class="wallet-row-title">Cash out paid</div><div class="wallet-row-sub">' + escapeHtml(a.detail || '') + (tco ? '<br>' + tco : '') + '</div></div>'
+                        + '<div class="wallet-row-side"><div class="wallet-amount in">+ ' + wAmt(a.amount) + '</div><span class="wallet-pill ok">Completed</span></div>'
                         + '</div>';
                 }
                 if (a.kind === 'customer_transfer') {
@@ -7317,6 +7487,7 @@
                 walletState.timer = setInterval(function () {
                     var tabEl = document.getElementById('tab-wallet');
                     if (!tabEl || tabEl.classList.contains('hidden')) { clearInterval(walletState.timer); walletState.timer = null; return; }
+                    if (document.hidden) return;
                     if (document.querySelector('.wallet-sheet-overlay.open')) return;
                     walletRefreshSummary().catch(function () { });
                     if (walletState.pages <= 1 && !walletState.query) walletLoadList(false);
@@ -7374,7 +7545,7 @@
             document.querySelectorAll('[data-wallet-close]').forEach(function (b) {
                 b.addEventListener('click', function () { walletCloseSheet(b.getAttribute('data-wallet-close')); });
             });
-            ['withdraw', 'transfer', 'detail', 'move', 'cust'].forEach(function (n) {
+            ['withdraw', 'transfer', 'detail', 'move', 'cust', 'cashout'].forEach(function (n) {
                 var ov = document.getElementById('wallet-' + n + '-overlay');
                 if (ov) ov.addEventListener('click', function (e) { if (e.target === ov) walletCloseSheet(n); });
             });
@@ -8002,6 +8173,59 @@
                     btn.disabled = false;
                     btn.textContent = custStage ? 'Confirm and send' : 'Check and send';
                     document.getElementById('cu-pin').value = '';
+                });
+            });
+
+            // Pay a customer's cash out: the agent checks the code, then confirms with the PIN
+            var coStage = 0;
+            function coReset() {
+                coStage = 0;
+                hide(document.getElementById('co-who'));
+                document.getElementById('co-submit').textContent = 'Check the code';
+            }
+            function walletOpenCashout() {
+                walletSheetError('co-error', null);
+                ['co-code', 'co-pin'].forEach(function (id) { document.getElementById(id).value = ''; });
+                coReset();
+                walletOpenSheet('cashout');
+            }
+            document.getElementById('wallet-cashout-btn').addEventListener('click', walletOpenCashout);
+            document.getElementById('co-code').addEventListener('input', function () { walletSheetError('co-error', null); coReset(); });
+            document.getElementById('co-submit').addEventListener('click', function () {
+                var btn = this;
+                var code = document.getElementById('co-code').value.replace(/\s/g, '');
+                var pin = document.getElementById('co-pin').value.trim();
+                walletSheetError('co-error', null);
+                if (!/^\d{6}$/.test(code)) { walletSheetError('co-error', 'Enter the customer\'s 6-digit code.'); return; }
+                if (!/^\d{4}$/.test(pin)) { walletSheetError('co-error', 'Enter your 4-digit PIN.'); return; }
+                btn.disabled = true;
+                if (coStage === 0) {
+                    btn.textContent = 'Checking...';
+                    adminApiRequest('/api/admin/wallet/cashout/lookup', { params: { code: code } }).then(function (c) {
+                        var who = document.getElementById('co-who');
+                        who.className = 'wallet-note ok';
+                        who.textContent = 'Pay ' + wMoney(c.amountMinor) + ' in cash to ' + c.customerName + ' (' + c.customerPhone + ')? Hand over the cash first, then tap Confirm.';
+                        show(who);
+                        coStage = 1;
+                        btn.textContent = 'I paid the cash - confirm';
+                    }).catch(function (e) {
+                        walletSheetError('co-error', e.message || 'This code is not valid.');
+                        btn.textContent = 'Check the code';
+                    }).finally(function () { btn.disabled = false; });
+                    return;
+                }
+                btn.textContent = 'Confirming...';
+                adminApiRequest('/api/admin/wallet/cashout/pay', { method: 'POST', body: { code: code, pin: pin } }).then(function (p) {
+                    walletCloseSheet('cashout');
+                    showToast('Done. ' + wMoney(p.amountMinor) + ' was added to your wallet.');
+                    walletRefreshSummary().catch(function () { });
+                    walletSetTab('activity');
+                }).catch(function (e) {
+                    walletSheetError('co-error', e.message || 'The cash out could not be confirmed.');
+                }).finally(function () {
+                    btn.disabled = false;
+                    btn.textContent = coStage ? 'I paid the cash - confirm' : 'Check the code';
+                    document.getElementById('co-pin').value = '';
                 });
             });
 
@@ -9362,7 +9586,7 @@
                         show(result);
                     })
                     .catch(function (err) {
-                        adminApiRequest('/api/admin/users')
+                        adminApiRequest('/api/admin/users', { params: { q: query, limit: 20 } })
                             .then(function (users) {
                                 var found = users.find(function (u) {
                                     return u.email === query || u.phone === query || u.accountNumber === query;
@@ -10409,7 +10633,6 @@
                 } else {
                     updateAdminSessionActive();
                 }
-                setInterval(checkAdminSession, 10000);
             }
 
             // NETWORK STATUS (mirrors the user app's banner)

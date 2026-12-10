@@ -607,6 +607,16 @@ public class WalletService {
             out.add(new Activity("transfer", String.valueOf(r[0]), instant(r[1]), ((Number) r[2]).longValue(),
                     "COMPLETED", r[3] == null ? "Admin" : (String) r[3], detail, null));
         }
+        String scopeC = isSuper ? "" : "AND e.user_id = :u ";
+        var kq = em.createNativeQuery(
+                "SELECT e.id, e.created_at, e.amount_value, u.full_name, e.counterparty_name FROM wallet_entries e "
+                        + "LEFT JOIN users u ON u.id = e.user_id WHERE e.kind = 'CASHOUT_PAID' " + scopeC
+                        + "ORDER BY e.created_at DESC LIMIT 30");
+        if (!isSuper) kq.setParameter("u", me.getId());
+        for (Object[] r : (List<Object[]>) kq.getResultList()) {
+            out.add(new Activity("cashout", String.valueOf(r[0]), instant(r[1]), ((Number) r[2]).longValue(), "COMPLETED",
+                    r[3] == null ? "Admin" : (String) r[3], "Cash paid to " + (r[4] == null ? "a customer" : r[4]) + (isSuper && r[3] != null ? " by " + r[3] : ""), null));
+        }
         if (isSuper) {
             for (Object[] r : (List<Object[]>) em.createNativeQuery(
                     "SELECT t.id, t.created_at, t.amount_value, t.status, u.full_name, t.from_account, t.failure_reason "
@@ -814,11 +824,11 @@ public class WalletService {
     // Send money to a DeenWallet customer (admin or super admin -> the customer's balance), free
     public record CustomerTarget(String name, String phone, String accountNumber) { }
 
-    private void requireAdminRole(User me) {
+    void requireAdminRole(User me) {
         if (!isSuper(me) && !"ADMIN".equals(me.getRole())) throw new IllegalArgumentException("Only admins can use the wallet.");
     }
 
-    private static String maskPhone(String p) {
+    static String maskPhone(String p) {
         if (p == null || p.length() < 8) return "";
         return p.substring(0, 4) + " *** " + p.substring(p.length() - 3);
     }
@@ -1556,7 +1566,7 @@ public class WalletService {
         }
     }
 
-    private void verifyPin(User me, String pin) {
+    void verifyPin(User me, String pin) {
         if (pin == null || !pin.matches("^\\d{4}$")) throw new IllegalArgumentException("Enter your 4-digit PIN.");
         User fresh = users.findById(me.getId()).orElseThrow(() -> new IllegalArgumentException("Admin account not found."));
         if (fresh.getPinHash() == null || fresh.getPinHash().isEmpty()) {
@@ -1630,7 +1640,7 @@ public class WalletService {
     }
 
     /** Adds money to an admin wallet (creating it if needed) and returns the new balance. Must run in a transaction. */
-    private long credit(UUID userId, long minor) {
+    long credit(UUID userId, long minor) {
         ensureWallet(userId);
         long balance = lockedBalance(userId);
         long after = balance + minor;
@@ -1639,7 +1649,7 @@ public class WalletService {
         return after;
     }
 
-    private void insertEntry(UUID userId, String kind, long amount, long balanceAfter, String note,
+    void insertEntry(UUID userId, String kind, long amount, long balanceAfter, String note,
                              UUID counterpartyId, String counterpartyName, UUID withdrawalId, UUID createdBy) {
         Map<String, Object> e = new LinkedHashMap<>();
         e.put("id", UUID.randomUUID());

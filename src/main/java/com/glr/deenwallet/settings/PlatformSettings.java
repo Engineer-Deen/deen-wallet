@@ -56,6 +56,10 @@ public class PlatformSettings {
     public static final String CFEE_SEND = "cfg.cryptofee.send_pct";
     public static final String CFEE_WITHDRAW = "cfg.cryptofee.withdraw_pct";
     public static final String CFEE_DEPOSIT = "cfg.cryptofee.deposit_pct";
+    // DeenWallet Cash Out (cash paid by an agent): fee in percent, and the smallest / largest one request in leones.
+    public static final String CASHOUT_FEE = "cfg.cashout.fee_pct";
+    public static final String CASHOUT_MIN = "cfg.cashout.min_sle";
+    public static final String CASHOUT_MAX = "cfg.cashout.max_sle";
 
     /** One setting: its section, how it is shown, its default and the range it may be saved in. */
     public record Def(String key, String section, String label, String help, String unit, BigDecimal def, BigDecimal min, BigDecimal max, int scale) { }
@@ -113,7 +117,14 @@ public class PlatformSettings {
                     List.of(
                             new Def(CFEE_SEND, "crypto-fees", "Send fee", "Of the coin amount sent from the crypto account.", "%", d("0"), d("0"), d("10"), 2),
                             new Def(CFEE_WITHDRAW, "crypto-fees", "Withdraw fee", "Of the coin amount withdrawn to mobile money.", "%", d("0"), d("0"), d("10"), 2),
-                            new Def(CFEE_DEPOSIT, "crypto-fees", "Deposit fee", "Of the coin amount deposited into the crypto account.", "%", d("0"), d("0"), d("10"), 2))));
+                            new Def(CFEE_DEPOSIT, "crypto-fees", "Deposit fee", "Of the coin amount deposited into the crypto account.", "%", d("0"), d("0"), d("10"), 2))),
+            new Section("cashout", "DeenWallet Cash Out",
+                    "A customer asks for cash from the balance and a DeenWallet agent pays it in person. The fee is taken from the balance on top of the amount and kept by DeenWallet; "
+                            + "the agent is credited the amount only. The usual fee is 0, which means no fee. A request that is not collected within 24 hours is cancelled and the money returned.",
+                    List.of(
+                            new Def(CASHOUT_FEE, "cashout", "Fee", "Of the cash amount, charged on top.", "%", d("0"), d("0"), d("10"), 2),
+                            new Def(CASHOUT_MIN, "cashout", "Smallest cash out", "One request.", "SLE", d("5"), d("1"), d("100000000"), 2),
+                            new Def(CASHOUT_MAX, "cashout", "Largest cash out", "One request.", "SLE", d("2000"), d("1"), d("100000000"), 2))));
 
     private static final Map<String, Def> BY_KEY = new LinkedHashMap<>();
     static {

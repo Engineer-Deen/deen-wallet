@@ -2361,6 +2361,12 @@
         #screen-wallet-pay .wl-savebox .wl-primary { width:auto; padding:0 18px; }
         #screen-wallet-pay .wl-prov-logo .waec-logo-fallback { font-size:13px; line-height:1.2; text-align:center; }
         #screen-wallet-pay .wl-prov-name { font-size:14px; font-weight:700; }
+        #screen-wallet-pay .wl-provs.one { grid-template-columns:1fr; }
+        #screen-wallet-pay .wl-prov.live { border-color:#1b95ab; background:#0F2B35; grid-column:1 / -1; }
+        #screen-wallet-pay .wl-prov-live { font-size:11px; font-weight:700; letter-spacing:.3px; padding:3px 10px; border-radius:999px; background:#127086; color:#fff; }
+        #screen-wallet-pay .wl-cash-code { margin:14px 0 4px; padding:16px 10px; border-radius:16px; background:#0B1F27; border:1px dashed #1b95ab; text-align:center; }
+        #screen-wallet-pay .wl-cash-code b { display:block; font-size:34px; letter-spacing:8px; color:#fff; }
+        #screen-wallet-pay .wl-cash-code span { display:block; margin-top:6px; font-size:12px; color:#8FB0B9; }
         #screen-wallet-pay .wl-prov-soon { font-size:11px; font-weight:700; letter-spacing:.3px; padding:3px 10px; border-radius:999px; background:#13303B; color:#8FD6E3; }
         #screen-wallet-pay .wl-ab-card { padding:16px; border-radius:16px; background:linear-gradient(135deg,#145A6C 0%,#0E3F4C 100%); color:#fff; }
         #screen-wallet-pay .wl-ab-card span { display:block; font-size:12px; letter-spacing:.4px; opacity:.75; }
@@ -4560,6 +4566,11 @@
                         <span class="wl-tile-name">Send to bank</span>
                         <span class="wl-tile-sub">Any listed bank</span>
                     </button>
+                    <button type="button" class="wl-tile" data-svc="cash">
+                        <span class="service-card-icon ic-green" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v.01M18 14.5v.01"/></svg></span>
+                        <span class="wl-tile-name">Cash out</span>
+                        <span class="wl-tile-sub">Get cash from an agent</span>
+                    </button>
                     <button type="button" class="wl-tile" data-svc="air">
                         <span class="service-card-icon ic-teal" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg></span>
                         <span class="wl-tile-name">Airtime top-up</span>
@@ -4770,6 +4781,47 @@
                 <div class="wl-actions">
                     <button type="button" class="wl-primary" id="wl-edsa-ok">OK</button>
                 </div>
+            </div>
+
+            <div class="wl-panel hidden" id="wl-cash">
+                <div class="wl-panel-title">Cash out</div>
+                <p class="wl-small" style="margin-top:0;">Choose how you want to get your money as cash.</p>
+                <div class="wl-provs">
+                    <button type="button" class="wl-prov" data-soon="Orange Money"><span class="wl-prov-logo"><img src="assets/provider-logos/orange-money.png" alt="Orange Money" decoding="async" data-logo-fallback="Orange Money" /></span><span class="wl-prov-name">Orange Money</span><span class="wl-prov-soon">Coming soon</span></button>
+                    <button type="button" class="wl-prov" data-soon="Afrimoney"><span class="wl-prov-logo"><img src="assets/provider-logos/afrimoney.png" alt="Afrimoney" decoding="async" data-logo-fallback="Afrimoney" /></span><span class="wl-prov-name">Afrimoney</span><span class="wl-prov-soon">Coming soon</span></button>
+                    <button type="button" class="wl-prov" data-soon="QMoney"><span class="wl-prov-logo"><img src="assets/provider-logos/qmoney.png" alt="QMoney" decoding="async" data-logo-fallback="QMoney" /></span><span class="wl-prov-name">QMoney</span><span class="wl-prov-soon">Coming soon</span></button>
+                    <button type="button" class="wl-prov live" id="wl-cash-dw"><span class="wl-prov-logo"><img src="assets/brand-logos/deenwallet-logo-sm.png" alt="DeenWallet" decoding="async" data-logo-fallback="DeenWallet" /></span><span class="wl-prov-name">DeenWallet Cash Out</span><span class="wl-prov-live">Available now</span></button>
+                </div>
+                <div class="wl-actions"><button type="button" class="wl-ghost" id="wl-cash-ok">Back</button></div>
+            </div>
+
+            <div class="wl-panel hidden" id="wl-cashdw">
+                <div class="wl-panel-title">DeenWallet Cash Out</div>
+                <div class="hidden" id="wl-cd-open">
+                    <p class="wl-small" style="margin-top:0;">Show this code to a DeenWallet agent. They will pay you the cash.</p>
+                    <div class="wl-cash-code"><b id="wl-cd-code">------</b><span id="wl-cd-expires"></span></div>
+                    <div class="wl-fee">
+                        <div class="wl-fee-row"><span>Cash you receive</span><span id="wl-cd-amount">&mdash;</span></div>
+                        <div class="wl-fee-row"><span>Service fee</span><span id="wl-cd-fee">&mdash;</span></div>
+                        <div class="wl-fee-row total"><span>Held from your balance</span><span id="wl-cd-total">&mdash;</span></div>
+                    </div>
+                    <p class="wl-small">The money stays held until the agent pays you. If you cancel, or nobody pays you within 24 hours, it comes back to your balance.</p>
+                    <div class="wl-actions"><button type="button" class="wl-ghost" id="wl-cd-cancel">Cancel this cash out</button></div>
+                </div>
+                <div class="hidden" id="wl-cd-form">
+                    <p class="wl-small" style="margin-top:0;" id="wl-cd-limits"></p>
+                    <label class="wl-field-label" for="wl-cd-input">Cash amount (SLE)</label>
+                    <input class="wl-input" id="wl-cd-input" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" />
+                    <div class="wl-fee hidden" id="wl-cd-preview">
+                        <div class="wl-fee-row"><span>Cash you receive</span><span id="wl-cd-p-amount">&mdash;</span></div>
+                        <div class="wl-fee-row"><span>Service fee</span><span id="wl-cd-p-fee">&mdash;</span></div>
+                        <div class="wl-fee-row total"><span>Taken from your balance</span><span id="wl-cd-p-total">&mdash;</span></div>
+                    </div>
+                    <div class="wl-error hidden" id="wl-cd-error"></div>
+                    <div class="wl-actions"><button type="button" class="wl-primary" id="wl-cd-go" disabled>Get my code</button></div>
+                </div>
+                <div class="hidden" id="wl-cd-off"><p class="wl-small">Cash out is not available right now. Please try again later.</p></div>
+                <div class="wl-actions"><button type="button" class="wl-ghost" id="wl-cd-back">Back</button></div>
             </div>
 
             <div class="wl-panel hidden" id="wl-data">
@@ -6558,6 +6610,8 @@
                 const e = $('wl-edsa'); if (e) hide(e);
                 const dt = $('wl-data'); if (dt) hide(dt);
                 const rm = $('wl-remit'); if (rm) hide(rm);
+                const ca = $('wl-cash'); if (ca) hide(ca);
+                const cd = $('wl-cashdw'); if (cd) hide(cd);
                 abStop();
             }
             // Airtime is not built yet: the tile opens a "Coming soon" notice instead of a payment form.
@@ -6593,7 +6647,111 @@
             window.openRemittanceService = function () { openRemit(); remitFromServices = $('wl-remit').classList.contains('hidden') ? false : true; };
             $('wl-data-ok').addEventListener('click', () => leavePay());
             $('wl-remit-ok').addEventListener('click', () => leavePay());
-            document.querySelectorAll('#wl-data .wl-prov, #wl-remit .wl-prov').forEach((b) => b.addEventListener('click', () => showToast(b.dataset.soon + ' is coming soon. We will tell you when it is ready.')));
+            document.querySelectorAll('#wl-data .wl-prov, #wl-remit .wl-prov, #wl-cash .wl-prov[data-soon]').forEach((b) => b.addEventListener('click', () => showToast(b.dataset.soon + ' is coming soon. We will tell you when it is ready.')));
+
+            // ---- Cash out: Orange Money, Afrimoney and QMoney are coming soon; DeenWallet Cash Out is a cash request that an agent pays in person
+            let cashCfg = null, cashReqId = '', cashBusy = false;
+            function openCash() { openSoonPanel('wl-cash'); }
+            $('wl-cash-ok').addEventListener('click', () => leavePay());
+            function cashNewId() {
+                try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (_) { }
+                return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+            }
+            function cashErr(msg) { const e = $('wl-cd-error'); if (!msg) { hide(e); return; } e.textContent = msg; show(e); }
+            function cashFeeMinor(amtMinor) { return Math.round(amtMinor * Number(cashCfg && cashCfg.feePercent || 0) / 100); }
+            function cashAmountMinor() {
+                const raw = $('wl-cd-input').value.trim();
+                if (!/^\d+(\.\d{1,2})?$/.test(raw)) return null;
+                const m = Math.round(Number(raw) * 100);
+                return m > 0 ? m : null;
+            }
+            function cashPaint() {
+                ['wl-cd-open', 'wl-cd-form', 'wl-cd-off'].forEach((id) => hide($(id)));
+                if (!cashCfg || !cashCfg.enabled) { show($('wl-cd-off')); return; }
+                if (cashCfg.open) {
+                    const o = cashCfg.open;
+                    $('wl-cd-code').textContent = o.code;
+                    $('wl-cd-amount').textContent = money(o.amountMinor);
+                    $('wl-cd-fee').textContent = o.feeMinor > 0 ? money(o.feeMinor) : 'Free';
+                    $('wl-cd-total').textContent = money(o.totalMinor);
+                    let until = '';
+                    try { until = 'Valid until ' + new Date(o.expiresAt).toLocaleString(); } catch (_) { }
+                    $('wl-cd-expires').textContent = until;
+                    show($('wl-cd-open'));
+                    return;
+                }
+                $('wl-cd-limits').textContent = 'Your balance: ' + money(cashCfg.balanceMinor) + '. You can cash out from ' + money(cashCfg.minMinor) + ' to ' + money(cashCfg.maxMinor) + ' at a time.'
+                    + (Number(cashCfg.feePercent) > 0 ? ' Fee: ' + Number(cashCfg.feePercent) + '%.' : ' There is no fee.');
+                show($('wl-cd-form'));
+                cashRefresh();
+            }
+            function cashRefresh() {
+                const amt = cashAmountMinor();
+                const pv = $('wl-cd-preview'), go = $('wl-cd-go');
+                cashErr('');
+                if (!cashCfg || amt === null) { hide(pv); go.disabled = true; return; }
+                const fee = cashFeeMinor(amt), total = amt + fee;
+                $('wl-cd-p-amount').textContent = money(amt);
+                $('wl-cd-p-fee').textContent = fee > 0 ? money(fee) : 'Free';
+                $('wl-cd-p-total').textContent = money(total);
+                show(pv);
+                go.disabled = false;
+                if (amt < cashCfg.minMinor) { cashErr('The smallest cash out is ' + money(cashCfg.minMinor) + '.'); go.disabled = true; }
+                else if (amt > cashCfg.maxMinor) { cashErr('The largest cash out is ' + money(cashCfg.maxMinor) + '.'); go.disabled = true; }
+                else if (total > cashCfg.balanceMinor) { cashErr('Your balance is too low for this.'); go.disabled = true; }
+            }
+            async function cashLoad() {
+                try {
+                    cashCfg = await apiRequest('/api/my-wallet/cashout');
+                } catch (e) {
+                    if (authFail(e)) return;
+                    cashCfg = null;
+                }
+                cashPaint();
+            }
+            async function openCashDw() {
+                hide($('wl-cash'));
+                $('wl-cd-input').value = '';
+                cashReqId = cashNewId();
+                show($('wl-cashdw'));
+                await cashLoad();
+            }
+            $('wl-cash-dw').addEventListener('click', () => { openCashDw(); });
+            $('wl-cd-input').addEventListener('input', cashRefresh);
+            $('wl-cd-back').addEventListener('click', () => { hide($('wl-cashdw')); show($('wl-cash')); load(true); });
+            $('wl-cd-go').addEventListener('click', () => {
+                const amt = cashAmountMinor();
+                if (!cashCfg || amt === null || cashBusy) return;
+                const fee = cashFeeMinor(amt);
+                showPinModal('Get ' + money(amt) + ' in cash from a DeenWallet agent. ' + money(amt + fee) + ' will be held from your balance. Enter your PIN to confirm.', async () => {
+                    if (cashBusy) return;
+                    cashBusy = true; cashErr('');
+                    const btn = $('wl-cd-go'); btn.disabled = true;
+                    try {
+                        await apiRequest('/api/my-wallet/cashout', { method: 'POST', body: { amount: amt / 100, requestId: cashReqId } });
+                        cashReqId = cashNewId();
+                        await cashLoad();
+                        load(true);
+                    } catch (e) {
+                        if (authFail(e)) return;
+                        cashErr((e && e.message) || 'Could not start the cash out. Please try again.');
+                        btn.disabled = false;
+                    } finally { cashBusy = false; }
+                });
+            });
+            $('wl-cd-cancel').addEventListener('click', async () => {
+                if (!cashCfg || !cashCfg.open || cashBusy) return;
+                cashBusy = true;
+                try {
+                    await apiRequest('/api/my-wallet/cashout/' + encodeURIComponent(cashCfg.open.id) + '/cancel', { method: 'POST' });
+                    showToast('Cash out cancelled. Your money is back in your balance.');
+                } catch (e) {
+                    if (authFail(e)) return;
+                    showToast((e && e.message) || 'Could not cancel this cash out.');
+                } finally { cashBusy = false; }
+                await cashLoad();
+                load(true);
+            });
 
             // ---- Receive from abroad: the customer's permanent link and the money that came through it
             const AB_COUNTRY = { BEN: 'Benin', BFA: 'Burkina Faso', CMR: 'Cameroon', CIV: "Cote d'Ivoire", COD: 'DR Congo', COG: 'Congo', ETH: 'Ethiopia', GAB: 'Gabon', GHA: 'Ghana', KEN: 'Kenya', LSO: 'Lesotho', MDG: 'Madagascar', MLI: 'Mali', MWI: 'Malawi', MOZ: 'Mozambique', NGA: 'Nigeria', RWA: 'Rwanda', SEN: 'Senegal', SLE: 'Sierra Leone', TZA: 'Tanzania', TGO: 'Togo', UGA: 'Uganda', ZMB: 'Zambia' };
@@ -6786,7 +6944,7 @@
                 } else if (onSub()) goWallet();
                 load(true);
             }
-            document.querySelectorAll('#wl-services .wl-tile').forEach((b) => b.addEventListener('click', () => { if (b.dataset.svc === 'xb') openAbroad(); else if (b.dataset.svc === 'air') openAir(); else if (b.dataset.svc === 'edsa') openEdsa(); else if (b.dataset.svc === 'data') openData(); else if (b.dataset.svc === 'remit') { remitFromServices = false; openRemit(); } else openPay(b.dataset.svc); }));
+            document.querySelectorAll('#wl-services .wl-tile').forEach((b) => b.addEventListener('click', () => { if (b.dataset.svc === 'xb') openAbroad(); else if (b.dataset.svc === 'air') openAir(); else if (b.dataset.svc === 'edsa') openEdsa(); else if (b.dataset.svc === 'data') openData(); else if (b.dataset.svc === 'cash') openCash(); else if (b.dataset.svc === 'remit') { remitFromServices = false; openRemit(); } else openPay(b.dataset.svc); }));
             $('wl-tile-pl').addEventListener('click', () => { if (typeof window.openPaymentLinksFromWallet === 'function') window.openPaymentLinksFromWallet(); });
             $('wl-p-m17').addEventListener('click', () => { setProvider('m17'); renderSaved(); refreshPay(); });
             $('wl-p-m18').addEventListener('click', () => { setProvider('m18'); renderSaved(); refreshPay(); });
