@@ -6533,7 +6533,7 @@
             // plain wording for the recovery history (no provider ids / internal codes)
             function fpHistoryLabel(a) {
                 var m = { PAYOUT_FAILED: 'Payout failed', RESEND_FAILED: 'Sending again failed', RESEND: 'Sent again', REFUND: 'Refund started',
-                    REFUND_SENT: 'Refund completed', REFUND_FAILED: 'Refund rejected by the provider' };
+                    REFUND_SENT: 'Refund completed', REFUND_FAILED: 'Refund rolled back' };
                 return m[a] || String(a || '').replace(/_/g, ' ').toLowerCase().replace(/^./, function (c) { return c.toUpperCase(); });
             }
             function fpPlainHistory(t) {
@@ -6622,7 +6622,7 @@
                         '<div class="fp-actions">' +
                         '<button class="btn-primary" id="fp-resend" disabled>Send again</button>' +
                         '<button class="btn-danger" id="fp-refund" disabled>Refund to payer</button></div>' +
-                        '<div class="fp-sub" style="margin-top:6px;">Send again retries the payout to the recipient. If it fails again, use Refund to return ' + escapeHtml(fpMoney(d.totalCharged)) + ' to ' + escapeHtml((d.sourcePhone === 'BANK' || d.sourcePhone === 'CARDIN') ? 'the customer (this was paid by bank or card, so refund it from the Monime dashboard instead)' : (d.sourcePhone || 'the paying number')) + '.</div>';
+                        '<div class="fp-sub" style="margin-top:6px;">Send again retries the payout to the recipient. If it fails again, use Refund to return ' + escapeHtml(fpMoney(d.refundAmount != null ? d.refundAmount : d.totalCharged)) + ' (the amount plus the unused payout fee; the collection fee and DeenWallet fee stay) to ' + escapeHtml((d.sourcePhone === 'BANK' || d.sourcePhone === 'CARDIN') ? 'the customer (this was paid by bank or card, so refund it from the Monime dashboard instead)' : (d.sourcePhone || 'the paying number')) + '.</div>';
                 } else if (d.status === 'REFUND_PENDING') {
                     html += '<div class="fp-verify">Refund is being sent to the paying number. This page will show Refunded once it completes.</div>';
                 } else if (d.status === 'NEEDS_REVIEW') {
@@ -6665,7 +6665,7 @@
                 }
                 var msg = kind === 'resend'
                     ? 'Send ' + fpMoney(d.amount) + ' to the recipient again for ' + d.transactionCode + '?'
-                    : 'Refund ' + fpMoney(d.totalCharged) + ' to ' + window.dwFundSource(null, refundPhone || d.sourcePhone || 'the paying number') + ' for ' + d.transactionCode + '? The customer will be emailed.';
+                    : 'Refund ' + fpMoney(d.refundAmount != null ? d.refundAmount : d.totalCharged) + ' to ' + window.dwFundSource(null, refundPhone || d.sourcePhone || 'the paying number') + ' for ' + d.transactionCode + '? The customer will be emailed.';
                 showModal(kind === 'resend' ? 'Send again' : 'Refund customer', msg, function () {
                     var b1 = document.getElementById('fp-resend'), b2 = document.getElementById('fp-refund');
                     if (b1) b1.disabled = true; if (b2) b2.disabled = true;

@@ -1703,6 +1703,21 @@ public class TransactionService {
                 .build());
     }
 
+    /**
+     * What a customer gets back when a transfer could not be delivered: the amount plus the unused payout fee.
+     * Monime's collection fee (already taken when the money arrived) and DeenWallet's own fee stay with us, so only 2% of 3% is kept.
+     * A payment made from the DeenWallet balance and a WAEC pin are refunded in full, and so is a record with no fee split.
+     */
+    public static long refundAmount(Transaction t) {
+        long total = t.getTotalChargedValue() == null ? 0L : t.getTotalChargedValue();
+        if (isWalletFunded(t) || t.getServiceType() == TransactionServiceType.WAEC_RESULT_PIN) return total;
+        long kept = (t.getMonimeDepositFeeValue() == null ? 0L : t.getMonimeDepositFeeValue())
+                + (t.getDeenWalletFeeValue() == null ? 0L : t.getDeenWalletFeeValue());
+        long amount = t.getAmountValue() == null ? 0L : t.getAmountValue();
+        long back = total - kept;
+        return back < amount ? total : back;
+    }
+
     private static String display(Long minorUnits) {
         return BigDecimal.valueOf(minorUnits == null ? 0 : minorUnits).movePointLeft(2).toPlainString();
     }
@@ -1933,18 +1948,17 @@ public class TransactionService {
         }
 
         if (isPayerUnknown(t.getSourcePhone()) || PAYER_UNKNOWN_PROVIDER.equals(t.getSourceProviderId())) {
-            markNeedsReview(t.getId(), "The number that paid is not known for this payment (the provider did not report it), so it cannot be refunded automatically. "
-                    + "Find the payer in the Monime dashboard and refund from there.");
+            rollbackRefund(t.getId(), "The number that paid is not known for this payment (the provider did not report it). Ask the customer for the exact number, type it in the Refund number box and refund again.");
             return;
         }
 
         CreatePayoutRequest request = CreatePayoutRequest.toMobileMoney(
-                new Money(t.getAmountCurrency(), t.getTotalChargedValue()),
+                new Money(t.getAmountCurrency(), refundAmount(t)),
                 t.getSourceProviderId(), t.getSourcePhone(),
                 refundSourceAccount(t));
         PayoutResult payout;
         try {
-            payout = monimeClient.createPayout(request, "refund-" + t.getId());
+            payout = monimeClient.createPayout(request, "refund-" + t.getId() + (t.getRefundAttempt() > 0 ? "-" + t.getRefundAttempt() : ""));
         } catch (org.springframework.web.client.ResourceAccessException e) {
             log.warn("Refund request timed out for {}; will retry", t.getTransactionCode());
             return;
@@ -1954,7 +1968,7 @@ public class TransactionService {
                 log.warn("Transient refund failure for {} (HTTP {}); will retry", t.getTransactionCode(), status);
                 return;
             }
-            markNeedsReview(t.getId(), "Refund rejected by provider (HTTP " + status + "): " + e.getResponseBodyAsString());
+            rollbackRefund(t.getId(), "Refund rejected by the provider (HTTP " + status + "): " + e.getResponseBodyAsString());
             return;
         }
         if (payout == null || payout.id() == null || payout.id().isBlank()) {
@@ -2012,28 +2026,32 @@ public class TransactionService {
                                 "Your money for transfer " + tx.getTransactionCode() + " has been refunded.");
                         if (tx.getPaymentRequestId() == null) userRepository.findById(tx.getUserId()).ifPresent(u ->
                                 emailService.sendRefundCompletedEmail(u.getEmail(), tx.getTransactionCode(),
-                                        display(tx.getTotalChargedValue()), tx.getSourcePhone()));
+                                        display(refundAmount(tx)), tx.getSourcePhone()));
                     }));
         } else if (st.equals("failed") || st.equals("rejected") || st.equals("canceled") || st.equals("cancelled")) {
-            markNeedsReview(t.getId(), "Refund payout " + t.getRefundPayoutId() + " ended as " + st);
+            rollbackRefund(t.getId(), "Refund payout " + t.getRefundPayoutId() + " ended as " + st);
         }
     }
 
-    private void markNeedsReview(UUID transactionId, String detail) {
+    /**
+     * A refund that did not go through (for example the Monime balance was too low, or the provider refused the number) is rolled back:
+     * the transfer returns to "Failed payout", nothing is marked refunded, and an admin can press Refund again once it is fixed.
+     * The next try uses a new provider key, so the provider does not answer with the old failed result.
+     */
+    private void rollbackRefund(UUID transactionId, String detail) {
         transactionTemplate.executeWithoutResult(x ->
                 transactionRepository.findByIdForUpdate(transactionId).ifPresent(tx -> {
                     if (tx.getStatus() != TransactionStatus.REFUND_PENDING) return;
-                    tx.setStatus(TransactionStatus.NEEDS_REVIEW);
-                    tx.setFailureReason("Your refund is being reviewed by our support team. Your money is safe.");
+                    tx.setStatus(TransactionStatus.PAYOUT_FAILED);
+                    tx.setRefundPayoutId(null);
+                    tx.setRefundAttempt(tx.getRefundAttempt() + 1);
                     transactionRepository.save(tx);
-                    recordAction(tx.getId(), "REFUND_FAILED", null, null, detail);
-                    adminAlerts.notifyAdmins(null, "failed-payouts", "REFUND_REVIEW", "Refund needs review",
-                            "A refund could not be completed for " + tx.getTransactionCode() + ". Open Failed Payouts to handle it.");
-                    log.error("ALERT MANUAL REFUND REQUIRED for transaction {} ({}): {}",
-                            tx.getTransactionCode(), tx.getId(), detail);
-                    notifyUser(tx, "TRANSACTION_REFUND_REVIEW", "Refund under review",
-                            "Your refund for transfer " + tx.getTransactionCode()
-                                    + " is being reviewed by support. Your money is safe.");
+                    recordAction(tx.getId(), "REFUND_FAILED", null, null, detail + " The refund was rolled back; no refund was sent.");
+                    adminAlerts.notifyAdmins(null, "failed-payouts", "REFUND_REVIEW", "Refund did not go through",
+                            "The refund for " + tx.getTransactionCode() + " could not be sent and was rolled back. Check the Monime balance, then open Failed Payouts and refund again.");
+                    log.error("ALERT refund rolled back for transaction {} ({}): {}", tx.getTransactionCode(), tx.getId(), detail);
+                    notifyUser(tx, "TRANSACTION_REFUND_REVIEW", "Refund delayed",
+                            "Your refund for transfer " + tx.getTransactionCode() + " is delayed. Your money is safe and we will send it as soon as we can.");
                 }));
     }
 
@@ -2213,7 +2231,7 @@ public class TransactionService {
             t.setStatus(TransactionStatus.REFUND_PENDING);
             transactionRepository.save(t);
             recordAction(transactionId, "REFUND", adminId, adminEmail,
-                    "Refund of SLE " + display(t.getTotalChargedValue()) + " to " + (isWalletFunded(t) ? "the DeenWallet balance" : mask(t.getSourcePhone()))
+                    "Refund of SLE " + display(refundAmount(t)) + " to " + (isWalletFunded(t) ? "the DeenWallet balance" : mask(t.getSourcePhone()))
                             + (override ? " (number typed by the admin; the number on record was " + was + ")" : "")
                             + (note == null || note.isBlank() ? "" : "; note: " + note.trim()));
         });
@@ -2221,7 +2239,7 @@ public class TransactionService {
         Transaction t = transactionRepository.findById(transactionId).orElseThrow();
         if (t.getPaymentRequestId() == null && !isWalletFunded(t)) userRepository.findById(t.getUserId()).ifPresent(u ->
                 emailService.sendRefundInitiatedEmail(u.getEmail(), t.getTransactionCode(),
-                        display(t.getTotalChargedValue()), t.getSourcePhone()));
+                        display(refundAmount(t)), t.getSourcePhone()));
         try {
             processRefund(transactionId);
         } catch (RuntimeException e) {

@@ -127,7 +127,7 @@ public class AdminPayoutController {
                 t.getMonimeUssdCode(), t.getMonimePayoutId(), t.getRefundPayoutId(),
                 u == null ? null : new Customer(u.getId(), u.getFullName(), u.getEmail(), u.getPhone(),
                         u.getAccountNumber(), u.isActive(), u.isLocked(), u.isEmailVerified(), u.getCreatedAt()),
-                actionable, actionable, history);
+                actionable, actionable, history, dec(TransactionService.refundAmount(t)));
     }
 
     /** Converts minor units (100 = SLE 1.00) to a decimal amount. */
@@ -164,5 +164,5 @@ public class AdminPayoutController {
                          String destinationProviderId, String destinationPhone, String destinationHolderName,
                          String bankName, String bankAccountNumber, String bankHolderName,
                          String ussdCode, String payoutId, String refundPayoutId,
-                         Customer customer, boolean canResend, boolean canRefund, List<Event> history) {}
+                         Customer customer, boolean canResend, boolean canRefund, List<Event> history, BigDecimal refundAmount) {}
 }

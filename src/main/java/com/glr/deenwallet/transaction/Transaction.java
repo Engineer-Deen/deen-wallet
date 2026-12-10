@@ -111,6 +111,10 @@ public class Transaction {
     @Column(name = "refund_payout_id", length = 100)
     private String refundPayoutId;
 
+    /** How many refund tries were rolled back (each new try uses a new provider idempotency key). */
+    @Column(name = "refund_attempt", nullable = false)
+    private int refundAttempt;
+
     @Column(name = "failure_reason", length = 1000)
     private String failureReason;
 
