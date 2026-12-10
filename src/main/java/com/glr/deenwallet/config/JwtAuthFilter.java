@@ -89,6 +89,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                         return;
                     }
 
+                    // An agent token works only on the agent endpoints, never on customer or admin ones.
+                    if ("AGENT".equals(role) && !req.getRequestURI().startsWith("/api/agent/")) {
+                        SecurityContextHolder.clearContext();
+                        sendErrorResponse(res, HttpServletResponse.SC_FORBIDDEN, "This account cannot use this service.");
+                        return;
+                    }
+
                     // 3. Mark the request as authenticated with the role from the token.
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                             uid,

@@ -760,6 +760,9 @@
             gap: 12px;
             padding: 12px 4px;
             border-bottom: 1px solid var(--border);
+            /* rows far off screen are not drawn until you scroll near them: smoother scrolling on long lists */
+            content-visibility: auto;
+            contain-intrinsic-size: auto 64px;
         }
 
         .wallet-row-icon {
@@ -4107,6 +4110,7 @@
                 sessionStorage.removeItem('deenwallet_admin_session_last_active');
                 sessionStorage.removeItem('deenwallet_admin_profile');
                 sessionStorage.removeItem('deenwallet_admin_home');
+                sessionStorage.removeItem('deenwallet_admin_wallet');
             }
 
             // ADMIN API
@@ -6603,6 +6607,15 @@
                 html += '</div>';
 
                 if (d.canResend || d.canRefund) {
+                    var fpNoBox = d.sourcePhone === 'BANK' || d.sourcePhone === 'CARDIN' || d.sourcePhone === 'CARD' || d.sourceProviderId === 'wallet';
+                    var fpKnown = /^\+232\d{8}$/.test(d.sourcePhone || '');
+                    if (!fpNoBox) {
+                        html += '<div class="fp-verify"><strong>Refund number</strong><br><span style="color:var(--muted);">' +
+                            (fpKnown ? 'The refund goes to the number that paid. If the customer says the money came from another number, type that exact number here.'
+                                : 'The number that paid was not recorded. Ask the customer for the exact number the money came from and type it here. Needed to refund.') + '</span>' +
+                            '<select id="fp-refund-prov" style="margin-top:8px;"><option value="m17">Orange Money</option><option value="m18">Africell Money</option></select>' +
+                            '<input id="fp-refund-phone" inputmode="tel" placeholder="+232XXXXXXXX" autocomplete="off" /></div>';
+                    }
                     html += '<div class="fp-verify">Ask the customer for their transaction number and type it below. Actions stay locked until it matches.' +
                         '<input id="fp-verify-code" placeholder="Transaction number from customer" autocomplete="off" /></div>' +
                         '<input class="fp-note" id="fp-note" maxlength="300" placeholder="Optional note for the audit log" />' +
@@ -6619,6 +6632,13 @@
                 document.getElementById('fp-modal').innerHTML = html;
 
                 document.getElementById('fp-close').addEventListener('click', closeFailedPayout);
+                var fpRP = document.getElementById('fp-refund-phone');
+                if (fpRP) {
+                    if (/^\+232\d{8}$/.test(d.sourcePhone || '')) {
+                        fpRP.value = d.sourcePhone;
+                        document.getElementById('fp-refund-prov').value = d.sourceProviderId === 'm18' ? 'm18' : 'm17';
+                    }
+                }
                 var input = document.getElementById('fp-verify-code');
                 if (input) {
                     input.addEventListener('input', function () {
@@ -6636,13 +6656,20 @@
                 if (!d) return;
                 var verify = (document.getElementById('fp-verify-code').value || '').trim();
                 var note = (document.getElementById('fp-note').value || '').trim();
+                var rpEl = document.getElementById('fp-refund-phone');
+                var refundPhone = rpEl ? rpEl.value.trim().replace(/[\s-]/g, '') : '';
+                var refundProv = rpEl ? document.getElementById('fp-refund-prov').value : '';
+                if (kind === 'refund' && rpEl) {
+                    if (refundPhone && !/^\+232\d{8}$/.test(refundPhone)) { showToast('Enter the refund number as +232XXXXXXXX.'); return; }
+                    if (!refundPhone && !/^\+232\d{8}$/.test(d.sourcePhone || '')) { showToast('Type the number the money came from in the Refund number box.'); return; }
+                }
                 var msg = kind === 'resend'
                     ? 'Send ' + fpMoney(d.amount) + ' to the recipient again for ' + d.transactionCode + '?'
-                    : 'Refund ' + fpMoney(d.totalCharged) + ' to ' + window.dwFundSource(null, d.sourcePhone || 'the paying number') + ' for ' + d.transactionCode + '? The customer will be emailed.';
+                    : 'Refund ' + fpMoney(d.totalCharged) + ' to ' + window.dwFundSource(null, refundPhone || d.sourcePhone || 'the paying number') + ' for ' + d.transactionCode + '? The customer will be emailed.';
                 showModal(kind === 'resend' ? 'Send again' : 'Refund customer', msg, function () {
                     var b1 = document.getElementById('fp-resend'), b2 = document.getElementById('fp-refund');
                     if (b1) b1.disabled = true; if (b2) b2.disabled = true;
-                    adminApiRequest('/api/admin/failed-payouts/' + encodeURIComponent(d.id) + '/' + kind, { method: 'POST', body: { verifiedTransactionCode: verify, note: note } })
+                    adminApiRequest('/api/admin/failed-payouts/' + encodeURIComponent(d.id) + '/' + kind, { method: 'POST', body: { verifiedTransactionCode: verify, note: note, refundPhone: kind === 'refund' ? refundPhone : undefined, refundProviderId: kind === 'refund' ? refundProv : undefined } })
                         .then(function (updated) {
                             showToast(kind === 'resend' ? 'Payout sent again.' : 'Refund started.');
                             renderFailedPayout(updated);
@@ -7396,6 +7423,11 @@
                     : tab === 'payouts' ? (walletState.account === 'waec' ? 'Every payout sent from the WAEC pin account (refunds), live.' : 'Every payout sent by DeenWallet, live.')
                     : tab === 'admins' ? 'Balances owed to admins. Tap Send money to pay an admin.'
                     : (walletIsSuper() ? 'Withdrawals and transfers made from the wallet.' : 'Pay you received and your withdrawals.');
+                document.getElementById('wallet-more').classList.toggle('hidden', !walletState.next);
+                // Nothing changed since the last drawing (the quiet 10-second refresh): leave the list alone, so it does not flicker or jump while scrolling.
+                var sig = tab + '|' + walletState.account + '|' + walletHidden + '|' + (walletState.loading && !walletState.rows.length ? 'L' : '') + '|' + !!walletState.query + '|' + JSON.stringify(walletState.rows);
+                if (sig === walletState.lastSig) return;
+                walletState.lastSig = sig;
                 if (!walletState.rows.length) {
                     list.innerHTML = walletState.loading ? '' : '<div class="empty-state">' + (tab === 'admins' ? 'No admin accounts yet.' : (searching ? 'No match found.' : 'Nothing here yet.')) + '</div>';
                 } else {
@@ -7405,7 +7437,6 @@
                     });
                     list.innerHTML = html;
                 }
-                document.getElementById('wallet-more').classList.toggle('hidden', !walletState.next);
                 list.querySelectorAll('.wallet-row[data-idx]').forEach(function (el) {
                     el.addEventListener('click', function () { walletOpenDetail(Number(el.getAttribute('data-idx'))); });
                 });
@@ -7449,6 +7480,7 @@
                         if (seq !== walletState.seq) return;
                         walletState.loading = false; hide(loading);
                         walletShowError(null); renderWalletList();
+                        if (!append && !walletState.query) walletSaveCache();
                     })
                     .catch(function (e) {
                         if (seq !== walletState.seq) return;
@@ -7462,6 +7494,7 @@
                 return adminApiRequest('/api/admin/wallet').then(function (s) {
                     walletState.summary = s;
                     renderWalletHero();
+                    if (walletState.rows.length) walletSaveCache();
                     return s;
                 });
             }
@@ -7477,11 +7510,42 @@
                 return walletLoadList(false);
             }
 
+            // The last wallet screen is kept for this sign-in, so opening the wallet again shows it at once and refreshes quietly.
+            var WALLET_CACHE = 'deenwallet_admin_wallet';
+            function walletSaveCache() {
+                if (!walletState.summary || walletState.query || walletState.pages > 1) return;
+                try {
+                    sessionStorage.setItem(WALLET_CACHE, JSON.stringify({ summary: walletState.summary, tab: walletState.tab, account: walletState.account, rows: walletState.rows.slice(0, 50), next: walletState.next }));
+                } catch (e) { }
+            }
+
             function loadWallet() {
+                var sup = isSuperAdmin();
+                var cached = null;
+                try { cached = JSON.parse(sessionStorage.getItem(WALLET_CACHE) || 'null'); } catch (e) { cached = null; }
+                if (!walletState.summary && cached && cached.summary) {
+                    walletState.summary = cached.summary;
+                    renderWalletHero();
+                }
+                var first = !walletState.started;
+                // Which list to show is known from the role, so the balance and the list are asked for at the same time.
+                var wanted = sup ? (first ? 'payments' : walletState.tab) : 'activity';
+                walletState.started = true;
+                if (walletState.tab === wanted && walletState.rows.length) {
+                    // Coming back to the screen: keep what is shown and refresh it quietly.
+                    walletLoadList(false);
+                } else if (cached && cached.tab === wanted && cached.rows && cached.rows.length && !walletState.rows.length && (cached.account || 'main') === 'main') {
+                    walletState.tab = wanted; walletState.account = 'main';
+                    walletState.rows = cached.rows; walletState.next = cached.next || null; walletState.pages = 1;
+                    document.querySelectorAll('.wallet-tab[data-wtab]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-wtab') === wanted); });
+                    renderWalletList();
+                    walletLoadList(false);
+                } else {
+                    walletSetTab(wanted);
+                }
                 walletRefreshSummary().then(function (s) {
-                    var wanted = s.superAdmin ? (walletState.tab === 'activity' && !walletState.started ? 'payments' : walletState.tab) : 'activity';
-                    walletState.started = true;
-                    return walletSetTab(wanted);
+                    // The role said one thing but the server another (rare): follow the server.
+                    if (!s.superAdmin && walletState.tab !== 'activity') return walletSetTab('activity');
                 }).catch(function (e) { walletShowError(e.message || 'Could not load the wallet.'); });
                 if (walletState.timer) clearInterval(walletState.timer);
                 walletState.timer = setInterval(function () {

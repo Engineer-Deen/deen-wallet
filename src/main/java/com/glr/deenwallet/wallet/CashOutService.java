@@ -299,8 +299,12 @@ public class CashOutService {
             if (changed != 1) throw new IllegalArgumentException("This code is not valid, was already paid, or has expired.");
             if (custId[0].equals(me.getId())) throw new IllegalArgumentException("You cannot pay your own cash out.");
             User cust = users.findById(custId[0]).orElseThrow(() -> new IllegalArgumentException("Customer not found."));
-            long after = wallet.credit(me.getId(), amount[0]);
-            wallet.insertEntry(me.getId(), "CASHOUT_PAID", amount[0], after, "Paid cash to " + cust.getFullName() + " (cash out)",
+            // A super admin has no personal wallet balance: the money simply stays free in the main account, where the
+            // super admin can withdraw it. A normal admin (agent) is credited in their own wallet and withdraws from there.
+            boolean superAgent = "SUPER_ADMIN".equals(me.getRole());
+            long after = superAgent ? 0L : wallet.credit(me.getId(), amount[0]);
+            wallet.insertEntry(me.getId(), "CASHOUT_PAID", amount[0], after,
+                    "Paid cash to " + cust.getFullName() + " (cash out)" + (superAgent ? " - kept in the main account" : ""),
                     cust.getId(), cust.getFullName(), null, me.getId());
             sweeps.accrue("co-" + cashId[0], WalletSweepService.MAIN, amount[0] + fee, "Cash out " + cashId[0]);
         });

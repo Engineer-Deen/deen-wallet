@@ -94,6 +94,8 @@ public class SecurityConfig {
                                 "/admin-reset-password.html",
                                 "/admin-reset-pin.html",
                                 "/admin.html",
+                                "/agent.html",
+                                "/api/agent/auth/**",
                                 "/transactions.html",
                                 "/pay.html",
                                 "/bank-return.html",
@@ -154,6 +156,9 @@ public class SecurityConfig {
                                 "/api/abroad/**",
                                 "/api/notifications/**"
                         ).hasRole("USER")
+
+                        // Agent-protected endpoints (DeenWallet Agents)
+                        .requestMatchers("/api/agent/**").hasRole("AGENT")
 
                         // Admin-protected endpoints
                         .requestMatchers(

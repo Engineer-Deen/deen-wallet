@@ -520,7 +520,7 @@ public class AuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-        if (isAdmin(user)) {
+        if (isAdmin(user) || "AGENT".equals(user.getRole())) {
             throw new IllegalArgumentException("Invalid user refresh token");
         }
 

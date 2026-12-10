@@ -228,9 +228,31 @@ public class BankTransferService {
         return providerId.trim();
     }
 
-    /** A bank can receive transfers when Monime says it is active and canPayTo. Name lookup support is not required. */
+    /**
+     * The banks Monime really accepts as a payout destination. Its bank list can say canPayTo for banks that the payout step then
+     * refuses ("providerId: value must be one of ..."), so a transfer to them would fail after the customer had paid.
+     * It starts with the banks Monime accepted when this was written and is replaced whenever a refusal names the accepted banks.
+     */
+    private static volatile java.util.Set<String> payoutBanks = java.util.Set.of("slb001", "slb004", "slb007", "slb009", "slb013");
+
+    private static final java.util.regex.Pattern ACCEPTED_BANKS =
+            java.util.regex.Pattern.compile("value must be one of ((?:\\\\?\"slb\\d+\\\\?\"(?:, )?)+)");
+
+    /** Reads Monime's refusal text; when it lists the accepted banks, remembers them so other banks are shown as unavailable. */
+    static void learnPayoutBanks(String monimeBody) {
+        if (monimeBody == null) return;
+        java.util.regex.Matcher m = ACCEPTED_BANKS.matcher(monimeBody);
+        if (!m.find()) return;
+        java.util.Set<String> found = new java.util.HashSet<>();
+        java.util.regex.Matcher id = java.util.regex.Pattern.compile("slb\\d+").matcher(m.group(1));
+        while (id.find()) found.add(id.group());
+        if (!found.isEmpty()) payoutBanks = java.util.Set.copyOf(found);
+    }
+
+    /** A bank can receive transfers when Monime says it is active and canPayTo and its payout step accepts it. Name lookup support is not required. */
     private boolean canReceiveTransfers(BankResult bank) {
         return bank != null
+                && payoutBanks.contains(bank.providerId())
                 && bank.status() != null && bank.status().active()
                 && bank.featureSet() != null
                 && bank.featureSet().payout() != null

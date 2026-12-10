@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b3d2e">
+<title>DeenWallet Transfer - Agents</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+:root{--g:#0b3d2e;--g2:#14684c;--ac:#1fa97a;--bg:#f3f6f4;--card:#fff;--tx:#14201b;--mu:#64756d;--bd:#dfe7e2;--er:#c0392b;--ok:#1e8e5a;--wa:#b7791f}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1512;--card:#16211c;--tx:#e8f1ec;--mu:#93a79c;--bd:#26362f}}
+*{box-sizing:border-box}html,body{margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;-webkit-text-size-adjust:100%}
+.top{background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;padding:22px 16px 56px;text-align:center}
+.top img{height:44px;width:auto;display:block;margin:0 auto 8px}
+.top h1{margin:0;font-size:20px}.top p{margin:4px 0 0;font-size:13px;opacity:.85}
+.wrap{max-width:460px;margin:-36px auto 32px;padding:0 16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:20px 16px;box-shadow:0 6px 24px rgba(0,0,0,.08)}
+h2{margin:0 0 4px;font-size:18px}.sub{margin:0 0 14px;color:var(--mu);font-size:13px;line-height:1.45}
+label{display:block;font-size:12px;font-weight:600;margin:12px 0 5px;color:var(--mu)}
+input,select{width:100%;padding:12px;border:1px solid var(--bd);border-radius:12px;font-size:16px;background:var(--bg);color:var(--tx);outline:none}
+input:focus,select:focus{border-color:var(--ac)}
+.btn{display:block;width:100%;margin-top:16px;padding:14px;border:0;border-radius:12px;background:var(--g2);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+.btn:disabled{opacity:.55;cursor:default}.btn.ghost{background:transparent;color:var(--g2);border:1px solid var(--bd)}
+.link{background:none;border:0;color:var(--g2);font-weight:600;font-size:14px;padding:10px;cursor:pointer;width:100%;margin-top:6px}
+.msg{display:none;margin-top:12px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.4}
+.msg.show{display:block}.msg.err{background:rgba(192,57,43,.12);color:var(--er)}.msg.ok{background:rgba(30,142,90,.12);color:var(--ok)}
+.steps{display:flex;gap:6px;margin-bottom:14px}.steps i{flex:1;height:5px;border-radius:3px;background:var(--bd)}.steps i.on{background:var(--ac)}
+.photo{border:1.5px dashed var(--bd);border-radius:14px;padding:12px;margin-top:10px;display:flex;align-items:center;gap:12px}
+.photo img{width:72px;height:54px;object-fit:cover;border-radius:8px;background:var(--bg);display:none}
+.photo.has img{display:block}.photo b{display:block;font-size:14px}.photo small{color:var(--mu);font-size:12px}
+.photo button{margin-left:auto;padding:9px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font-weight:600;cursor:pointer}
+.badge{display:inline-block;padding:5px 12px;border-radius:99px;font-size:12px;font-weight:700}
+.b-p{background:rgba(183,121,31,.15);color:var(--wa)}.b-a{background:rgba(30,142,90,.15);color:var(--ok)}.b-r{background:rgba(192,57,43,.13);color:var(--er)}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--bd);font-size:14px}.row span:first-child{color:var(--mu)}.row span:last-child{text-align:right;font-weight:600;word-break:break-word}
+.hide{display:none!important}.center{text-align:center}
+.note{font-size:12px;color:var(--mu);margin-top:12px;line-height:1.5;text-align:center}
+</style>
+</head>
+<body>
+<div class="top"><img src="/assets/brand-logos/deenwallet-logo-sm.png" alt="DeenWallet Transfer" onerror="this.style.display='none'"><h1>DeenWallet Transfer</h1><p>Agents</p></div>
+<div class="wrap">
+
+<div class="card" id="v-login">
+  <h2>Agent sign in</h2><p class="sub">Sign in to your DeenWallet agent account.</p>
+  <label for="l-email">Email</label><input id="l-email" type="email" autocomplete="username" inputmode="email">
+  <label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password">
+  <div id="login-human" data-human-check></div>
+  <div class="msg" id="l-msg"></div>
+  <button class="btn" id="l-go">Sign in</button>
+  <button class="link" id="l-reg">New here? Become a DeenWallet agent</button>
+</div>
+
+<div class="card hide" id="v-reg">
+  <div class="steps"><i id="s1" class="on"></i><i id="s2"></i><i id="s3"></i></div>
+  <div id="r1">
+    <h2>Your details</h2><p class="sub">Use your real name, exactly as on your ID.</p>
+    <label for="r-name">Full name (first and last)</label><input id="r-name" autocomplete="name" maxlength="100">
+    <label for="r-phone">Phone number</label><input id="r-phone" type="tel" inputmode="tel" placeholder="+23276123456" autocomplete="tel">
+    <label for="r-email">Email</label><input id="r-email" type="email" inputmode="email" autocomplete="email">
+    <label for="r-pass">Password</label><input id="r-pass" type="password" autocomplete="new-password" placeholder="At least 8 characters, a letter and a number">
+    <label for="r-pass2">Repeat password</label><input id="r-pass2" type="password" autocomplete="new-password">
+    <button class="btn" id="r1-next">Next</button>
+  </div>
+  <div id="r2" class="hide">
+    <h2>Your shop and ID</h2><p class="sub">Where you will pay cash to customers, and your identity document.</p>
+    <label for="r-shop">Shop or business name</label><input id="r-shop" maxlength="120">
+    <label for="r-addr">Address</label><input id="r-addr" maxlength="250">
+    <label for="r-city">City or town</label><input id="r-city" maxlength="80">
+    <label for="r-idtype">ID document</label>
+    <select id="r-idtype"><option value="NATIONAL_ID">National ID card</option><option value="DRIVERS_LICENCE">Driver's licence</option><option value="PASSPORT">Passport</option><option value="VOTER_ID">Voter ID</option></select>
+    <label for="r-idno">ID number</label><input id="r-idno" maxlength="30" autocapitalize="characters">
+    <button class="btn" id="r2-next">Next</button><button class="link" id="r2-back">Back</button>
+  </div>
+  <div id="r3" class="hide">
+    <h2>Your photos</h2><p class="sub">Clear, well-lit photos. Everything on the ID must be readable. Photos are stored encrypted and only DeenWallet admins who verify agents can see them.</p>
+    <div class="photo" id="p-front"><img alt=""><div><b>ID card - front</b><small>Tap to add</small></div><button type="button">Add</button></div>
+    <div class="photo" id="p-back"><img alt=""><div><b>ID card - back</b><small>Passport: the photo page again</small></div><button type="button">Add</button></div>
+    <div class="photo" id="p-selfie"><img alt=""><div><b>Selfie holding your ID</b><small>Your face and the ID together</small></div><button type="button">Add</button></div>
+    <input type="file" id="file-in" accept="image/*" class="hide">
+    <div id="reg-human" data-human-check></div>
+    <div class="msg" id="r-msg"></div>
+    <button class="btn" id="r-submit">Submit application</button><button class="link" id="r3-back">Back</button>
+  </div>
+  <div class="msg" id="r12-msg"></div>
+  <button class="link" id="r-login">I already have an account</button>
+</div>
+
+<div class="card hide" id="v-code">
+  <h2>Confirm your email</h2><p class="sub" id="c-sub">Enter the code we sent to your email.</p>
+  <label for="c-code">Confirmation code</label><input id="c-code" inputmode="numeric" maxlength="10" autocomplete="one-time-code">
+  <div class="msg" id="c-msg"></div>
+  <button class="btn" id="c-go">Confirm</button>
+  <button class="link" id="c-resend">Send a new code</button>
+  <button class="link" id="c-login">Back to sign in</button>
+</div>
+
+<div class="card hide" id="v-status">
+  <div class="center"><span class="badge" id="st-badge"></span></div>
+  <h2 class="center" id="st-title" style="margin-top:12px"></h2>
+  <p class="sub center" id="st-text"></p>
+  <div id="st-rows"></div>
+  <button class="btn ghost" id="st-out">Sign out</button>
+</div>
+
+<p class="note">DeenWallet Transfer - Agents. Never share your password or codes with anyone.</p>
+</div>
+
+<script src="/human-check.js"></script>
+<script>
+(function () {
+  'use strict';
+  var h = location.hostname;
+  var API = (h === 'localhost' || h === '127.0.0.1') ? 'http://localhost:8082' : location.origin;
+  window.DEENWALLET_API_BASE_URL = API;
+  var TK = 'deenwallet_agent_token', RK = 'deenwallet_agent_refresh';
+  var photos = { front: '', back: '', selfie: '' }, pickFor = null, regEmail = '';
+
+  function $(id) { return document.getElementById(id); }
+  function show(id) { ['v-login', 'v-reg', 'v-code', 'v-status'].forEach(function (v) { $(v).classList.toggle('hide', v !== id); }); window.scrollTo(0, 0); }
+  function say(id, text, ok) { var e = $(id); e.textContent = text || ''; e.className = 'msg' + (text ? ' show ' + (ok ? 'ok' : 'err') : ''); }
+  function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = on ? 'Please wait...' : label; }
+  function store(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { } }
+  function read(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+
+  function api(path, opts, retry) {
+    opts = opts || {};
+    var headers = { 'Content-Type': 'application/json' };
+    if (opts.auth) headers.Authorization = 'Bearer ' + read(TK);
+    return fetch(API + path, { method: opts.body ? 'POST' : 'GET', headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          var d = {}; try { d = t ? JSON.parse(t) : {}; } catch (e) { }
+          if (r.status === 401 && opts.auth && !retry && read(RK)) {
+            return api('/api/agent/auth/refresh', { body: { refreshToken: read(RK) } }, true).then(function (n) { saveTokens(n); return api(path, opts, true); });
+          }
+          if (!r.ok) throw new Error(d.message || d.error || 'Something went wrong. Please try again.');
+          return d;
+        });
+      }, function () { throw new Error('No connection. Check your internet and try again.'); });
+  }
+  function saveTokens(d) { store(TK, d.accessToken); store(RK, d.refreshToken); }
+
+  // ---------- sign in
+  $('l-go').onclick = function () {
+    var b = $('l-go'); say('l-msg', '');
+    var email = $('l-email').value.trim(), pass = $('l-pass').value;
+    if (!email || !pass) return say('l-msg', 'Enter your email and password.');
+    var tok; try { tok = DWHuman.token('login-human'); } catch (e) { return say('l-msg', e.message); }
+    busy(b, true, 'Sign in');
+    api('/api/agent/auth/login', { body: { email: email, password: pass, turnstileToken: tok } })
+      .then(function (d) { saveTokens(d); $('l-pass').value = ''; loadStatus(); })
+      .catch(function (e) {
+        if (/confirm your email/i.test(e.message)) { regEmail = email; $('c-sub').textContent = 'Enter the code we sent to ' + email + '.'; show('v-code'); say('c-msg', e.message); }
+        else say('l-msg', e.message);
+      })
+      .then(function () { busy(b, false, 'Sign in'); });
+  };
+  $('l-pass').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('l-go').click(); });
+  $('l-reg').onclick = function () { show('v-reg'); };
+  $('r-login').onclick = function () { show('v-login'); };
+  $('c-login').onclick = function () { show('v-login'); };
+
+  // ---------- registration steps
+  function step(n) {
+    ['r1', 'r2', 'r3'].forEach(function (id, i) { $(id).classList.toggle('hide', i !== n - 1); });
+    ['s1', 's2', 's3'].forEach(function (id, i) { $(id).className = i < n ? 'on' : ''; });
+    say('r12-msg', ''); say('r-msg', '');
+  }
+  $('r1-next').onclick = function () {
+    var n = $('r-name').value.trim().replace(/\s+/g, ' '), p = $('r-phone').value.trim(), e = $('r-email').value.trim(), a = $('r-pass').value;
+    if (n.indexOf(' ') < 1) return say('r12-msg', 'Enter your first name and last name.');
+    if (!/^\+232\d{8}$/.test(p)) return say('r12-msg', 'Phone must be in the format +232XXXXXXXX.');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return say('r12-msg', 'Enter a valid email address.');
+    if (a.length < 8 || !/[A-Za-z]/.test(a) || !/\d/.test(a)) return say('r12-msg', 'Password needs at least 8 characters, a letter and a number.');
+    if (a !== $('r-pass2').value) return say('r12-msg', 'The two passwords are not the same.');
+    step(2);
+  };
+  $('r2-back').onclick = function () { step(1); };
+  $('r2-next').onclick = function () {
+    if ($('r-shop').value.trim().length < 2) return say('r12-msg', 'Enter your shop or business name.');
+    if ($('r-addr').value.trim().length < 4) return say('r12-msg', 'Enter your address.');
+    if ($('r-city').value.trim().length < 2) return say('r12-msg', 'Enter your city or town.');
+    if (!/^[A-Za-z0-9\/\s-]{4,30}$/.test($('r-idno').value.trim())) return say('r12-msg', 'Enter the ID number exactly as printed on the document.');
+    step(3);
+  };
+  $('r3-back').onclick = function () { step(2); };
+
+  // ---------- photos: shrunk on the phone so the upload is small and fast
+  ['front', 'back', 'selfie'].forEach(function (k) {
+    var box = $('p-' + k);
+    box.querySelector('button').onclick = function () {
+      pickFor = k;
+      var f = $('file-in'); f.value = '';
+      if (k === 'selfie') f.setAttribute('capture', 'user'); else f.removeAttribute('capture');
+      f.click();
+    };
+  });
+  $('file-in').onchange = function () {
+    var f = this.files && this.files[0]; if (!f || !pickFor) return;
+    var k = pickFor;
+    shrink(f, function (err, url) {
+      if (err) return say('r-msg', err);
+      photos[k] = url; var box = $('p-' + k); box.classList.add('has'); box.querySelector('img').src = url;
+      box.querySelector('small').textContent = 'Added'; box.querySelector('button').textContent = 'Change'; say('r-msg', '');
+    });
+  };
+  function shrink(file, done) {
+    var rd = new FileReader();
+    rd.onerror = function () { done('That photo could not be read. Try another.'); };
+    rd.onload = function () {
+      var img = new Image();
+      img.onerror = function () { done('That file is not a photo. Use a JPEG or PNG picture.'); };
+      img.onload = function () {
+        var max = 1280, w = img.width, hgt = img.height, s = Math.min(1, max / Math.max(w, hgt));
+        var c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(hgt * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        var q = 0.82, url = c.toDataURL('image/jpeg', q);
+        while (url.length * 0.75 > 480000 && q > 0.35) { q -= 0.1; url = c.toDataURL('image/jpeg', q); }
+        if (url.length * 0.75 > 650000) return done('The photo is too large. Take it again a little further away.');
+        done(null, url);
+      };
+      img.src = rd.result;
+    };
+    rd.readAsDataURL(file);
+  }
+
+  $('r-submit').onclick = function () {
+    var b = $('r-submit');
+    if (!photos.front || !photos.back || !photos.selfie) return say('r-msg', 'Please add all three photos.');
+    var tok; try { tok = DWHuman.token('reg-human'); } catch (e) { return say('r-msg', e.message); }
+    regEmail = $('r-email').value.trim().toLowerCase();
+    busy(b, true, 'Submit application');
+    api('/api/agent/auth/register', { body: {
+      fullName: $('r-name').value.trim(), phone: $('r-phone').value.trim(), email: regEmail, password: $('r-pass').value,
+      shopName: $('r-shop').value.trim(), address: $('r-addr').value.trim(), city: $('r-city').value.trim(),
+      idType: $('r-idtype').value, idNumber: $('r-idno').value.trim(),
+      idFront: photos.front, idBack: photos.back, selfie: photos.selfie, turnstileToken: tok } })
+      .then(function () {
+        $('r-pass').value = ''; $('r-pass2').value = ''; photos = { front: '', back: '', selfie: '' };
+        $('c-sub').textContent = 'Application received. Enter the code we sent to ' + regEmail + '.';
+        show('v-code'); say('c-msg', '');
+      })
+      .catch(function (e) { say('r-msg', e.message); })
+      .then(function () { busy(b, false, 'Submit application'); });
+  };
+
+  // ---------- email code
+  $('c-go').onclick = function () {
+    var b = $('c-go'); busy(b, true, 'Confirm');
+    api('/api/agent/auth/confirm-email', { body: { email: regEmail, code: $('c-code').value.trim() } })
+      .then(function (d) { $('c-code').value = ''; $('l-email').value = regEmail; show('v-login'); say('l-msg', d.message + ' Sign in to see your application.', true); })
+      .catch(function (e) { say('c-msg', e.message); })
+      .then(function () { busy(b, false, 'Confirm'); });
+  };
+  $('c-resend').onclick = function () {
+    api('/api/agent/auth/resend-code', { body: { email: regEmail } })
+      .then(function (d) { say('c-msg', d.message, true); }).catch(function (e) { say('c-msg', e.message); });
+  };
+
+  // ---------- application status (the wallet comes in the next step)
+  var TXT = {
+    PENDING: ['b-p', 'Waiting for approval', 'We received your application. A DeenWallet admin is checking your details and ID. You will be able to use your agent wallet once you are approved.'],
+    APPROVED: ['b-a', 'Approved', 'Your agent account is approved. Your agent wallet is being prepared and will appear here soon.'],
+    REJECTED: ['b-r', 'Not approved', 'Your application was not approved.'],
+    SUSPENDED: ['b-r', 'Account suspended', 'Your agent account is suspended. Please contact DeenWallet support.']
+  };
+  var IDN = { NATIONAL_ID: 'National ID card', DRIVERS_LICENCE: "Driver's licence", PASSPORT: 'Passport', VOTER_ID: 'Voter ID' };
+  function loadStatus() {
+    if (!read(TK)) return show('v-login');
+    api('/api/agent/me', { auth: true }).then(function (m) {
+      var t = TXT[m.status] || TXT.PENDING;
+      $('st-badge').className = 'badge ' + t[0]; $('st-badge').textContent = m.status;
+      $('st-title').textContent = t[1];
+      $('st-text').textContent = m.status === 'REJECTED' && m.rejectReason ? t[2] + ' Reason: ' + m.rejectReason : t[2];
+      var rows = [['Name', m.fullName], ['Phone', m.phone], ['Email', m.email], ['Shop', m.shopName], ['Address', m.address + ', ' + m.city], ['ID', IDN[m.idType] || m.idType], ['Account', m.accountNumber]];
+      $('st-rows').innerHTML = rows.map(function (r) { return '<div class="row"><span></span><span></span></div>'; }).join('');
+      var el = $('st-rows').children; rows.forEach(function (r, i) { el[i].children[0].textContent = r[0]; el[i].children[1].textContent = r[1]; });
+      show('v-status');
+    }).catch(function () { store(TK, ''); store(RK, ''); show('v-login'); });
+  }
+  $('st-out').onclick = function () {
+    var r = read(RK); store(TK, ''); store(RK, '');
+    if (r) api('/api/agent/auth/logout', { body: { refreshToken: r } }).catch(function () { });
+    show('v-login');
+  };
+
+  loadStatus();
+})();
+</script>
+</body>
+</html>

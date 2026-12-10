@@ -1518,6 +1518,7 @@ public class TransactionService {
             }
             log.error("Monime rejected payout for transaction {}: status={} body={}",
                     job.transactionCode(), status, e.getResponseBodyAsString());
+            BankTransferService.learnPayoutBanks(e.getResponseBodyAsString());
             return new PayoutOutcome(null, "The recipient payout was rejected by the payment provider.");
         }
     }
@@ -1571,6 +1572,7 @@ public class TransactionService {
             }
             log.error("Monime rejected payout for transaction {}: status={} body={}",
                     transaction.getTransactionCode(), status, e.getResponseBodyAsString());
+            BankTransferService.learnPayoutBanks(e.getResponseBodyAsString());
             moveToPayoutFailed(transaction, "The recipient payout was rejected by the payment provider.");
             return;
         }
@@ -2170,7 +2172,7 @@ public class TransactionService {
     }
 
     /** Admin button "Refund": send the money back to the number that paid. Never automatic. */
-    public Transaction adminRequestRefund(UUID transactionId, UUID adminId, String adminEmail, String note) {
+    public Transaction adminRequestRefund(UUID transactionId, UUID adminId, String adminEmail, String note, String refundPhone, String refundProviderId) {
         safety.requireOpenForAdmins();
         Transaction current = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new IllegalArgumentException("Transaction not found"));
@@ -2183,8 +2185,17 @@ public class TransactionService {
         if (isCheckoutWithdrawal(current.getSourcePhone())) {
             throw new IllegalStateException("This was paid from a bank account or card, so it cannot be refunded to a phone number. Retry the payout, or refund the payment from the Monime dashboard.");
         }
-        if (isPayerUnknown(current.getSourcePhone()) || PAYER_UNKNOWN_PROVIDER.equals(current.getSourceProviderId())) {
-            throw new IllegalStateException("The number that paid is not known for this payment (the provider did not report it), so it cannot be refunded automatically. Find the payer in the Monime dashboard and refund from there.");
+        // The refund goes to the paying number. When the provider did not report it, or the customer says the money came from another
+        // number, the admin types the exact number (and network) the customer gave, and the refund goes there.
+        final boolean walletFunded = isWalletFunded(current);
+        final boolean override = !walletFunded && refundPhone != null && !refundPhone.isBlank();
+        final String newPhone = override ? refundPhone.trim().replaceAll("[\\s-]", "") : null;
+        final String newProvider = override ? (refundProviderId == null ? "" : refundProviderId.trim()) : null;
+        if (override) {
+            if (!newPhone.matches("^\\+232\\d{8}$")) throw new IllegalArgumentException("Enter the refund number as +232XXXXXXXX.");
+            if (!"m17".equals(newProvider) && !"m18".equals(newProvider)) throw new IllegalArgumentException("Choose Orange Money or Africell Money for the refund number.");
+        } else if (!walletFunded && (isPayerUnknown(current.getSourcePhone()) || PAYER_UNKNOWN_PROVIDER.equals(current.getSourceProviderId()))) {
+            throw new IllegalStateException("The number that paid is not known for this payment (the provider did not report it). Ask the customer for the exact number the money came from, type it in the refund number box, and refund again.");
         }
         assertPreviousPayoutFailed(current);
 
@@ -2194,10 +2205,16 @@ public class TransactionService {
             if (t.getStatus() != TransactionStatus.PAYOUT_FAILED) {
                 throw new IllegalStateException("This payout was already handled (status: " + t.getStatus() + ").");
             }
+            String was = isPayerUnknown(t.getSourcePhone()) ? "not known" : mask(t.getSourcePhone());
+            if (override) {
+                t.setSourcePhone(newPhone);
+                t.setSourceProviderId(newProvider);
+            }
             t.setStatus(TransactionStatus.REFUND_PENDING);
             transactionRepository.save(t);
             recordAction(transactionId, "REFUND", adminId, adminEmail,
                     "Refund of SLE " + display(t.getTotalChargedValue()) + " to " + (isWalletFunded(t) ? "the DeenWallet balance" : mask(t.getSourcePhone()))
+                            + (override ? " (number typed by the admin; the number on record was " + was + ")" : "")
                             + (note == null || note.isBlank() ? "" : "; note: " + note.trim()));
         });
 

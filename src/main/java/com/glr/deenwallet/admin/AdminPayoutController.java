@@ -76,7 +76,7 @@ public class AdminPayoutController {
         User admin = admin();
         Transaction t = requireRecoverable(id);
         requireVerifiedCode(t, body);
-        Transaction updated = transactionService.adminRequestRefund(id, admin.getId(), admin.getEmail(), body.note());
+        Transaction updated = transactionService.adminRequestRefund(id, admin.getId(), admin.getEmail(), body.note(), body.refundPhone(), body.refundProviderId());
         log.info("Admin {} refunded {}", admin.getEmail(), updated.getTransactionCode());
         return ResponseEntity.ok(buildDetail(updated));
     }
@@ -135,7 +135,7 @@ public class AdminPayoutController {
         return BigDecimal.valueOf(minor == null ? 0 : minor).movePointLeft(2);
     }
 
-    public record ActionRequest(String verifiedTransactionCode, String note) {}
+    public record ActionRequest(String verifiedTransactionCode, String note, String refundPhone, String refundProviderId) {}
 
     public record Card(UUID id, String transactionCode, String status, BigDecimal amount, BigDecimal totalCharged,
                        String customerName, String customerEmail, String sourcePhone, String recipient,
