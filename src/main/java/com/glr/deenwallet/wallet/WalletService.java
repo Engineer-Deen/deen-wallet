@@ -71,6 +71,15 @@ public class WalletService {
     private static final String WAEC_PENDING_SQL =
             "SELECT COALESCE((SELECT SUM(amount_value + fee_value) FROM wallet_withdrawals WHERE status IN ('PENDING', 'REVIEW') AND account = 'WAEC'), 0) "
                     + "+ COALESCE((SELECT SUM(amount_value) FROM wallet_account_transfers WHERE status IN ('PENDING', 'REVIEW') AND from_account = 'WAEC'), 0)";
+    /** Same for the agents account: open agent / super admin withdrawals from it plus moves out of it. */
+    private static final String AGENTS_PENDING_SQL =
+            "SELECT COALESCE((SELECT SUM(amount_value + fee_value) FROM wallet_withdrawals WHERE status IN ('PENDING', 'REVIEW') AND account = 'AGENTS'), 0) "
+                    + "+ COALESCE((SELECT SUM(amount_value) FROM wallet_account_transfers WHERE status IN ('PENDING', 'REVIEW') AND from_account = 'AGENTS'), 0)";
+    /** What the agents' wallets add up to (money owed to agents). */
+    private static final String AGENT_OWED_SQL =
+            "SELECT COALESCE(SUM(w.balance_value), 0) FROM admin_wallets w JOIN users u ON u.id = w.user_id WHERE u.role = 'AGENT'";
+    private static final String NON_AGENT_HELD_SQL =
+            "SELECT COALESCE(SUM(w.balance_value), 0) FROM admin_wallets w LEFT JOIN users u ON u.id = w.user_id WHERE COALESCE(u.role, '') <> 'AGENT'";
     private static final long MIN_MINOR = 100;                    // SLE 1.00
     private static final long MAX_MINOR = 10_000_000_000L;        // SLE 100,000,000.00
     private static final long ADVISORY_LOCK = 7_340_035L;
@@ -133,7 +142,8 @@ public class WalletService {
     public record Summary(String role, boolean superAdmin, boolean configured, String error,
                           Long monimeAvailable, long heldForAdmins, long pendingOut, Long withdrawable,
                           long myBalance, long myPending, String currency,
-                          boolean waecConfigured, Long waecAvailable, String waecError, Long waecWithdrawable) { }
+                          boolean waecConfigured, Long waecAvailable, String waecError, Long waecWithdrawable,
+                          boolean agentConfigured, Long agentAvailable, String agentError, Long agentWithdrawable, long agentOwed) { }
 
     public record AdminRow(UUID id, String name, String email, long balance) { }
 
@@ -179,7 +189,21 @@ public class WalletService {
                 waecError = e.getMessage();
             }
         }
-        long held = scalar("SELECT COALESCE(SUM(balance_value), 0) FROM admin_wallets");
+        boolean agentConfigured = isSuper && monimeApi.agentConfigured();
+        Long agentAvailable = null;
+        String agentError = null;
+        if (agentConfigured) {
+            try {
+                agentAvailable = monimeApi.agentAvailableBalance(false);
+            } catch (IllegalStateException e) {
+                agentError = e.getMessage();
+            }
+        }
+        long agentOwed = isSuper ? scalar(AGENT_OWED_SQL) : 0L;
+        long agentPending = isSuper && agentConfigured ? scalar(AGENTS_PENDING_SQL) : 0L;
+        Long agentWithdrawable = agentAvailable == null ? null : Math.max(0, agentAvailable - agentPending - agentOwed);
+        long agentsFree = agentAvailable == null ? 0L : Math.max(0, agentAvailable - agentPending);
+        long held = isSuper ? heldInMain(agentsFree) : 0L;
         long pending = scalar(MAIN_PENDING_SQL);
         Long withdrawable = monime == null ? null : Math.max(0, monime - held - pending);
         Long waecWithdrawable = null;
@@ -195,7 +219,52 @@ public class WalletService {
         }
         return new Summary(me.getRole(), isSuper, configured, error, monime, isSuper ? held : 0, isSuper ? pending : 0,
                 withdrawable, mine, minePending, CURRENCY,
-                waecConfigured, waecAvailable, waecError, waecWithdrawable);
+                waecConfigured, waecAvailable, waecError, waecWithdrawable,
+                agentConfigured, agentAvailable, agentError, agentWithdrawable, agentOwed);
+    }
+
+    /** Free money in the agents account (balance minus what is on its way out). 0 when it is not set up or cannot be read: the safe side. */
+    private long agentsFreeOrZero(boolean fresh) {
+        if (!monimeApi.agentConfigured()) return 0L;
+        try {
+            return Math.max(0L, monimeApi.agentAvailableBalance(fresh) - scalar(AGENTS_PENDING_SQL));
+        } catch (IllegalStateException e) {
+            return 0L;
+        }
+    }
+
+    /** What stays held inside the MAIN account: admin wallets, plus any part of the agents' balances the agents account does not cover. */
+    private long heldInMain(long agentsFree) {
+        return scalar(NON_AGENT_HELD_SQL) + Math.max(0L, scalar(AGENT_OWED_SQL) - agentsFree);
+    }
+
+    private long heldInMainTx(long agentsFree) {
+        return scalarTx(NON_AGENT_HELD_SQL) + Math.max(0L, scalarTx(AGENT_OWED_SQL) - agentsFree);
+    }
+
+    private static String accountKey(String s) {
+        if ("main".equalsIgnoreCase(s)) return "MAIN";
+        if ("waec".equalsIgnoreCase(s)) return "WAEC";
+        if ("agents".equalsIgnoreCase(s)) return "AGENTS";
+        throw new IllegalArgumentException("Choose which account to move money from.");
+    }
+
+    private boolean acctConfigured(String key) {
+        return "WAEC".equals(key) ? monimeApi.waecConfigured() : "AGENTS".equals(key) ? monimeApi.agentConfigured() : monimeApi.configured();
+    }
+
+    private String acctId(String key) {
+        return "WAEC".equals(key) ? monimeApi.waecAccountId() : "AGENTS".equals(key) ? monimeApi.agentAccountId() : monimeApi.accountId().trim();
+    }
+
+    private long acctBalance(String key, boolean fresh) {
+        return "WAEC".equals(key) ? monimeApi.waecAvailableBalance(fresh) : "AGENTS".equals(key) ? monimeApi.agentAvailableBalance(fresh) : monimeApi.availableBalance(fresh);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void requireApprovedAgent(UUID userId) {
+        List<Object> st = em.createNativeQuery("SELECT status FROM agent_profiles WHERE user_id = :u").setParameter("u", userId).getResultList();
+        if (st.isEmpty() || !"APPROVED".equals(String.valueOf(st.get(0)))) throw new IllegalArgumentException("Your agent account is not approved.");
     }
 
     // Live Monime lists (super admin)
@@ -547,8 +616,8 @@ public class WalletService {
             add(base, "Requested", when(r[9]));
             add(base, "Failure reason", r[10]);
             out.put((String) r[0], new Match(wref, null, null, null, false, owner, (String) r[2], base, null, null,
-                    "ADMIN".equals(r[13]) ? Long.valueOf(0) : (minor(r[8]) != null && minor(r[8]) > 0 ? minor(r[8]) : null),
-                    "ADMIN".equals(r[13])));
+                    "ADMIN".equals(r[13]) || "AGENT".equals(r[13]) ? Long.valueOf(0) : (minor(r[8]) != null && minor(r[8]) > 0 ? minor(r[8]) : null),
+                    "ADMIN".equals(r[13]) || "AGENT".equals(r[13])));
         }
         return out;
     }
@@ -589,7 +658,7 @@ public class WalletService {
         for (Object[] r : (List<Object[]>) wq.getResultList()) {
             String detail = ("momo".equals(r[5]) ? MOMO_PROVIDERS.getOrDefault((String) r[6], "Mobile money") : "Bank")
                     + " " + r[7] + (r[8] == null ? "" : " (" + r[8] + ")")
-                    + ("WAEC".equals(r[11]) ? " | from the WAEC pin account" : "");
+                    + ("WAEC".equals(r[11]) ? " | from the WAEC pin account" : "AGENTS".equals(r[11]) ? " | from the agents account" : "");
             out.add(new Activity("withdrawal", String.valueOf(r[0]), instant(r[1]), ((Number) r[2]).longValue(),
                     (String) r[3], r[4] == null ? "Admin" : (String) r[4], detail, (String) r[9]));
         }
@@ -619,12 +688,13 @@ public class WalletService {
         }
         if (isSuper) {
             for (Object[] r : (List<Object[]>) em.createNativeQuery(
-                    "SELECT t.id, t.created_at, t.amount_value, t.status, u.full_name, t.from_account, t.failure_reason "
+                    "SELECT t.id, t.created_at, t.amount_value, t.status, u.full_name, t.from_account, t.failure_reason, t.to_account "
                             + "FROM wallet_account_transfers t LEFT JOIN users u ON u.id = t.created_by "
                             + "ORDER BY t.created_at DESC LIMIT 30").getResultList()) {
-                String detail = "WAEC".equals(r[5]) ? "WAEC pin account to main account" : "Main account to WAEC pin account";
+                String fromName = accountName(String.valueOf(r[5]));
+                String detail = Character.toUpperCase(fromName.charAt(0)) + fromName.substring(1) + " to " + accountName(String.valueOf(r[7]));
                 out.add(new Activity("account_transfer", String.valueOf(r[0]), instant(r[1]), ((Number) r[2]).longValue(),
-                        (String) r[3], r[4] == null ? "Super admin" : (String) r[4], detail, (String) r[6]));
+                        (String) r[3], r[4] == null ? "Automatic top-up" : (String) r[4], detail, (String) r[6]));
             }
         }
         var cq = em.createNativeQuery(
@@ -793,11 +863,12 @@ public class WalletService {
         if (cleanNote != null && cleanNote.isEmpty()) cleanNote = null;
         final String finalNote = cleanNote;
         long monime = monimeApi.availableBalance(true);
+        final long agentsFree = agentsFreeOrZero(true);
         final AtomicLong newBalance = new AtomicLong();
 
         tx.executeWithoutResult(st -> {
             lockPlatform();
-            long held = scalarTx("SELECT COALESCE(SUM(balance_value), 0) FROM admin_wallets");
+            long held = heldInMainTx(agentsFree);
             long pending = scalarTx(MAIN_PENDING_SQL);
             long free = monime - held - pending;
             if (minor > free) {
@@ -865,6 +936,7 @@ public class WalletService {
         final String cleanNote = n;
         final boolean isSuper = isSuper(me);
         final long monime = monimeApi.availableBalance(true);
+        final long agentsFree = agentsFreeOrZero(true);
         final UUID id = UUID.randomUUID();
         final AtomicBoolean duplicate = new AtomicBoolean(false);
 
@@ -884,7 +956,7 @@ public class WalletService {
                         + " (already used " + money(usedToday) + "). Try again later.");
             }
             if (isSuper) {
-                long held = scalarTx("SELECT COALESCE(SUM(balance_value), 0) FROM admin_wallets");
+                long held = heldInMainTx(agentsFree);
                 long pending = scalarTx(MAIN_PENDING_SQL);
                 long free = monime - held - pending;
                 if (minor > free) {
@@ -1084,7 +1156,7 @@ public class WalletService {
 
     // Move money between the main and WAEC accounts (super admin)
     private static String accountName(String key) {
-        return "WAEC".equals(key) ? "WAEC pin account" : "main account";
+        return "WAEC".equals(key) ? "WAEC pin account" : "AGENTS".equals(key) ? "agents account" : "main account";
     }
 
     /**
@@ -1092,32 +1164,36 @@ public class WalletService {
      * (and counted as money already promised out of the source account), then Monime is called with the fixed
      * idempotency key "acct-xfer-{id}". WalletReconcileJob finishes any move whose first answer was not final.
      */
-    public Summary moveBetweenAccounts(User me, String from, BigDecimal amount, String pin) {
+    public Summary moveBetweenAccounts(User me, String from, String to, BigDecimal amount, String pin) {
         requireSuper(me);
         safety.requireOpenForAdmins();
         verifyPin(me, pin);
         long minor = toMinor(amount);
-        final boolean fromWaec = "waec".equalsIgnoreCase(from);
-        if (!fromWaec && !"main".equalsIgnoreCase(from)) throw new IllegalArgumentException("Choose which account to move money from.");
-        if (!monimeApi.configured() || !monimeApi.waecConfigured()) {
+        final String fromKey = accountKey(from);
+        final String toKey = to == null || to.isBlank() ? ("MAIN".equals(fromKey) ? "WAEC" : "MAIN") : accountKey(to);
+        if (fromKey.equals(toKey) || (!"MAIN".equals(fromKey) && !"MAIN".equals(toKey))) {
+            throw new IllegalArgumentException("Money can only be moved between the main account and one other account.");
+        }
+        if (!acctConfigured(fromKey) || !acctConfigured(toKey)) {
             throw new IllegalStateException("Both payment accounts must be set up on the server first.");
         }
-        if (monimeApi.accountId().trim().equals(monimeApi.waecAccountId())) {
-            throw new IllegalStateException("The main account and the WAEC account are the same account. Check the server settings.");
+        if (acctId(fromKey).trim().equals(acctId(toKey).trim())) {
+            throw new IllegalStateException("The " + accountName(fromKey) + " and the " + accountName(toKey) + " are the same account. Check the server settings.");
         }
-        final String fromKey = fromWaec ? "WAEC" : "MAIN";
-        final String toKey = fromWaec ? "MAIN" : "WAEC";
-        final long source = fromWaec ? monimeApi.waecAvailableBalance(true) : monimeApi.availableBalance(true);
+        final long source = acctBalance(fromKey, true);
+        final long agentsFree = "MAIN".equals(fromKey) ? agentsFreeOrZero(true) : 0L;
         final UUID id = UUID.randomUUID();
 
         tx.executeWithoutResult(st -> {
             lockPlatform();
-            long held = fromWaec ? 0L : scalarTx("SELECT COALESCE(SUM(balance_value), 0) FROM admin_wallets");
-            long pending = scalarTx(fromWaec ? WAEC_PENDING_SQL : MAIN_PENDING_SQL);
-            long free = source - held - pending;
+            long free;
+            if ("MAIN".equals(fromKey)) free = source - heldInMainTx(agentsFree) - scalarTx(MAIN_PENDING_SQL);
+            else if ("WAEC".equals(fromKey)) free = source - scalarTx(WAEC_PENDING_SQL);
+            else free = source - scalarTx(AGENTS_PENDING_SQL) - scalarTx(AGENT_OWED_SQL);
             if (minor > free) {
                 throw new IllegalArgumentException("Not enough free money in the " + accountName(fromKey) + ". Available to move: "
-                        + money(Math.max(0, free)) + (fromWaec ? "." : " (the rest is held for admin wallets or already on its way out)."));
+                        + money(Math.max(0, free)) + ("MAIN".equals(fromKey) ? " (the rest is held for admin wallets or already on its way out)."
+                        : "AGENTS".equals(fromKey) ? " (the rest is owed to agents or already on its way out)." : "."));
             }
             Map<String, Object> t = new LinkedHashMap<>();
             t.put("id", id);
@@ -1136,23 +1212,78 @@ public class WalletService {
         return summary(me);
     }
 
+    /**
+     * Keeps the agents account able to pay what agents are owed (plus Monime's payout charge). When it falls short, the
+     * missing money is moved in from the main account's free money (never money held for admin wallets). It is an
+     * ordinary account move: written under the platform lock, counted as money on its way, sent with a fixed key.
+     * Called every 30 seconds by WalletReconcileJob.
+     */
+    void topUpAgentsAccount() {
+        if (!monimeApi.agentConfigured() || !monimeApi.configured() || safety.isFrozen()) return;
+        if (monimeApi.agentAccountId().trim().equals(monimeApi.accountId().trim())) return;
+        if (scalar(AGENT_OWED_SQL) <= 0) return;
+        final long mainAvail;
+        final long agentsAvail;
+        try {
+            mainAvail = monimeApi.availableBalance(true);
+            agentsAvail = monimeApi.agentAvailableBalance(true);
+        } catch (IllegalStateException e) {
+            log.warn("Wallet: agents account top-up skipped, a balance could not be read: {}", e.getMessage());
+            return;
+        }
+        final UUID id = UUID.randomUUID();
+        final AtomicLong moved = new AtomicLong();
+        final AtomicBoolean mainShort = new AtomicBoolean(false);
+        tx.executeWithoutResult(st -> {
+            lockPlatform();
+            long owed = scalarTx(AGENT_OWED_SQL);
+            long target = owed + feeOf(owed);
+            long incoming = scalarTx("SELECT COALESCE(SUM(amount_value), 0) FROM wallet_account_transfers WHERE status IN ('PENDING', 'REVIEW') AND to_account = 'AGENTS'");
+            long have = agentsAvail - scalarTx(AGENTS_PENDING_SQL) + incoming;
+            long shortfall = target - have;
+            if (shortfall < MIN_MINOR) return;
+            long mainFree = mainAvail - scalarTx(NON_AGENT_HELD_SQL) - scalarTx(MAIN_PENDING_SQL);
+            long amount = Math.min(shortfall, mainFree);
+            if (amount < MIN_MINOR) {
+                mainShort.set(true);
+                return;
+            }
+            Map<String, Object> t = new LinkedHashMap<>();
+            t.put("id", id);
+            t.put("from_account", "MAIN");
+            t.put("to_account", "AGENTS");
+            t.put("amount_value", amount);
+            t.put("created_by", new UUID(0L, 0L));
+            insertRow("wallet_account_transfers", t);
+            moved.set(amount);
+        });
+        if (moved.get() > 0) {
+            log.info("Wallet: automatic top-up of the agents account by {} (ref {})", money(moved.get()), refOf(id));
+            sendAccountTransfer(id);
+        } else if (mainShort.get()) {
+            safety.alertOnce("agentfund-main", "AGENT_ACCOUNT_SHORT", "Agents account is short",
+                    "Agents are owed more than the agents account holds, and the main account has no free money to top it up. Add money to the main account.");
+        }
+    }
+
     /** Sends one PENDING account move to Monime (idempotent). Safe to call again for the same id. */
     void sendAccountTransfer(UUID id) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery(
-                "SELECT status, from_account, amount_value, monime_transfer_id FROM wallet_account_transfers WHERE id = :id")
+                "SELECT status, from_account, amount_value, monime_transfer_id, to_account FROM wallet_account_transfers WHERE id = :id")
                 .setParameter("id", id).getResultList();
         if (rows.isEmpty()) return;
         Object[] r = rows.get(0);
         if (!"PENDING".equals(r[0]) || r[3] != null) return;
         if (safety.isFrozen()) return;   // frozen: stays PENDING and is sent after a super admin resumes
-        if (!monimeApi.configured() || !monimeApi.waecConfigured()) {
+        final String fromKey = String.valueOf(r[1]);
+        final String toKey = String.valueOf(r[4]);
+        if (!acctConfigured(fromKey) || !acctConfigured(toKey)) {
             log.warn("Wallet: account move {} cannot be sent because an account is not set up; it stays pending", id);
             return;
         }
-        final boolean fromWaec = "WAEC".equals(r[1]);
-        final String src = fromWaec ? monimeApi.waecAccountId() : monimeApi.accountId().trim();
-        final String dst = fromWaec ? monimeApi.accountId().trim() : monimeApi.waecAccountId();
+        final String src = acctId(fromKey);
+        final String dst = acctId(toKey);
         final long amount = ((Number) r[2]).longValue();
         tx.executeWithoutResult(st -> em.createNativeQuery(
                 "UPDATE wallet_account_transfers SET attempts = attempts + 1, updated_at = now() WHERE id = :id")
@@ -1206,7 +1337,7 @@ public class WalletService {
             return q.executeUpdate();
         });
         if (changed != null && changed > 0 && "FAILED".equals(status)) {
-            safety.alert("WALLET_ACCOUNT_MOVE_FAILED", "Account move failed", "A move of money between the main and WAEC accounts failed ("
+            safety.alert("WALLET_ACCOUNT_MOVE_FAILED", "Account move failed", "A move of money between the payment accounts failed ("
                     + refOf(id) + "). Nothing was moved. " + (reason == null ? "" : reason));
         }
     }
@@ -1227,7 +1358,7 @@ public class WalletService {
             if (((Number) r[2]).intValue() >= 12) {
                 finishAccountTransfer(id, "REVIEW", "The payment service did not confirm this move after several tries. Check the Monime dashboard before trying again.");
                 safety.alertOnce("acct-xfer:" + id, "WALLET_ACCOUNT_MOVE_REVIEW", "Account move needs a check",
-                        "A move between the main and WAEC accounts (" + refOf(id) + ") was not confirmed by Monime. Look in the Monime dashboard to see whether it happened.");
+                        "A move between the payment accounts (" + refOf(id) + ") was not confirmed by Monime. Look in the Monime dashboard to see whether it happened.");
                 return;
             }
             sendAccountTransfer(id);
@@ -1261,12 +1392,15 @@ public class WalletService {
         Dest d = resolveDestination(me, method, providerId, destination);
         // account = "waec": a super admin withdraws from the separate WAEC pin account instead of the main one.
         final boolean waec = "waec".equalsIgnoreCase(account);
-        if (waec && !isSuper(me)) throw new IllegalArgumentException("Only a super admin can withdraw from the WAEC pin account.");
-        if (waec ? !monimeApi.waecConfigured() : !monimeApi.configured()) {
-            throw new IllegalStateException(waec ? "The WAEC payment account is not set up on the server."
+        final boolean agents = "agents".equalsIgnoreCase(account);
+        if ((waec || agents) && !isSuper(me)) throw new IllegalArgumentException("Only a super admin can withdraw from this account.");
+        if (agents ? !monimeApi.agentConfigured() : waec ? !monimeApi.waecConfigured() : !monimeApi.configured()) {
+            throw new IllegalStateException(agents ? "The agents payment account is not set up on the server."
+                    : waec ? "The WAEC payment account is not set up on the server."
                     : "The payment account is not set up on the server.");
         }
-        long monime = waec ? monimeApi.waecAvailableBalance(true) : monimeApi.availableBalance(true);
+        long monime = agents ? monimeApi.agentAvailableBalance(true) : waec ? monimeApi.waecAvailableBalance(true) : monimeApi.availableBalance(true);
+        final long agentsFree = !waec && !agents ? agentsFreeOrZero(true) : 0L;
         boolean isSuper = isSuper(me);
         UUID id = UUID.randomUUID();
         // Admin withdrawals are free; only the super admin pays the service fee.
@@ -1288,13 +1422,13 @@ public class WalletService {
             if (isSuper) {
                 lockPlatform();
                 // Admin wallets are held inside the MAIN account only, so nothing is held back on the WAEC account.
-                long held = waec ? 0L : scalarTx("SELECT COALESCE(SUM(balance_value), 0) FROM admin_wallets");
-                long pending = scalarTx(waec ? WAEC_PENDING_SQL : MAIN_PENDING_SQL);
+                long held = agents ? scalarTx(AGENT_OWED_SQL) : waec ? 0L : heldInMainTx(agentsFree);
+                long pending = scalarTx(agents ? AGENTS_PENDING_SQL : waec ? WAEC_PENDING_SQL : MAIN_PENDING_SQL);
                 long free = monime - held - pending;
                 if (minor + fee > free) {
                     throw new IllegalArgumentException("Not enough free money to withdraw " + money(minor) + " plus the service fee of "
                             + money(fee) + ". Available: " + money(Math.max(0, free))
-                            + (waec ? " (the rest is already on its way out)." : " (the rest is held for admin wallets or already on its way out)."));
+                            + (agents ? " (the rest is owed to agents or already on its way out)." : waec ? " (the rest is already on its way out)." : " (the rest is held for admin wallets or already on its way out)."));
                 }
             } else {
                 // Same platform lock as the super admin path and transfers (always taken BEFORE a wallet row lock),
@@ -1318,7 +1452,7 @@ public class WalletService {
             w.put("id", id);
             w.put("owner_user_id", me.getId());
             w.put("scope", isSuper ? "PLATFORM" : "ADMIN");
-            w.put("account", waec ? "WAEC" : "MAIN");
+            w.put("account", agents ? "AGENTS" : waec ? "WAEC" : "MAIN");
             w.put("amount_value", minor);
             w.put("fee_value", fee);
             w.put("method", d.method);
@@ -1328,11 +1462,11 @@ public class WalletService {
             insertRow("wallet_withdrawals", w);
         });
         log.info("Wallet: withdrawal {} of {} started by {}", id, money(minor), me.getEmail());
-        audit.record(me, "WALLET", "WALLET_WITHDRAW", "Withdrew " + money(minor) + (waec ? " from the WAEC pin account" : "") + " (" + d.label() + ")", null,
+        audit.record(me, "WALLET", "WALLET_WITHDRAW", "Withdrew " + money(minor) + (agents ? " from the agents account" : waec ? " from the WAEC pin account" : "") + " (" + d.label() + ")", null,
                 d.holder == null || d.holder.isBlank() ? null : d.holder, "Ref " + refOf(id)
                 + (fee > 0 ? ", service fee " + money(fee) : ", no fee"), null);
         notifyWithdrawal(id, "started");
-        safety.alert("WALLET_WITHDRAWAL", "Wallet withdrawal", me.getFullName() + " started a withdrawal of " + money(minor) + (waec ? " from the WAEC pin account" : "") + " to " + d.label() + ".");
+        safety.alert("WALLET_WITHDRAWAL", "Wallet withdrawal", me.getFullName() + " started a withdrawal of " + money(minor) + (agents ? " from the agents account" : waec ? " from the WAEC pin account" : "") + " to " + d.label() + ".");
         if (saveAccount) {
             try {
                 storeSaved(me, d);
@@ -1342,6 +1476,79 @@ public class WalletService {
         }
         submit(id);
         return summary(me);
+    }
+
+    /**
+     * An approved agent withdraws part of their wallet to a mobile money number. It is paid from the separate agents
+     * account, never from the main one. Same safety as admin withdrawals: PIN, single and daily limits, the wallet is
+     * debited and the PENDING row written in one transaction under the platform lock, then Monime is called with the
+     * fixed key "wallet-wd-{id}"; a failed payout gives the money back.
+     */
+    public Map<String, Object> withdrawAgent(User me, String providerId, String destination, BigDecimal amount, String pin) {
+        if (me == null || !"AGENT".equals(me.getRole())) throw new IllegalArgumentException("Only agents can withdraw here.");
+        requireApprovedAgent(me.getId());
+        safety.requireOpenForAdmins();
+        User fresh = users.findById(me.getId()).orElseThrow(() -> new IllegalArgumentException("Agent account not found."));
+        if (fresh.getPinHash() == null || fresh.getPinHash().isEmpty()) throw new IllegalArgumentException("Create your PIN first.");
+        verifyPin(me, pin);
+        long minor = toMinor(amount);
+        requireWithinSingleLimit(me, minor);
+        if (!monimeApi.agentConfigured()) throw new IllegalStateException("Withdrawals are not available yet. Please try again later.");
+        final Dest d = resolveDestination(me, "momo", providerId, destination);
+        final long monime = monimeApi.agentAvailableBalance(true);
+        final UUID id = UUID.randomUUID();
+        final long reserve = feeOf(minor);   // Monime's own payout charge also comes out of the agents account: keep room for it
+
+        tx.executeWithoutResult(st -> {
+            lockPlatform();
+            long usedToday = ((Number) em.createNativeQuery(
+                    "SELECT COALESCE(SUM(amount_value), 0) FROM wallet_withdrawals WHERE owner_user_id = :u "
+                            + "AND created_at > now() - interval '24 hours' AND status <> 'FAILED'")
+                    .setParameter("u", me.getId()).getSingleResult()).longValue();
+            if (usedToday + minor > safety.maxDailyMinor()) {
+                safety.alertOnce("daily:" + me.getId(), "WALLET_LIMIT", "Withdrawal limit reached",
+                        me.getFullName() + " (agent) tried to withdraw " + money(minor) + " and would go over the 24-hour limit of "
+                                + money(safety.maxDailyMinor()) + ".");
+                throw new IllegalArgumentException("This would go over the 24-hour withdrawal limit of " + money(safety.maxDailyMinor())
+                        + " (already used " + money(usedToday) + "). Try again later.");
+            }
+            ensureWallet(me.getId());
+            long balance = lockedBalance(me.getId());
+            if (minor > balance) throw new IllegalArgumentException("Your wallet balance is " + money(balance) + ".");
+            long pendingNow = scalarTx(AGENTS_PENDING_SQL);
+            if (minor + reserve > monime - pendingNow) {
+                safety.alertOnce("agentfund", "AGENT_ACCOUNT_SHORT", "Agents account needs money",
+                        "An agent tried to withdraw " + money(minor) + " but the agents account has only " + money(Math.max(0, monime - pendingNow))
+                                + " free. Move money from the main account to the agents account (Wallet > Move money).");
+                throw new IllegalStateException("Withdrawals are busy right now. Please try again in a little while.");
+            }
+            long after = balance - minor;
+            em.createNativeQuery("UPDATE admin_wallets SET balance_value = :b, updated_at = now() WHERE user_id = :u")
+                    .setParameter("b", after).setParameter("u", me.getId()).executeUpdate();
+            insertEntry(me.getId(), "WITHDRAWAL", minor, after, d.label(), null, null, id, me.getId());
+            Map<String, Object> w = new LinkedHashMap<>();
+            w.put("id", id);
+            w.put("owner_user_id", me.getId());
+            w.put("scope", "AGENT");
+            w.put("account", "AGENTS");
+            w.put("amount_value", minor);
+            w.put("fee_value", 0L);
+            w.put("method", d.method);
+            w.put("provider_id", d.providerId);
+            w.put("destination", d.destination);
+            w.put("holder_name", d.holder == null || d.holder.isBlank() ? null : (d.holder.length() > 150 ? d.holder.substring(0, 150) : d.holder));
+            insertRow("wallet_withdrawals", w);
+        });
+        log.info("Wallet: agent withdrawal {} of {} started by {}", id, money(minor), me.getEmail());
+        audit.record(me, "WALLET", "AGENT_WITHDRAW", "Agent withdrew " + money(minor) + " (" + d.label() + ")", null,
+                d.holder == null || d.holder.isBlank() ? null : d.holder, "Ref " + refOf(id), null);
+        notifyWithdrawal(id, "started");
+        safety.alert("WALLET_WITHDRAWAL", "Agent withdrawal", me.getFullName() + " (agent) started a withdrawal of " + money(minor) + " to " + d.label() + ".");
+        submit(id);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("reference", refOf(id));
+        return out;
     }
 
     /**
@@ -1367,11 +1574,12 @@ public class WalletService {
 
         // A WAEC withdrawal is always paid from the WAEC account; it never falls back to the main one.
         final boolean fromWaec = "WAEC".equals(row[8]);
-        if (fromWaec && !monimeApi.waecConfigured()) {
-            log.warn("Wallet: withdrawal {} is from the WAEC account but that account is not set up; it stays pending", id);
+        final boolean fromAgents = "AGENTS".equals(row[8]);
+        if ((fromWaec && !monimeApi.waecConfigured()) || (fromAgents && !monimeApi.agentConfigured())) {
+            log.warn("Wallet: withdrawal {} is from the {} account but that account is not set up; it stays pending", id, row[8]);
             return;
         }
-        final String sourceAccount = fromWaec ? monimeApi.waecAccountId() : monimeProps.defaultFinancialAccountId();
+        final String sourceAccount = fromAgents ? monimeApi.agentAccountId() : fromWaec ? monimeApi.waecAccountId() : monimeProps.defaultFinancialAccountId();
         CreatePayoutRequest req = "bank".equals(method)
                 ? CreatePayoutRequest.toBank(new Money(CURRENCY, amount), providerId, destination, sourceAccount)
                 : CreatePayoutRequest.toMobileMoney(new Money(CURRENCY, amount), providerId, destination, sourceAccount);
@@ -1472,7 +1680,7 @@ public class WalletService {
             em.createNativeQuery("UPDATE wallet_withdrawals SET status = 'FAILED', failure_reason = :r, updated_at = now() WHERE id = :id")
                     .setParameter("r", reason).setParameter("id", id).executeUpdate();
             changed.set(true);
-            if ("ADMIN".equals(r[1])) {
+            if ("ADMIN".equals(r[1]) || "AGENT".equals(r[1])) {
                 UUID owner = (UUID) r[2];
                 long amount = ((Number) r[3]).longValue();
                 ensureWallet(owner);

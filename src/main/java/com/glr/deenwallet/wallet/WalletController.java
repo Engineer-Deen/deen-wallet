@@ -35,7 +35,7 @@ public class WalletController {
 
     public record SavedRequest(String method, String providerId, String destination) { }
 
-    public record AccountMoveRequest(String from, BigDecimal amount, String pin) { }
+    public record AccountMoveRequest(String from, String to, BigDecimal amount, String pin) { }
 
     private final WalletService wallet;
     private final UserRepository users;
@@ -116,7 +116,7 @@ public class WalletController {
     public ResponseEntity<WalletService.Summary> accountTransfer(@RequestBody AccountMoveRequest r) {
         User me = admin();
         requireSuper(me);
-        return ResponseEntity.ok(wallet.moveBetweenAccounts(me, r.from(), r.amount(), r.pin()));
+        return ResponseEntity.ok(wallet.moveBetweenAccounts(me, r.from(), r.to(), r.amount(), r.pin()));
     }
 
     /** Mobile money number (8 digits after +232) -> network and name on the number. */

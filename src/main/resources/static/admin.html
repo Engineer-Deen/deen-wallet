@@ -3140,6 +3140,11 @@
                 <div id="wallet-waec-amount" style="font-size:22px;font-weight:800;margin-top:2px;">&mdash;</div>
                 <p class="admin-card-sub" id="wallet-waec-sub" style="margin:2px 0 0;">Money from WAEC pin sales. Tap to see its payments.</p>
             </div>
+            <div class="admin-card hidden" id="wallet-agent-card" style="margin-top:10px;padding:12px 14px;">
+                <p class="admin-card-sub" style="margin:0;font-weight:800;">Agents account</p>
+                <div id="wallet-agent-amount" style="font-size:22px;font-weight:800;margin-top:2px;">&mdash;</div>
+                <p class="admin-card-sub" id="wallet-agent-sub" style="margin:2px 0 0;"></p>
+            </div>
             <div class="wallet-tabs hidden" id="wallet-acct-tabs">
                 <button type="button" class="wallet-tab wallet-acct active" data-wacct="main">Main account</button>
                 <button type="button" class="wallet-tab wallet-acct" data-wacct="waec">WAEC pin account</button>
@@ -3166,6 +3171,7 @@
                         <div class="wallet-seg" id="wd-account">
                             <button type="button" class="active" data-acct="main">Main account</button>
                             <button type="button" data-acct="waec">WAEC pin account</button>
+                            <button type="button" data-acct="agents">Agents account</button>
                         </div>
                     </div>
                     <div class="wallet-note" id="wd-available"></div>
@@ -3252,8 +3258,10 @@
                     <div class="wallet-sheet-head"><strong>Move money between accounts</strong><button type="button" class="wallet-sheet-close" data-wallet-close="move" aria-label="Close">&times;</button></div>
                     <div class="wallet-field">
                         <div class="wallet-seg" id="mv-dir">
-                            <button type="button" class="active" data-from="main">Main to WAEC</button>
-                            <button type="button" data-from="waec">WAEC to Main</button>
+                            <button type="button" class="active" data-from="main" data-to="waec">Main to WAEC</button>
+                            <button type="button" data-from="waec" data-to="main">WAEC to Main</button>
+                            <button type="button" data-from="main" data-to="agents">Main to Agents</button>
+                            <button type="button" data-from="agents" data-to="main">Agents to Main</button>
                         </div>
                     </div>
                     <div class="wallet-note" id="mv-available"></div>
@@ -5374,6 +5382,10 @@
                 agCur = d;
                 var h = '<div class="fp-card-top"><h3 style="margin:0;font-size:17px;">' + escapeHtml(d.fullName) + '</h3>' + agPill(d.status) + '</div>';
                 h += '<div class="fp-section-title">Person</div>' + agRow('Phone', d.phone) + agRow('Email', d.email + (d.emailVerified ? '' : ' (not confirmed)')) + agRow('Account number', d.accountNumber) + agRow('Applied', fpTime(d.createdAt));
+                if (d.status === 'APPROVED' || d.status === 'SUSPENDED') {
+                    var am = function (n) { return 'SLE ' + (Number(n || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+                    h += '<div class="fp-section-title">Money</div>' + agRow('Wallet balance', am(d.balanceMinor)) + agRow('Cash outs paid', (d.paidCount || 0) + ' (' + am(d.paidMinor) + ')') + agRow('Commission earned', am(d.commissionMinor)) + agRow('Withdrawn', am(d.withdrawnMinor));
+                }
                 h += '<div class="fp-section-title">Shop</div>' + agRow('Shop or business', d.shopName) + agRow('Address', d.address) + agRow('City or town', d.city);
                 h += '<div class="fp-section-title">Identity</div>' + agRow('Document', AG_ID[d.idType] || d.idType) + agRow('ID number', d.idNumber);
                 h += '<div class="fp-section-title">Photos</div><div id="ag-photos" style="display:flex;gap:8px;flex-wrap:wrap;">'
@@ -7422,7 +7434,7 @@
                 var amount = document.getElementById('wallet-balance');
                 var sub = document.getElementById('wallet-sub');
                 if (s.superAdmin) {
-                    label.textContent = s.waecConfigured ? 'Main account balance' : 'DeenWallet balance';
+                    label.textContent = (s.waecConfigured || s.agentConfigured) ? 'Main account balance' : 'DeenWallet balance';
                     amount.textContent = s.monimeAvailable == null ? 'Unavailable' : wMoneyH(s.monimeAvailable);
                     sub.textContent = s.monimeAvailable == null
                         ? (s.error || 'Could not read the balance.')
@@ -7440,7 +7452,16 @@
                 if (!waecOn) walletState.account = 'main';
                 var wcard = document.getElementById('wallet-waec-card');
                 wcard.classList.toggle('hidden', !waecOn);
-                document.getElementById('wallet-move-btn').classList.toggle('hidden', !waecOn);
+                var agentOn = !!(s.superAdmin && s.agentConfigured);
+                document.getElementById('wallet-move-btn').classList.toggle('hidden', !(waecOn || agentOn));
+                document.getElementById('wallet-agent-card').classList.toggle('hidden', !agentOn);
+                if (agentOn) {
+                    document.getElementById('wallet-agent-amount').textContent = s.agentAvailable == null ? 'Unavailable' : wMoneyH(s.agentAvailable);
+                    var short = s.agentAvailable == null ? 0 : Math.max(0, (s.agentOwed || 0) - s.agentAvailable);
+                    document.getElementById('wallet-agent-sub').textContent = s.agentAvailable == null
+                        ? (s.agentError || 'Could not read the agents balance.')
+                        : 'Owed to agents: ' + wMoneyH(s.agentOwed || 0) + (short > 0 ? '  |  Top up needed: ' + wMoneyH(short) + ' (Move money, Main to Agents)' : '  |  Free: ' + wMoneyH(s.agentWithdrawable || 0));
+                }
                 if (waecOn) {
                     document.getElementById('wallet-waec-amount').textContent = s.waecAvailable == null ? 'Unavailable' : wMoneyH(s.waecAvailable);
                     document.getElementById('wallet-waec-sub').textContent = s.waecAvailable == null
@@ -8012,12 +8033,13 @@
                 var fee = Math.floor((minor * Math.round((parseFloat(pct) || 1) * 100) + 5000) / 10000);
                 el.className = 'wallet-note ok';
                 el.textContent = walletIsSuper()
-                    ? 'Service fee (' + pct + '): ' + wMoney(fee) + '. Total taken from the ' + (wdAccount === 'waec' ? 'WAEC pin account' : 'DeenWallet balance') + ': ' + wMoney(minor + fee) + '.'
+                    ? 'Service fee (' + pct + '): ' + wMoney(fee) + '. Total taken from the ' + (wdAccount === 'agents' ? 'agents account' : wdAccount === 'waec' ? 'WAEC pin account' : 'DeenWallet balance') + ': ' + wMoney(minor + fee) + '.'
                     : 'Free: no service fee on your withdrawal. The receiver gets the full ' + wMoney(minor) + '.';
             }
             function wdAvailableText() {
                 var s = walletState.summary;
                 if (!s) return '';
+                if (s.superAdmin && wdAccount === 'agents') return s.agentWithdrawable == null ? 'The agents account balance is not available right now.' : 'You can withdraw up to ' + wMoney(s.agentWithdrawable) + ' from the agents account (money not owed to agents).';
                 if (s.superAdmin && wdAccount === 'waec') return s.waecWithdrawable == null ? 'The WAEC pin account balance is not available right now.' : 'You can withdraw up to ' + wMoney(s.waecWithdrawable) + ' from the WAEC pin account.';
                 if (s.superAdmin) return s.withdrawable == null ? 'The balance is not available right now.' : 'You can withdraw up to ' + wMoney(s.withdrawable) + (s.waecConfigured ? ' from the main account.' : '.');
                 return 'Your wallet balance: ' + wMoney(s.myBalance) + '.';
@@ -8088,8 +8110,12 @@
 
             function wdPaintAccount() {
                 var s = walletState.summary;
-                var on = !!(s && s.superAdmin && s.waecConfigured);
+                var on = !!(s && s.superAdmin && (s.waecConfigured || s.agentConfigured));
                 document.getElementById('wd-account-field').classList.toggle('hidden', !on);
+                document.querySelectorAll('#wd-account button').forEach(function (b) {
+                    var a = b.getAttribute('data-acct');
+                    b.style.display = (a === 'waec' && !(s && s.waecConfigured)) || (a === 'agents' && !(s && s.agentConfigured)) ? 'none' : '';
+                });
                 document.querySelectorAll('#wd-account button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-acct') === wdAccount); });
                 document.getElementById('wd-available').textContent = wdAvailableText();
                 wdUpdateFee();
@@ -8119,7 +8145,7 @@
             document.getElementById('wallet-withdraw-btn').addEventListener('click', walletOpenWithdraw);
             document.querySelectorAll('#wd-account button').forEach(function (b) {
                 b.addEventListener('click', function () {
-                    wdAccount = b.getAttribute('data-acct') === 'waec' ? 'waec' : 'main';
+                    wdAccount = b.getAttribute('data-acct') === 'waec' ? 'waec' : b.getAttribute('data-acct') === 'agents' ? 'agents' : 'main';
                     walletSheetError('wd-error', null);
                     wdPaintAccount();
                 });
@@ -8190,27 +8216,35 @@
             });
 
             // ---------- move money between the main account and the WAEC pin account (super admin)
-            var mvFrom = 'main';
+            var mvFrom = 'main', mvTo = 'waec';
             function mvPaint() {
-                document.querySelectorAll('#mv-dir button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-from') === mvFrom); });
                 var s = walletState.summary;
+                document.querySelectorAll('#mv-dir button').forEach(function (b) {
+                    var f = b.getAttribute('data-from'), t = b.getAttribute('data-to');
+                    var off = (f === 'waec' || t === 'waec') && !(s && s.waecConfigured) || (f === 'agents' || t === 'agents') && !(s && s.agentConfigured);
+                    b.style.display = off ? 'none' : '';
+                    b.classList.toggle('active', f === mvFrom && t === mvTo);
+                });
                 var el = document.getElementById('mv-available');
-                var avail = s ? (mvFrom === 'waec' ? s.waecWithdrawable : s.withdrawable) : null;
+                var avail = s ? (mvFrom === 'waec' ? s.waecWithdrawable : mvFrom === 'agents' ? s.agentWithdrawable : s.withdrawable) : null;
+                var names = { main: 'main account', waec: 'WAEC pin account', agents: 'agents account' };
                 el.textContent = avail == null ? 'The balance is not available right now.'
-                    : 'You can move up to ' + wMoney(avail) + ' from the ' + (mvFrom === 'waec' ? 'WAEC pin account to the main account.' : 'main account to the WAEC pin account (money not already held for admins).');
+                    : 'You can move up to ' + wMoney(avail) + ' from the ' + names[mvFrom] + ' to the ' + names[mvTo]
+                        + (mvFrom === 'main' ? ' (money not already held for admins or agents).' : mvFrom === 'agents' ? ' (money not owed to agents).' : '.');
             }
             function walletOpenMove() {
                 walletSheetError('mv-error', null);
                 document.getElementById('mv-amount').value = '';
                 document.getElementById('mv-pin').value = '';
                 mvFrom = 'main';
+                mvTo = walletState.summary && walletState.summary.waecConfigured ? 'waec' : 'agents';
                 mvPaint();
                 walletOpenSheet('move');
             }
             document.getElementById('wallet-move-btn').addEventListener('click', walletOpenMove);
             document.querySelectorAll('#mv-dir button').forEach(function (b) {
                 b.addEventListener('click', function () {
-                    mvFrom = b.getAttribute('data-from') === 'waec' ? 'waec' : 'main';
+                    mvFrom = b.getAttribute('data-from'); mvTo = b.getAttribute('data-to');
                     walletSheetError('mv-error', null);
                     mvPaint();
                 });
@@ -8225,7 +8259,7 @@
                 btn.disabled = true; btn.textContent = 'Moving...';
                 adminApiRequest('/api/admin/wallet/account-transfer', {
                     method: 'POST',
-                    body: { from: mvFrom, amount: amount, pin: pin }
+                    body: { from: mvFrom, to: mvTo, amount: amount, pin: pin }
                 }).then(function (s) {
                     walletState.summary = s; renderWalletHero();
                     walletCloseSheet('move');

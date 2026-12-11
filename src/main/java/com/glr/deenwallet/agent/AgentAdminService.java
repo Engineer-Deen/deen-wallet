@@ -119,6 +119,17 @@ public class AgentAdminService {
         m.put("email", r[12]);
         m.put("emailVerified", Boolean.TRUE.equals(r[13]));
         m.put("accountNumber", r[14]);
+        Object[] st = (Object[]) em.createNativeQuery("SELECT "
+                + "COALESCE((SELECT balance_value FROM admin_wallets WHERE user_id = :id), 0), "
+                + "COUNT(*) FILTER (WHERE kind = 'CASHOUT_PAID'), COALESCE(SUM(amount_value) FILTER (WHERE kind = 'CASHOUT_PAID'), 0), "
+                + "COALESCE(SUM(amount_value) FILTER (WHERE kind = 'CASHOUT_COMMISSION'), 0), "
+                + "COALESCE(SUM(amount_value) FILTER (WHERE kind = 'WITHDRAWAL'), 0) - COALESCE(SUM(amount_value) FILTER (WHERE kind = 'WITHDRAWAL_REVERSAL'), 0) "
+                + "FROM wallet_entries WHERE user_id = :id").setParameter("id", id).getSingleResult();
+        m.put("balanceMinor", ((Number) st[0]).longValue());
+        m.put("paidCount", ((Number) st[1]).longValue());
+        m.put("paidMinor", ((Number) st[2]).longValue());
+        m.put("commissionMinor", ((Number) st[3]).longValue());
+        m.put("withdrawnMinor", ((Number) st[4]).longValue());
         return m;
     }
 

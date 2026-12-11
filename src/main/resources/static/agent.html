@@ -40,7 +40,7 @@ input:focus,select:focus{border-color:var(--ac)}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .stat{background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:10px}.stat b{display:block;font-size:16px}.stat small{color:var(--mu);font-size:11px}
 .hrow{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--bd);font-size:14px}
-.hrow .t{font-weight:600}.hrow small{display:block;color:var(--mu);font-size:12px;margin-top:2px}.hrow .a{font-weight:700;white-space:nowrap}.hrow .a.in{color:var(--ok)}
+.hrow .t{font-weight:600}.hrow small{display:block;color:var(--mu);font-size:12px;margin-top:2px}.hrow .a{font-weight:700;white-space:nowrap}.hrow .a.in{color:var(--ok)}.hrow .a.out{color:var(--er)}
 .pay-box{background:var(--bg);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-top:12px}
 </style>
 </head>
@@ -131,6 +131,16 @@ input:focus,select:focus{border-color:var(--ac)}
     <div class="msg" id="co-msg"></div>
     <button class="btn" id="co-find">Find</button>
     <button class="btn hide" id="co-pay">I paid the cash</button>
+  </div>
+
+  <div id="w-wd" class="pay-box hide">
+    <h2 style="font-size:16px">Withdraw to mobile money</h2><p class="sub">Send your balance to your Orange Money or Africell number.</p>
+    <label for="wd-phone">Mobile money number (the 8 digits after +232)</label><input id="wd-phone" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="77123456">
+    <div class="row hide" id="wd-found"><span id="wd-net"></span><span id="wd-hold"></span></div>
+    <label for="wd-amt">Amount (SLE)</label><input id="wd-amt" inputmode="decimal" autocomplete="off" placeholder="0.00">
+    <label for="wd-pin">Your PIN</label><input id="wd-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+    <div class="msg" id="wd-msg"></div>
+    <button class="btn" id="wd-go">Withdraw</button>
   </div>
 
   <h2 style="margin-top:18px;font-size:16px">History</h2>
@@ -331,7 +341,7 @@ input:focus,select:focus{border-color:var(--ac)}
   };
 
   // ---------- wallet (approved agents)
-  var hPage = 0, KIND = { CASHOUT_PAID: 'Cash out paid', CASHOUT_COMMISSION: 'Commission' };
+  var hPage = 0, KIND = { CASHOUT_PAID: 'Cash out paid', CASHOUT_COMMISSION: 'Commission', WITHDRAWAL: 'Withdrawal', WITHDRAWAL_REVERSAL: 'Withdrawal returned' };
   function money(minor) { return 'SLE ' + (Number(minor || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function when(iso) { try { return new Date(iso).toLocaleString(); } catch (e) { return ''; } }
   function loadWallet() {
@@ -344,6 +354,7 @@ input:focus,select:focus{border-color:var(--ac)}
       $('w-com').textContent = money(w.commissionTotalMinor);
       $('w-pinset').classList.toggle('hide', !!w.pinSet);
       $('w-pay').classList.toggle('hide', !w.pinSet);
+      $('w-wd').classList.toggle('hide', !(w.pinSet && w.canWithdraw));
       show('v-wallet');
       loadHistory(true);
     });
@@ -359,7 +370,8 @@ input:focus,select:focus{border-color:var(--ac)}
         t.className = 't'; t.textContent = KIND[e.kind] || e.kind;
         s.textContent = (e.customerName ? e.customerName + ' - ' : '') + when(e.at);
         l.appendChild(t); l.appendChild(s);
-        a.className = 'a in'; a.textContent = '+' + money(e.amountMinor);
+        var outgoing = e.kind === 'WITHDRAWAL';
+        a.className = 'a ' + (outgoing ? 'out' : 'in'); a.textContent = (outgoing ? '-' : '+') + money(e.amountMinor);
         row.appendChild(l); row.appendChild(a); box.appendChild(row);
       });
       $('w-more').classList.toggle('hide', !d.hasMore);
@@ -396,6 +408,30 @@ input:focus,select:focus{border-color:var(--ac)}
       $('co-code').value = ''; resetPay();
       loadWallet().then(function () { say('co-msg', 'Done. ' + money(p.amountMinor) + ' paid to ' + p.customerName + (p.commissionMinor ? '. Commission ' + money(p.commissionMinor) + ' added.' : '.'), true); });
     }).catch(function (e) { say('co-msg', e.message); }).then(function () { busy(b, false, 'I paid the cash'); });
+  };
+
+  var wdProv = '';
+  $('wd-phone').addEventListener('input', function () {
+    this.value = this.value.replace(/\D/g, '').slice(0, 8); wdProv = ''; $('wd-found').classList.add('hide'); say('wd-msg', '');
+    if (this.value.length !== 8) return;
+    var num = this.value;
+    api('/api/agent/withdraw/detect?phone=' + encodeURIComponent(num), { auth: true }).then(function (d) {
+      if ($('wd-phone').value !== num) return;
+      if (!d.ok) return say('wd-msg', d.message || 'This number cannot receive a withdrawal.');
+      wdProv = d.providerId; $('wd-net').textContent = d.providerName; $('wd-hold').textContent = d.holderName || 'Name not shown';
+      $('wd-found').classList.remove('hide');
+    }).catch(function (e) { say('wd-msg', e.message); });
+  });
+  $('wd-go').onclick = function () {
+    var b = $('wd-go'), amt = $('wd-amt').value.trim().replace(/,/g, ''), pin = $('wd-pin').value.trim(); say('wd-msg', '');
+    if (!wdProv) return say('wd-msg', 'Enter your Orange Money or Africell number first.');
+    if (!/^\d+(\.\d{1,2})?$/.test(amt) || Number(amt) < 1) return say('wd-msg', 'Enter an amount of at least 1.00 (up to 2 decimals).');
+    if (!/^\d{4}$/.test(pin)) return say('wd-msg', 'Enter your 4-digit PIN.');
+    busy(b, true, 'Withdraw');
+    api('/api/agent/withdraw', { auth: true, body: { providerId: wdProv, destination: '+232' + $('wd-phone').value, amount: Number(amt), pin: pin } }).then(function () {
+      $('wd-amt').value = ''; $('wd-pin').value = ''; $('wd-phone').value = ''; wdProv = ''; $('wd-found').classList.add('hide');
+      loadWallet().then(function () { say('wd-msg', 'Withdrawal started. It will reach your number shortly.', true); });
+    }).catch(function (e) { $('wd-pin').value = ''; say('wd-msg', e.message); }).then(function () { busy(b, false, 'Withdraw'); });
   };
 
   loadStatus();

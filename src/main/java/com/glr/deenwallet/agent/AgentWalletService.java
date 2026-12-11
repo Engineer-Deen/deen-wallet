@@ -2,6 +2,8 @@ package com.glr.deenwallet.agent;
 
 import com.glr.deenwallet.user.User;
 import com.glr.deenwallet.user.UserRepository;
+import com.glr.deenwallet.wallet.WalletMonimeApi;
+import com.glr.deenwallet.wallet.WalletService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,9 +28,27 @@ public class AgentWalletService {
     private final UserRepository users;
     private final PasswordEncoder encoder;
 
-    public AgentWalletService(UserRepository users, PasswordEncoder encoder) {
+    private final WalletMonimeApi monimeApi;
+    private final WalletService walletService;
+
+    public AgentWalletService(UserRepository users, PasswordEncoder encoder, WalletMonimeApi monimeApi, WalletService walletService) {
         this.users = users;
         this.encoder = encoder;
+        this.monimeApi = monimeApi;
+        this.walletService = walletService;
+    }
+
+    /** The agent's mobile money number check (network and name on the number) before a withdrawal. */
+    public WalletService.Detect detect(UUID userId, String phone) {
+        requireApproved(userId);
+        User u = users.findById(userId).orElseThrow(() -> new IllegalArgumentException("Agent account not found."));
+        return walletService.detect(u, phone);
+    }
+
+    public Map<String, Object> withdraw(UUID userId, String providerId, String destination, java.math.BigDecimal amount, String pin) {
+        requireApproved(userId);
+        User u = users.findById(userId).orElseThrow(() -> new IllegalArgumentException("Agent account not found."));
+        return walletService.withdrawAgent(u, providerId, destination, amount, pin);
     }
 
     @SuppressWarnings("unchecked")
@@ -62,6 +82,8 @@ public class AgentWalletService {
         m.put("todayCashMinor", num(day[1]));
         m.put("todayCommissionMinor", num(day[2]));
         m.put("commissionTotalMinor", num(commissionTotal));
+        m.put("canWithdraw", monimeApi.agentConfigured());
+        m.put("pendingWithdrawMinor", num(em.createNativeQuery("SELECT COALESCE(SUM(amount_value), 0) FROM wallet_withdrawals WHERE owner_user_id = :u AND status IN ('PENDING', 'REVIEW')").setParameter("u", userId).getSingleResult()));
         return m;
     }
 

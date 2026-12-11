@@ -31,6 +31,11 @@ public class WalletReconcileJob {
             log.warn("Wallet reference sync failed: {}", e.toString());
         }
         try {
+            wallet.topUpAgentsAccount();
+        } catch (Exception e) {
+            log.warn("Agents account top-up failed: {}", e.toString());
+        }
+        try {
             for (UUID id : wallet.openAccountTransferIds()) {
                 try {
                     wallet.reconcileAccountTransfer(id);

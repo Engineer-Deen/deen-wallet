@@ -161,6 +161,7 @@ app:
     waec-financial-account-id: ${MONIME_WAEC_FINANCIAL_ACCOUNT_ID:}
     waec-account-since: ${MONIME_WAEC_ACCOUNT_SINCE:}
     wallet-financial-account-id: ${MONIME_WALLET_FINANCIAL_ACCOUNT_ID:}
+    agent-financial-account-id: ${MONIME_AGENT_FINANCIAL_ACCOUNT_ID:}
 
   pawapay:
     enabled: ${PAWAPAY_ENABLED:true}

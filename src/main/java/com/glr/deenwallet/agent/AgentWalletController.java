@@ -23,6 +23,7 @@ public class AgentWalletController {
 
     public record PayIn(String code, String pin) { }
     public record PinIn(String password, String oldPin, String newPin) { }
+    public record WithdrawIn(String providerId, String destination, java.math.BigDecimal amount, String pin) { }
 
     private final AgentWalletService wallet;
     private final CashOutService cashOut;
@@ -48,6 +49,16 @@ public class AgentWalletController {
     public ResponseEntity<Map<String, Boolean>> pin(@RequestBody PinIn r) {
         wallet.setPin(me().getId(), r.password(), r.oldPin(), r.newPin());
         return ResponseEntity.ok(Map.of("ok", true));
+    }
+
+    @GetMapping("/withdraw/detect")
+    public ResponseEntity<com.glr.deenwallet.wallet.WalletService.Detect> detect(@RequestParam("phone") String phone) {
+        return ResponseEntity.ok(wallet.detect(me().getId(), phone));
+    }
+
+    @PostMapping("/withdraw")
+    public ResponseEntity<Map<String, Object>> withdraw(@RequestBody WithdrawIn r) {
+        return ResponseEntity.ok(wallet.withdraw(me().getId(), r.providerId(), r.destination(), r.amount(), r.pin()));
     }
 
     @GetMapping("/cashout/lookup")

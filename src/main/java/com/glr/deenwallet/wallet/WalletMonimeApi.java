@@ -62,6 +62,21 @@ public class WalletMonimeApi {
         return id == null ? null : id.trim();
     }
 
+    /** The separate DeenWallet Agents account (balance only; agents are paid out of it). */
+    public boolean agentConfigured() {
+        String id = props.agentFinancialAccountId();
+        return id != null && !id.isBlank();
+    }
+
+    public String agentAccountId() {
+        String id = props.agentFinancialAccountId();
+        return id == null ? null : id.trim();
+    }
+
+    public long agentAvailableBalance(boolean fresh) {
+        return balanceOfAccount(agentAccountId(), fresh);
+    }
+
     /** Available balance in minor units. Throws IllegalStateException with a readable message when Monime cannot answer. */
     public long availableBalance(boolean fresh) {
         return balance(false, fresh);
