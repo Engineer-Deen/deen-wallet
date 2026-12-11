@@ -42,6 +42,18 @@ input:focus,select:focus{border-color:var(--ac)}
 .hrow{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--bd);font-size:14px}
 .hrow .t{font-weight:600}.hrow small{display:block;color:var(--mu);font-size:12px;margin-top:2px}.hrow .a{font-weight:700;white-space:nowrap}.hrow .a.in{color:var(--ok)}.hrow .a.out{color:var(--er)}
 .pay-box{background:var(--bg);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-top:12px}
+.stats3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.stats3 .stat b{font-size:14px;word-break:break-word}
+.svc-label{margin:20px 4px 8px;font-size:12px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--mu)}
+.svc-group{border:1px solid var(--bd);border-radius:18px;background:var(--card);overflow:hidden}
+.svc{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;border:0;background:transparent;color:var(--tx);text-align:left;cursor:pointer;font:inherit}
+.svc+.svc{border-top:1px solid var(--bd)}.svc:active{background:var(--bg)}.svc.hide{display:none}
+.svc-ic{width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.svc-ic svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ic-g{background:rgba(30,142,90,.14);color:var(--ok)}.ic-b{background:rgba(52,110,214,.14);color:#3b6fd4}.ic-a{background:rgba(183,121,31,.15);color:var(--wa)}
+.svc-t{flex:1;min-width:0}.svc-t b{display:block;font-size:16px}.svc-t span{display:block;font-size:13px;color:var(--mu);margin-top:2px;line-height:1.35}
+.svc-ar{width:20px;height:20px;color:var(--mu);flex:0 0 20px}
+.panel-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}.panel-head h2{margin:0}
+.panel-head button{border:0;background:var(--bg);color:var(--tx);width:38px;height:38px;border-radius:12px;font-size:20px;cursor:pointer;flex:0 0 auto}
 </style>
 </head>
 <body>
@@ -103,24 +115,60 @@ input:focus,select:focus{border-color:var(--ac)}
 </div>
 
 <div class="card hide" id="v-wallet">
-  <div class="bal"><small id="w-name"></small><b id="w-bal">SLE 0.00</b><small>Your balance. Cash you pay out is added back here, with your commission.</small></div>
-  <div class="stats">
-    <div class="stat"><b id="w-today">0</b><small>Cash outs today</small></div>
-    <div class="stat"><b id="w-tcash">SLE 0.00</b><small>Cash paid today</small></div>
-    <div class="stat"><b id="w-tcom">SLE 0.00</b><small>Commission today</small></div>
-    <div class="stat"><b id="w-com">SLE 0.00</b><small>Commission in total</small></div>
+  <div id="w-main">
+    <div class="bal"><small id="w-name"></small><b id="w-bal">SLE 0.00</b><small>Your balance. Cash you take in comes out of it; cash you pay out is added back, with your commission.</small></div>
+    <div class="stats3">
+      <div class="stat"><b id="w-ci">0</b><small>Cash ins today</small></div>
+      <div class="stat"><b id="w-today">0</b><small>Cash outs today</small></div>
+      <div class="stat"><b id="w-tcom">SLE 0.00</b><small>Commission today</small></div>
+    </div>
+
+    <div id="w-pinset" class="pay-box hide">
+      <h2 style="font-size:16px">Create your PIN</h2><p class="sub">You need a 4-digit PIN to confirm each cash in, cash out and withdrawal.</p>
+      <label for="pn-pass">Your account password</label><input id="pn-pass" type="password" autocomplete="current-password">
+      <label for="pn-new">New 4-digit PIN</label><input id="pn-new" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+      <div class="msg" id="pn-msg"></div>
+      <button class="btn" id="pn-go">Save PIN</button>
+    </div>
+
+    <div id="w-svcs" class="hide">
+      <div class="svc-label">Services</div>
+      <div class="svc-group">
+        <button type="button" class="svc" id="svc-cashin" data-svc="cashin"><span class="svc-ic ic-g"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></svg></span><span class="svc-t"><b>Cash in</b><span>Take cash and add it to a customer's balance</span></span><svg class="svc-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button type="button" class="svc" data-svc="cashout"><span class="svc-ic ic-b"><svg viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 20h16"/></svg></span><span class="svc-t"><b>Cash out</b><span>Pay a customer's cash out code</span></span><svg class="svc-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button type="button" class="svc" id="svc-withdraw" data-svc="withdraw"><span class="svc-ic ic-a"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><span class="svc-t"><b>Withdraw</b><span>Send your balance to mobile money</span></span><svg class="svc-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+    </div>
+
+    <h2 style="margin-top:22px;font-size:16px">History</h2>
+    <div id="w-hist"></div>
+    <button class="link hide" id="w-more">Load more</button>
+    <button class="btn ghost" id="w-out">Sign out</button>
   </div>
 
-  <div id="w-pinset" class="pay-box hide">
-    <h2 style="font-size:16px">Create your PIN</h2><p class="sub">You need a 4-digit PIN to confirm each cash out you pay.</p>
-    <label for="pn-pass">Your account password</label><input id="pn-pass" type="password" autocomplete="current-password">
-    <label for="pn-new">New 4-digit PIN</label><input id="pn-new" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
-    <div class="msg" id="pn-msg"></div>
-    <button class="btn" id="pn-go">Save PIN</button>
+  <div id="w-panel-cashin" class="hide">
+    <div class="panel-head"><button type="button" data-back aria-label="Back">&#8592;</button><h2>Cash in</h2></div>
+    <p class="sub">Take cash from a customer and add it to their DeenWallet balance. The amount comes out of your balance.</p>
+    <label for="ci-to">Customer phone or 9-digit account number</label><input id="ci-to" inputmode="tel" autocomplete="off" placeholder="076123456 or 123456789">
+    <div id="ci-found" class="hide">
+      <div class="row"><span>Customer</span><span id="ci-name"></span></div>
+      <div class="row"><span>Phone</span><span id="ci-phone"></span></div>
+      <label for="ci-amt">Cash received (SLE)</label><input id="ci-amt" inputmode="decimal" autocomplete="off" placeholder="0.00">
+      <div id="ci-quote" class="hide">
+        <div class="row"><span>Fee</span><span id="ci-fee"></span></div>
+        <div class="row"><span>Customer receives</span><span id="ci-get" style="color:var(--ok);font-size:16px"></span></div>
+        <div class="row"><span>Your commission</span><span id="ci-com"></span></div>
+      </div>
+      <label for="ci-pin">Your PIN</label><input id="ci-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+    </div>
+    <div class="msg" id="ci-msg"></div>
+    <button class="btn" id="ci-find">Find customer</button>
+    <button class="btn hide" id="ci-go">I received the cash</button>
   </div>
 
-  <div id="w-pay" class="pay-box">
-    <h2 style="font-size:16px">Pay a cash out</h2><p class="sub">Ask the customer for their 6-digit code.</p>
+  <div id="w-panel-cashout" class="hide">
+    <div class="panel-head"><button type="button" data-back aria-label="Back">&#8592;</button><h2>Cash out</h2></div>
+    <p class="sub">Ask the customer for their 6-digit code, then pay them the cash.</p>
     <label for="co-code">Customer code</label><input id="co-code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000">
     <div id="co-found" class="hide">
       <div class="row"><span>Customer</span><span id="co-name"></span></div>
@@ -133,8 +181,9 @@ input:focus,select:focus{border-color:var(--ac)}
     <button class="btn hide" id="co-pay">I paid the cash</button>
   </div>
 
-  <div id="w-wd" class="pay-box hide">
-    <h2 style="font-size:16px">Withdraw to mobile money</h2><p class="sub">Send your balance to your Orange Money or Africell number.</p>
+  <div id="w-panel-withdraw" class="hide">
+    <div class="panel-head"><button type="button" data-back aria-label="Back">&#8592;</button><h2>Withdraw</h2></div>
+    <p class="sub">Send your balance to your Orange Money or Africell number.</p>
     <label for="wd-phone">Mobile money number (the 8 digits after +232)</label><input id="wd-phone" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="77123456">
     <div class="row hide" id="wd-found"><span id="wd-net"></span><span id="wd-hold"></span></div>
     <label for="wd-amt">Amount (SLE)</label><input id="wd-amt" inputmode="decimal" autocomplete="off" placeholder="0.00">
@@ -142,11 +191,6 @@ input:focus,select:focus{border-color:var(--ac)}
     <div class="msg" id="wd-msg"></div>
     <button class="btn" id="wd-go">Withdraw</button>
   </div>
-
-  <h2 style="margin-top:18px;font-size:16px">History</h2>
-  <div id="w-hist"></div>
-  <button class="link hide" id="w-more">Load more</button>
-  <button class="btn ghost" id="w-out">Sign out</button>
 </div>
 
 <div class="card hide" id="v-status">
@@ -341,36 +385,86 @@ input:focus,select:focus{border-color:var(--ac)}
   };
 
   // ---------- wallet (approved agents)
-  var hPage = 0, KIND = { CASHOUT_PAID: 'Cash out paid', CASHOUT_COMMISSION: 'Commission', WITHDRAWAL: 'Withdrawal', WITHDRAWAL_REVERSAL: 'Withdrawal returned' };
+  var hPage = 0, KIND = { CASHOUT_PAID: 'Cash out paid', CASHOUT_COMMISSION: 'Commission', WITHDRAWAL: 'Withdrawal', WITHDRAWAL_REVERSAL: 'Withdrawal returned', CASHIN: 'Cash in', CASHIN_COMMISSION: 'Commission', CASHIN_REVERSAL: 'Cash in returned', TRANSFER_IN: 'Float added' };
   function money(minor) { return 'SLE ' + (Number(minor || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function when(iso) { try { return new Date(iso).toLocaleString(); } catch (e) { return ''; } }
   function loadWallet() {
     return api('/api/agent/wallet', { auth: true }).then(function (w) {
       $('w-name').textContent = (w.fullName || '') + (w.shopName ? ' - ' + w.shopName : '');
       $('w-bal').textContent = money(w.balanceMinor);
+      $('w-ci').textContent = String(w.todayCashInCount || 0);
       $('w-today').textContent = String(w.todayCount || 0);
-      $('w-tcash').textContent = money(w.todayCashMinor);
       $('w-tcom').textContent = money(w.todayCommissionMinor);
-      $('w-com').textContent = money(w.commissionTotalMinor);
       $('w-pinset').classList.toggle('hide', !!w.pinSet);
-      $('w-pay').classList.toggle('hide', !w.pinSet);
-      $('w-wd').classList.toggle('hide', !(w.pinSet && w.canWithdraw));
+      $('w-svcs').classList.toggle('hide', !w.pinSet);
+      $('svc-cashin').classList.toggle('hide', !w.canWithdraw);
+      $('svc-withdraw').classList.toggle('hide', !w.canWithdraw);
       show('v-wallet');
       loadHistory(true);
     });
   }
+  function openPanel(name) {
+    ['cashin', 'cashout', 'withdraw'].forEach(function (p) { $('w-panel-' + p).classList.toggle('hide', p !== name); });
+    $('w-main').classList.toggle('hide', !!name);
+    window.scrollTo(0, 0);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-svc]'), function (b) { b.onclick = function () { openPanel(b.getAttribute('data-svc')); }; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-back]'), function (b) { b.onclick = function () { openPanel(''); }; });
+  function newRid() {
+    if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+    return 'r' + Date.now() + Math.random().toString(16).slice(2, 12);
+  }
+  var ciRid = '', ciTo = '', ciTimer = null;
+  function ciReset() {
+    $('ci-found').classList.add('hide'); $('ci-quote').classList.add('hide'); $('ci-go').classList.add('hide'); $('ci-find').classList.remove('hide');
+    $('ci-amt').value = ''; $('ci-pin').value = ''; ciRid = ''; ciTo = '';
+  }
+  $('ci-to').addEventListener('input', function () { ciReset(); say('ci-msg', ''); });
+  $('ci-find').onclick = function () {
+    var b = $('ci-find'), to = $('ci-to').value.trim(); say('ci-msg', '');
+    if (!to) return say('ci-msg', 'Enter the customer\'s phone number or account number.');
+    busy(b, true, 'Find customer');
+    api('/api/agent/cashin/lookup?to=' + encodeURIComponent(to), { auth: true }).then(function (c) {
+      ciTo = to; ciRid = newRid();
+      $('ci-name').textContent = c.name || ''; $('ci-phone').textContent = c.phone || '';
+      $('ci-found').classList.remove('hide'); $('ci-go').classList.remove('hide'); $('ci-find').classList.add('hide');
+    }).catch(function (e) { say('ci-msg', e.message); }).then(function () { busy(b, false, 'Find customer'); });
+  };
+  $('ci-amt').addEventListener('input', function () {
+    var v = this.value.trim().replace(/,/g, ''); $('ci-quote').classList.add('hide');
+    clearTimeout(ciTimer);
+    if (!/^\d+(\.\d{1,2})?$/.test(v) || Number(v) <= 0) return;
+    ciTimer = setTimeout(function () {
+      api('/api/agent/cashin/quote?amount=' + encodeURIComponent(v), { auth: true }).then(function (q) {
+        if ($('ci-amt').value.trim().replace(/,/g, '') !== v) return;
+        $('ci-fee').textContent = money(q.feeMinor); $('ci-get').textContent = money(q.customerGetsMinor); $('ci-com').textContent = money(q.commissionMinor);
+        $('ci-quote').classList.remove('hide');
+      }).catch(function () { });
+    }, 350);
+  });
+  $('ci-go').onclick = function () {
+    var b = $('ci-go'), amt = $('ci-amt').value.trim().replace(/,/g, ''), pin = $('ci-pin').value.trim(); say('ci-msg', '');
+    if (!/^\d+(\.\d{1,2})?$/.test(amt) || Number(amt) <= 0) return say('ci-msg', 'Enter the cash amount you received (up to 2 decimals).');
+    if (!/^\d{4}$/.test(pin)) return say('ci-msg', 'Enter your 4-digit PIN.');
+    busy(b, true, 'I received the cash');
+    api('/api/agent/cashin', { auth: true, body: { to: ciTo, amount: Number(amt), pin: pin, requestId: ciRid } }).then(function (r) {
+      var name = r.customerName || 'the customer';
+      ciReset(); $('ci-to').value = '';
+      loadWallet().then(function () { say('ci-msg', 'Done. ' + money(r.customerGetsMinor) + ' is being added to ' + name + '\'s balance.' + (r.commissionMinor > 0 ? ' Your commission of ' + money(r.commissionMinor) + ' is added when it completes.' : ''), true); });
+    }).catch(function (e) { $('ci-pin').value = ''; say('ci-msg', e.message); }).then(function () { busy(b, false, 'I received the cash'); });
+  };
   function loadHistory(reset) {
     if (reset) { hPage = 0; $('w-hist').innerHTML = ''; }
     api('/api/agent/history?page=' + hPage, { auth: true }).then(function (d) {
       var box = $('w-hist');
-      if (reset && !(d.items || []).length) { box.innerHTML = '<p class="sub">Nothing yet. Your cash outs and commission will show here.</p>'; }
+      if (reset && !(d.items || []).length) { box.innerHTML = '<p class="sub">Nothing yet. Your cash ins, cash outs and withdrawals will show here.</p>'; }
       (d.items || []).forEach(function (e) {
         var row = document.createElement('div'); row.className = 'hrow';
         var l = document.createElement('div'), t = document.createElement('span'), s = document.createElement('small'), a = document.createElement('div');
         t.className = 't'; t.textContent = KIND[e.kind] || e.kind;
         s.textContent = (e.customerName ? e.customerName + ' - ' : '') + when(e.at);
         l.appendChild(t); l.appendChild(s);
-        var outgoing = e.kind === 'WITHDRAWAL';
+        var outgoing = e.kind === 'WITHDRAWAL' || e.kind === 'CASHIN';
         a.className = 'a ' + (outgoing ? 'out' : 'in'); a.textContent = (outgoing ? '-' : '+') + money(e.amountMinor);
         row.appendChild(l); row.appendChild(a); box.appendChild(row);
       });

@@ -66,7 +66,7 @@ public class WalletService {
     private static final String MAIN_PENDING_SQL =
             "SELECT COALESCE((SELECT SUM(amount_value + fee_value) FROM wallet_withdrawals WHERE status IN ('PENDING', 'REVIEW') AND account = 'MAIN'), 0) "
                     + "+ COALESCE((SELECT SUM(amount_value) FROM wallet_account_transfers WHERE status IN ('PENDING', 'REVIEW') AND from_account = 'MAIN'), 0) "
-                    + "+ COALESCE((SELECT SUM(amount_value) FROM wallet_customer_transfers WHERE status IN ('PENDING', 'REVIEW')), 0)";
+                    + "+ COALESCE((SELECT SUM(amount_value) FROM wallet_customer_transfers WHERE status IN ('PENDING', 'REVIEW') AND account = 'MAIN'), 0)";
     /** Same for the WAEC pin account. */
     private static final String WAEC_PENDING_SQL =
             "SELECT COALESCE((SELECT SUM(amount_value + fee_value) FROM wallet_withdrawals WHERE status IN ('PENDING', 'REVIEW') AND account = 'WAEC'), 0) "
@@ -74,7 +74,8 @@ public class WalletService {
     /** Same for the agents account: open agent / super admin withdrawals from it plus moves out of it. */
     private static final String AGENTS_PENDING_SQL =
             "SELECT COALESCE((SELECT SUM(amount_value + fee_value) FROM wallet_withdrawals WHERE status IN ('PENDING', 'REVIEW') AND account = 'AGENTS'), 0) "
-                    + "+ COALESCE((SELECT SUM(amount_value) FROM wallet_account_transfers WHERE status IN ('PENDING', 'REVIEW') AND from_account = 'AGENTS'), 0)";
+                    + "+ COALESCE((SELECT SUM(amount_value) FROM wallet_account_transfers WHERE status IN ('PENDING', 'REVIEW') AND from_account = 'AGENTS'), 0) "
+                    + "+ COALESCE((SELECT SUM(amount_value) FROM wallet_customer_transfers WHERE status IN ('PENDING', 'REVIEW') AND account = 'AGENTS'), 0)";
     /** What the agents' wallets add up to (money owed to agents). */
     private static final String AGENT_OWED_SQL =
             "SELECT COALESCE(SUM(w.balance_value), 0) FROM admin_wallets w JOIN users u ON u.id = w.user_id WHERE u.role = 'AGENT'";
@@ -713,8 +714,8 @@ public class WalletService {
     @SuppressWarnings("unchecked")
     public List<AdminRow> admins() {
         List<Object[]> rows = em.createNativeQuery(
-                "SELECT u.id, u.full_name, u.email, COALESCE(w.balance_value, 0) FROM users u "
-                        + "LEFT JOIN admin_wallets w ON w.user_id = u.id WHERE u.role = 'ADMIN' AND u.active = true "
+                "SELECT u.id, u.full_name || CASE WHEN u.role = 'AGENT' THEN ' (agent)' ELSE '' END, u.email, COALESCE(w.balance_value, 0) FROM users u "
+                        + "LEFT JOIN admin_wallets w ON w.user_id = u.id WHERE (u.role = 'ADMIN' OR (u.role = 'AGENT' AND EXISTS (SELECT 1 FROM agent_profiles p WHERE p.user_id = u.id AND p.status = 'APPROVED'))) AND u.active = true "
                         + "ORDER BY u.full_name").getResultList();
         List<AdminRow> out = new ArrayList<>();
         for (Object[] r : rows) {
@@ -855,8 +856,10 @@ public class WalletService {
         requireWithinSingleLimit(me, minor);
         if (adminId == null) throw new IllegalArgumentException("Choose an admin.");
         User target = users.findById(adminId).orElseThrow(() -> new IllegalArgumentException("That admin was not found."));
-        if (!"ADMIN".equals(target.getRole()) || !target.isActive()) {
-            throw new IllegalArgumentException("Money can only be sent to an active admin account.");
+        boolean agentTarget = "AGENT".equals(target.getRole());
+        if (agentTarget) requireApprovedAgent(target.getId());
+        if (!("ADMIN".equals(target.getRole()) || agentTarget) || !target.isActive()) {
+            throw new IllegalArgumentException("Money can only be sent to an active admin or approved agent account.");
         }
         String cleanNote = note == null ? null : note.trim();
         if (cleanNote != null && cleanNote.length() > 300) cleanNote = cleanNote.substring(0, 300);
@@ -997,18 +1000,135 @@ public class WalletService {
         return summary(me);
     }
 
+    public record CashInQuote(long amountMinor, long feeMinor, long customerGetsMinor, long commissionMinor) { }
+
+    /** What a cash in of this amount means: the fee DeenWallet keeps, what the customer receives and the agent's commission (never more than the fee). */
+    public static CashInQuote quoteCashIn(long minor) {
+        long fee = BigDecimal.valueOf(minor).multiply(com.glr.deenwallet.settings.PlatformSettings.fraction(com.glr.deenwallet.settings.PlatformSettings.CASHIN_FEE))
+                .setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
+        long c = BigDecimal.valueOf(minor).multiply(com.glr.deenwallet.settings.PlatformSettings.fraction(com.glr.deenwallet.settings.PlatformSettings.CASHIN_AGENT))
+                .setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
+        return new CashInQuote(minor, fee, minor - fee, Math.max(0L, Math.min(c, fee)));
+    }
+
+    /** Shows who a phone number or 9-digit account number belongs to, so the agent can check before taking the cash. */
+    public CustomerTarget lookupCustomerForCashIn(User me, String to) {
+        if (me == null || !"AGENT".equals(me.getRole())) throw new IllegalArgumentException("Only agents can do a cash in.");
+        requireApprovedAgent(me.getId());
+        User c = customerWallet.findCustomerByNumber(to);
+        return new CustomerTarget(c.getFullName(), maskPhone(c.getPhone()), c.getAccountNumber());
+    }
+
+    /**
+     * An agent takes cash from a customer and adds it to the customer's DeenWallet balance. The agent's wallet is debited the full cash amount and a PENDING
+     * transfer (amount less the fee) is written in ONE transaction under the platform lock; the money then moves at Monime from the agents account to the
+     * customer wallet account (idempotent key "cust-xfer-{id}") and only when Monime confirms is the customer credited and the agent's commission paid.
+     * A definite refusal gives the agent the full amount back. requestId makes a double tap or a retry return the first result.
+     */
+    public Map<String, Object> cashIn(User me, String to, BigDecimal amount, String pin, String requestId) {
+        if (me == null || !"AGENT".equals(me.getRole())) throw new IllegalArgumentException("Only agents can do a cash in.");
+        requireApprovedAgent(me.getId());
+        safety.requireOpenForAdmins();
+        User fresh = users.findById(me.getId()).orElseThrow(() -> new IllegalArgumentException("Agent account not found."));
+        if (fresh.getPinHash() == null || fresh.getPinHash().isEmpty()) throw new IllegalArgumentException("Create your PIN first.");
+        verifyPin(me, pin);
+        final long minor = toMinor(amount);
+        final long min = com.glr.deenwallet.settings.PlatformSettings.minor(com.glr.deenwallet.settings.PlatformSettings.CASHIN_MIN);
+        final long max = com.glr.deenwallet.settings.PlatformSettings.minor(com.glr.deenwallet.settings.PlatformSettings.CASHIN_MAX);
+        if (minor < min) throw new IllegalArgumentException("The smallest cash in is " + money(min) + ".");
+        if (minor > max) throw new IllegalArgumentException("The largest cash in is " + money(max) + ".");
+        requireWithinSingleLimit(me, minor);
+        final String rid = requestId == null ? "" : requestId.trim();
+        if (!rid.matches("[A-Za-z0-9-]{8,64}")) throw new IllegalArgumentException("Please close this window and try again.");
+        if (!monimeApi.agentConfigured() || customerWallet.walletAccountId().isEmpty()
+                || monimeApi.agentAccountId().equals(customerWallet.walletAccountId())) {
+            throw new IllegalStateException("Cash in is not available yet. Please try again later.");
+        }
+        final User customer = customerWallet.findCustomerByNumber(to);
+        if (customer.getId().equals(me.getId())) throw new IllegalArgumentException("You cannot cash in to your own account.");
+        final CashInQuote q = quoteCashIn(minor);
+        if (q.customerGetsMinor() < MIN_MINOR) throw new IllegalArgumentException("This amount is too small after the fee.");
+        @SuppressWarnings("unchecked")
+        List<Object> shopRows = em.createNativeQuery("SELECT shop_name FROM agent_profiles WHERE user_id = :u").setParameter("u", me.getId()).getResultList();
+        String shopName = shopRows.isEmpty() ? "" : String.valueOf(shopRows.get(0)).replaceAll("[\\p{Cntrl}<>]", " ").trim();
+        String n = "Cash in" + (shopName.isEmpty() ? "" : " at " + shopName);
+        final String note = n.length() > 150 ? n.substring(0, 150) : n;
+        final long agentsAvail = monimeApi.agentAvailableBalance(true);
+        final UUID id = UUID.randomUUID();
+        final AtomicBoolean duplicate = new AtomicBoolean(false);
+
+        tx.executeWithoutResult(st -> {
+            lockPlatform();
+            long same = ((Number) em.createNativeQuery("SELECT COUNT(*) FROM wallet_customer_transfers WHERE sender_id = :s AND request_id = :r")
+                    .setParameter("s", me.getId()).setParameter("r", rid).getSingleResult()).longValue();
+            if (same > 0) { duplicate.set(true); return; }
+            long usedToday = ((Number) em.createNativeQuery("SELECT COALESCE(SUM(amount_value + fee_value), 0) FROM wallet_customer_transfers "
+                    + "WHERE sender_id = :u AND created_at > now() - interval '24 hours' AND status <> 'FAILED'")
+                    .setParameter("u", me.getId()).getSingleResult()).longValue();
+            if (usedToday + minor > safety.maxDailyMinor()) {
+                safety.alertOnce("custdaily:" + me.getId(), "WALLET_LIMIT", "Sending limit reached",
+                        me.getFullName() + " (agent) tried a cash in of " + money(minor) + " and would go over the 24-hour limit of " + money(safety.maxDailyMinor()) + ".");
+                throw new IllegalArgumentException("This would go over the 24-hour limit of " + money(safety.maxDailyMinor())
+                        + " (already used " + money(usedToday) + "). Try again later.");
+            }
+            ensureWallet(me.getId());
+            long balance = lockedBalance(me.getId());
+            if (minor > balance) {
+                throw new IllegalArgumentException("Your wallet balance is " + money(balance) + ". You need at least " + money(minor) + " to do this cash in. Ask for float to be added.");
+            }
+            long pendingNow = scalarTx(AGENTS_PENDING_SQL);
+            if (q.customerGetsMinor() > agentsAvail - pendingNow) {
+                safety.alertOnce("agentfund", "AGENT_ACCOUNT_SHORT", "Agents account needs money",
+                        "An agent tried a cash in of " + money(minor) + " but the agents account has only " + money(Math.max(0, agentsAvail - pendingNow))
+                                + " free. Move money from the main account to the agents account (Wallet > Move money).");
+                throw new IllegalStateException("Cash in is busy right now. Please try again in a little while.");
+            }
+            long after = balance - minor;
+            em.createNativeQuery("UPDATE admin_wallets SET balance_value = :b, updated_at = now() WHERE user_id = :u")
+                    .setParameter("b", after).setParameter("u", me.getId()).executeUpdate();
+            String cname = customer.getFullName().length() > 150 ? customer.getFullName().substring(0, 150) : customer.getFullName();
+            insertEntry(me.getId(), "CASHIN", minor, after, "Cash in for " + cname, customer.getId(), cname, null, me.getId());
+            Map<String, Object> t = new LinkedHashMap<>();
+            t.put("id", id);
+            t.put("sender_id", me.getId());
+            t.put("customer_id", customer.getId());
+            t.put("amount_value", q.customerGetsMinor());
+            t.put("note", note);
+            t.put("request_id", rid);
+            t.put("account", "AGENTS");
+            t.put("kind", "CASHIN");
+            t.put("fee_value", q.feeMinor());
+            t.put("commission_value", q.commissionMinor());
+            insertRow("wallet_customer_transfers", t);
+        });
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("customerName", customer.getFullName());
+        out.put("amountMinor", minor);
+        out.put("feeMinor", q.feeMinor());
+        out.put("customerGetsMinor", q.customerGetsMinor());
+        out.put("commissionMinor", q.commissionMinor());
+        if (duplicate.get()) return out;
+        log.info("Wallet: agent {} cash in {} for customer {} (ref {})", me.getEmail(), money(minor), customer.getId(), refOf(id));
+        audit.record(me, "WALLET", "AGENT_CASHIN", "Agent cash in of " + money(minor) + " to a customer's DeenWallet balance", customer.getId(),
+                customer.getFullName(), note, "Ref " + refOf(id));
+        sendCustomerTransfer(id);
+        return out;
+    }
+
     /** Sends one PENDING customer transfer to Monime (idempotent). Safe to call again for the same id. */
     void sendCustomerTransfer(UUID id) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery(
-                "SELECT status, amount_value, monime_transfer_id FROM wallet_customer_transfers WHERE id = :id")
+                "SELECT status, amount_value, monime_transfer_id, account FROM wallet_customer_transfers WHERE id = :id")
                 .setParameter("id", id).getResultList();
         if (rows.isEmpty()) return;
         Object[] r = rows.get(0);
         if (!"PENDING".equals(r[0]) || r[2] != null) return;
         if (safety.isFrozen()) return;   // frozen: stays PENDING and is sent after a super admin resumes
         final String dst = customerWallet.walletAccountId();
-        if (!monimeApi.configured() || dst.isEmpty()) {
+        final String srcKey = r[3] == null ? "MAIN" : String.valueOf(r[3]);
+        if (!acctConfigured(srcKey) || dst.isEmpty()) {
             log.warn("Wallet: customer transfer {} cannot be sent because an account is not set up; it stays pending", id);
             return;
         }
@@ -1018,7 +1138,7 @@ public class WalletService {
                 .setParameter("id", id).executeUpdate());
         try {
             com.glr.deenwallet.monime.InternalTransferResult t = monimeClient.createInternalTransfer(
-                    com.glr.deenwallet.monime.CreateInternalTransferRequest.of(new Money(CURRENCY, amount), monimeApi.accountId().trim(), dst,
+                    com.glr.deenwallet.monime.CreateInternalTransferRequest.of(new Money(CURRENCY, amount), acctId(srcKey), dst,
                             "DeenWallet Transfer to customer " + refOf(id)), "cust-xfer-" + id);
             if (t == null || t.id() == null || t.id().isBlank()) {
                 log.warn("Wallet: Monime returned no transfer id for customer transfer {}; will retry with the same key", id);
@@ -1060,12 +1180,22 @@ public class WalletService {
         tx.executeWithoutResult(st -> {
             @SuppressWarnings("unchecked")
             List<Object[]> rows = em.createNativeQuery(
-                    "SELECT status, sender_id, customer_id, amount_value, note FROM wallet_customer_transfers WHERE id = :id FOR UPDATE")
+                    "SELECT status, sender_id, customer_id, amount_value, note, commission_value, kind FROM wallet_customer_transfers WHERE id = :id FOR UPDATE")
                     .setParameter("id", id).getResultList();
             if (rows.isEmpty()) return;
             Object[] r = rows.get(0);
             if (!"PENDING".equals(r[0]) && !"REVIEW".equals(r[0])) return;
             customerWallet.creditFromAdmin((UUID) r[2], id, ((Number) r[3]).longValue(), (String) r[4]);
+            long commission = r[5] == null ? 0L : ((Number) r[5]).longValue();
+            if (commission > 0 && "CASHIN".equals(r[6])) {
+                UUID agent = (UUID) r[1];
+                ensureWallet(agent);
+                lockedBalance(agent);
+                long afterC = credit(agent, commission);
+                String cn = users.findById((UUID) r[2]).map(User::getFullName).orElse(null);
+                insertEntry(agent, "CASHIN_COMMISSION", commission, afterC, "Commission on a cash in", (UUID) r[2],
+                        cn == null ? null : (cn.length() > 150 ? cn.substring(0, 150) : cn), null, null);
+            }
             em.createNativeQuery("UPDATE wallet_customer_transfers SET status = 'COMPLETED', failure_reason = NULL, completed_at = now(), updated_at = now() WHERE id = :id")
                     .setParameter("id", id).executeUpdate();
             done[0] = r;
@@ -1087,7 +1217,7 @@ public class WalletService {
         tx.executeWithoutResult(st -> {
             @SuppressWarnings("unchecked")
             List<Object[]> rows = em.createNativeQuery(
-                    "SELECT t.status, t.sender_id, t.amount_value, u.role FROM wallet_customer_transfers t LEFT JOIN users u ON u.id = t.sender_id WHERE t.id = :id FOR UPDATE OF t")
+                    "SELECT t.status, t.sender_id, t.amount_value, u.role, t.fee_value, t.kind FROM wallet_customer_transfers t LEFT JOIN users u ON u.id = t.sender_id WHERE t.id = :id FOR UPDATE OF t")
                     .setParameter("id", id).getResultList();
             if (rows.isEmpty()) return;
             Object[] r = rows.get(0);
@@ -1095,13 +1225,15 @@ public class WalletService {
             em.createNativeQuery("UPDATE wallet_customer_transfers SET status = 'FAILED', failure_reason = :r, updated_at = now() WHERE id = :id")
                     .setParameter("r", reason).setParameter("id", id).executeUpdate();
             changed.set(true);
-            if ("ADMIN".equals(r[3])) {
+            if ("ADMIN".equals(r[3]) || "AGENT".equals(r[3])) {
                 UUID owner = (UUID) r[1];
-                long amount = ((Number) r[2]).longValue();
+                boolean cashIn = "CASHIN".equals(r[5]);
+                long amount = ((Number) r[2]).longValue() + (cashIn && r[4] != null ? ((Number) r[4]).longValue() : 0L);
                 ensureWallet(owner);
                 lockedBalance(owner);
                 long after = credit(owner, amount);
-                insertEntry(owner, "CUSTOMER_XFER_REVERSAL", amount, after, "Transfer to a customer failed - money returned", null, null, null, null);
+                insertEntry(owner, cashIn ? "CASHIN_REVERSAL" : "CUSTOMER_XFER_REVERSAL", amount, after,
+                        cashIn ? "Cash in failed - money returned" : "Transfer to a customer failed - money returned", null, null, null, null);
             }
         });
         if (changed.get()) {

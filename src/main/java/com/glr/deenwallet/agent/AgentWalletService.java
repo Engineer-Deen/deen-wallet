@@ -38,6 +38,23 @@ public class AgentWalletService {
         this.walletService = walletService;
     }
 
+    public WalletService.CustomerTarget cashInLookup(UUID userId, String to) {
+        User u = users.findById(userId).orElseThrow(() -> new IllegalArgumentException("Agent account not found."));
+        return walletService.lookupCustomerForCashIn(u, to);
+    }
+
+    public WalletService.CashInQuote cashInQuote(UUID userId, java.math.BigDecimal amount) {
+        requireApproved(userId);
+        long minor = amount == null ? 0L : amount.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
+        if (minor <= 0) throw new IllegalArgumentException("Enter an amount.");
+        return WalletService.quoteCashIn(minor);
+    }
+
+    public Map<String, Object> cashIn(UUID userId, String to, java.math.BigDecimal amount, String pin, String requestId) {
+        User u = users.findById(userId).orElseThrow(() -> new IllegalArgumentException("Agent account not found."));
+        return walletService.cashIn(u, to, amount, pin, requestId);
+    }
+
     /** The agent's mobile money number check (network and name on the number) before a withdrawal. */
     public WalletService.Detect detect(UUID userId, String phone) {
         requireApproved(userId);
@@ -68,9 +85,10 @@ public class AgentWalletService {
         List<Object> bal = em.createNativeQuery("SELECT balance_value FROM admin_wallets WHERE user_id = :u").setParameter("u", userId).getResultList();
         Object[] day = (Object[]) em.createNativeQuery("SELECT "
                 + "COUNT(*) FILTER (WHERE kind = 'CASHOUT_PAID'), COALESCE(SUM(amount_value) FILTER (WHERE kind = 'CASHOUT_PAID'), 0), "
-                + "COALESCE(SUM(amount_value) FILTER (WHERE kind = 'CASHOUT_COMMISSION'), 0) "
+                + "COALESCE(SUM(amount_value) FILTER (WHERE kind IN ('CASHOUT_COMMISSION', 'CASHIN_COMMISSION')), 0), "
+                + "COUNT(*) FILTER (WHERE kind = 'CASHIN'), COALESCE(SUM(amount_value) FILTER (WHERE kind = 'CASHIN'), 0) "
                 + "FROM wallet_entries WHERE user_id = :u AND created_at >= date_trunc('day', now())").setParameter("u", userId).getSingleResult();
-        Object commissionTotal = em.createNativeQuery("SELECT COALESCE(SUM(amount_value), 0) FROM wallet_entries WHERE user_id = :u AND kind = 'CASHOUT_COMMISSION'")
+        Object commissionTotal = em.createNativeQuery("SELECT COALESCE(SUM(amount_value), 0) FROM wallet_entries WHERE user_id = :u AND kind IN ('CASHOUT_COMMISSION', 'CASHIN_COMMISSION')")
                 .setParameter("u", userId).getSingleResult();
         List<Object> shop = em.createNativeQuery("SELECT shop_name FROM agent_profiles WHERE user_id = :u").setParameter("u", userId).getResultList();
         Map<String, Object> m = new LinkedHashMap<>();
@@ -81,6 +99,8 @@ public class AgentWalletService {
         m.put("todayCount", num(day[0]));
         m.put("todayCashMinor", num(day[1]));
         m.put("todayCommissionMinor", num(day[2]));
+        m.put("todayCashInCount", num(day[3]));
+        m.put("todayCashInMinor", num(day[4]));
         m.put("commissionTotalMinor", num(commissionTotal));
         m.put("canWithdraw", monimeApi.agentConfigured());
         m.put("pendingWithdrawMinor", num(em.createNativeQuery("SELECT COALESCE(SUM(amount_value), 0) FROM wallet_withdrawals WHERE owner_user_id = :u AND status IN ('PENDING', 'REVIEW')").setParameter("u", userId).getSingleResult()));

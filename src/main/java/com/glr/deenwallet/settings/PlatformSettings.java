@@ -61,6 +61,11 @@ public class PlatformSettings {
     public static final String CASHOUT_MIN = "cfg.cashout.min_sle";
     public static final String CASHOUT_MAX = "cfg.cashout.max_sle";
     public static final String CASHOUT_AGENT = "cfg.cashout.agent_pct";
+    // DeenWallet Cash In (an agent takes cash and adds it to a customer's balance): fee in percent, smallest / largest one cash in, agent commission.
+    public static final String CASHIN_FEE = "cfg.cashin.fee_pct";
+    public static final String CASHIN_MIN = "cfg.cashin.min_sle";
+    public static final String CASHIN_MAX = "cfg.cashin.max_sle";
+    public static final String CASHIN_AGENT = "cfg.cashin.agent_pct";
 
     /** One setting: its section, how it is shown, its default and the range it may be saved in. */
     public record Def(String key, String section, String label, String help, String unit, BigDecimal def, BigDecimal min, BigDecimal max, int scale) { }
@@ -126,7 +131,15 @@ public class PlatformSettings {
                             new Def(CASHOUT_FEE, "cashout", "Fee", "Of the cash amount, charged on top.", "%", d("0"), d("0"), d("10"), 2),
                             new Def(CASHOUT_MIN, "cashout", "Smallest cash out", "One request.", "SLE", d("5"), d("1"), d("100000000"), 2),
                             new Def(CASHOUT_MAX, "cashout", "Largest cash out", "One request.", "SLE", d("2000"), d("1"), d("100000000"), 2),
-                            new Def(CASHOUT_AGENT, "cashout", "Agent commission", "Of the cash amount, paid to an agent for each cash out. It comes out of the fee above and is never more than the fee.", "%", d("0.5"), d("0"), d("10"), 2))));
+                            new Def(CASHOUT_AGENT, "cashout", "Agent commission", "Of the cash amount, paid to an agent for each cash out. It comes out of the fee above and is never more than the fee.", "%", d("0.5"), d("0"), d("10"), 2))),
+            new Section("cashin", "DeenWallet Cash In",
+                    "A customer gives cash to a DeenWallet agent and the amount is added to the customer's DeenWallet balance. The fee is taken from the amount, so the customer receives "
+                            + "the amount minus the fee, and DeenWallet keeps it. The agent's wallet goes down by the full cash amount. The usual fee is 0, which means no fee.",
+                    List.of(
+                            new Def(CASHIN_FEE, "cashin", "Fee", "Of the cash amount, taken from what the customer receives.", "%", d("0"), d("0"), d("10"), 2),
+                            new Def(CASHIN_MIN, "cashin", "Smallest cash in", "One cash in.", "SLE", d("5"), d("1"), d("100000000"), 2),
+                            new Def(CASHIN_MAX, "cashin", "Largest cash in", "One cash in.", "SLE", d("5000"), d("1"), d("100000000"), 2),
+                            new Def(CASHIN_AGENT, "cashin", "Agent commission", "Of the cash amount, paid to an agent for each cash in. It comes out of the fee above and is never more than the fee.", "%", d("0.5"), d("0"), d("10"), 2))));
 
     private static final Map<String, Def> BY_KEY = new LinkedHashMap<>();
     static {

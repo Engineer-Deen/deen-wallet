@@ -23,6 +23,7 @@ public class AgentWalletController {
 
     public record PayIn(String code, String pin) { }
     public record PinIn(String password, String oldPin, String newPin) { }
+    public record CashInIn(String to, java.math.BigDecimal amount, String pin, String requestId) { }
     public record WithdrawIn(String providerId, String destination, java.math.BigDecimal amount, String pin) { }
 
     private final AgentWalletService wallet;
@@ -49,6 +50,21 @@ public class AgentWalletController {
     public ResponseEntity<Map<String, Boolean>> pin(@RequestBody PinIn r) {
         wallet.setPin(me().getId(), r.password(), r.oldPin(), r.newPin());
         return ResponseEntity.ok(Map.of("ok", true));
+    }
+
+    @GetMapping("/cashin/lookup")
+    public ResponseEntity<com.glr.deenwallet.wallet.WalletService.CustomerTarget> cashInLookup(@RequestParam("to") String to) {
+        return ResponseEntity.ok(wallet.cashInLookup(me().getId(), to));
+    }
+
+    @GetMapping("/cashin/quote")
+    public ResponseEntity<com.glr.deenwallet.wallet.WalletService.CashInQuote> cashInQuote(@RequestParam("amount") java.math.BigDecimal amount) {
+        return ResponseEntity.ok(wallet.cashInQuote(me().getId(), amount));
+    }
+
+    @PostMapping("/cashin")
+    public ResponseEntity<Map<String, Object>> cashIn(@RequestBody CashInIn r) {
+        return ResponseEntity.ok(wallet.cashIn(me().getId(), r.to(), r.amount(), r.pin(), r.requestId()));
     }
 
     @GetMapping("/withdraw/detect")

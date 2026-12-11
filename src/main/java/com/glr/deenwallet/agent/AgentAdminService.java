@@ -122,14 +122,17 @@ public class AgentAdminService {
         Object[] st = (Object[]) em.createNativeQuery("SELECT "
                 + "COALESCE((SELECT balance_value FROM admin_wallets WHERE user_id = :id), 0), "
                 + "COUNT(*) FILTER (WHERE kind = 'CASHOUT_PAID'), COALESCE(SUM(amount_value) FILTER (WHERE kind = 'CASHOUT_PAID'), 0), "
-                + "COALESCE(SUM(amount_value) FILTER (WHERE kind = 'CASHOUT_COMMISSION'), 0), "
-                + "COALESCE(SUM(amount_value) FILTER (WHERE kind = 'WITHDRAWAL'), 0) - COALESCE(SUM(amount_value) FILTER (WHERE kind = 'WITHDRAWAL_REVERSAL'), 0) "
+                + "COALESCE(SUM(amount_value) FILTER (WHERE kind IN ('CASHOUT_COMMISSION', 'CASHIN_COMMISSION')), 0), "
+                + "COALESCE(SUM(amount_value) FILTER (WHERE kind = 'WITHDRAWAL'), 0) - COALESCE(SUM(amount_value) FILTER (WHERE kind = 'WITHDRAWAL_REVERSAL'), 0), "
+                + "COUNT(*) FILTER (WHERE kind = 'CASHIN'), COALESCE(SUM(amount_value) FILTER (WHERE kind = 'CASHIN'), 0) "
                 + "FROM wallet_entries WHERE user_id = :id").setParameter("id", id).getSingleResult();
         m.put("balanceMinor", ((Number) st[0]).longValue());
         m.put("paidCount", ((Number) st[1]).longValue());
         m.put("paidMinor", ((Number) st[2]).longValue());
         m.put("commissionMinor", ((Number) st[3]).longValue());
         m.put("withdrawnMinor", ((Number) st[4]).longValue());
+        m.put("cashInCount", ((Number) st[5]).longValue());
+        m.put("cashInMinor", ((Number) st[6]).longValue());
         return m;
     }
 

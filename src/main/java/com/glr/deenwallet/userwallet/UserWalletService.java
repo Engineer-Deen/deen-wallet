@@ -710,7 +710,7 @@ public class UserWalletService {
             log.warn("Could not notify about the money added by an admin to {}: {}", userId, ex.toString());
         }
         emailActivity(userId, "CREDIT: Money received on DeenWallet", "CREDIT - Money received",
-                "DeenWallet Transfer added money to your balance. There was no fee.", amountMinor,
+                "DeenWallet Transfer added money to your balance.", amountMinor,
                 "From DeenWallet Transfer" + (note == null || note.isBlank() ? "" : " - " + note.trim()));
     }
 

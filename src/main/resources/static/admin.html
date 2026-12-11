@@ -5384,7 +5384,7 @@
                 h += '<div class="fp-section-title">Person</div>' + agRow('Phone', d.phone) + agRow('Email', d.email + (d.emailVerified ? '' : ' (not confirmed)')) + agRow('Account number', d.accountNumber) + agRow('Applied', fpTime(d.createdAt));
                 if (d.status === 'APPROVED' || d.status === 'SUSPENDED') {
                     var am = function (n) { return 'SLE ' + (Number(n || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
-                    h += '<div class="fp-section-title">Money</div>' + agRow('Wallet balance', am(d.balanceMinor)) + agRow('Cash outs paid', (d.paidCount || 0) + ' (' + am(d.paidMinor) + ')') + agRow('Commission earned', am(d.commissionMinor)) + agRow('Withdrawn', am(d.withdrawnMinor));
+                    h += '<div class="fp-section-title">Money</div>' + agRow('Wallet balance', am(d.balanceMinor)) + agRow('Cash outs paid', (d.paidCount || 0) + ' (' + am(d.paidMinor) + ')') + agRow('Cash ins', (d.cashInCount || 0) + ' (' + am(d.cashInMinor) + ')') + agRow('Commission earned', am(d.commissionMinor)) + agRow('Withdrawn', am(d.withdrawnMinor));
                 }
                 h += '<div class="fp-section-title">Shop</div>' + agRow('Shop or business', d.shopName) + agRow('Address', d.address) + agRow('City or town', d.city);
                 h += '<div class="fp-section-title">Identity</div>' + agRow('Document', AG_ID[d.idType] || d.idType) + agRow('ID number', d.idNumber);
