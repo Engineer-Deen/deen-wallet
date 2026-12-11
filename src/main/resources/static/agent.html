@@ -35,6 +35,13 @@ input:focus,select:focus{border-color:var(--ac)}
 .row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--bd);font-size:14px}.row span:first-child{color:var(--mu)}.row span:last-child{text-align:right;font-weight:600;word-break:break-word}
 .hide{display:none!important}.center{text-align:center}
 .note{font-size:12px;color:var(--mu);margin-top:12px;line-height:1.5;text-align:center}
+.bal{background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;border-radius:16px;padding:18px 16px;margin-bottom:14px}
+.bal small{opacity:.85;font-size:12px}.bal b{display:block;font-size:30px;margin:4px 0 2px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.stat{background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:10px}.stat b{display:block;font-size:16px}.stat small{color:var(--mu);font-size:11px}
+.hrow{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--bd);font-size:14px}
+.hrow .t{font-weight:600}.hrow small{display:block;color:var(--mu);font-size:12px;margin-top:2px}.hrow .a{font-weight:700;white-space:nowrap}.hrow .a.in{color:var(--ok)}
+.pay-box{background:var(--bg);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-top:12px}
 </style>
 </head>
 <body>
@@ -95,6 +102,43 @@ input:focus,select:focus{border-color:var(--ac)}
   <button class="link" id="c-login">Back to sign in</button>
 </div>
 
+<div class="card hide" id="v-wallet">
+  <div class="bal"><small id="w-name"></small><b id="w-bal">SLE 0.00</b><small>Your balance. Cash you pay out is added back here, with your commission.</small></div>
+  <div class="stats">
+    <div class="stat"><b id="w-today">0</b><small>Cash outs today</small></div>
+    <div class="stat"><b id="w-tcash">SLE 0.00</b><small>Cash paid today</small></div>
+    <div class="stat"><b id="w-tcom">SLE 0.00</b><small>Commission today</small></div>
+    <div class="stat"><b id="w-com">SLE 0.00</b><small>Commission in total</small></div>
+  </div>
+
+  <div id="w-pinset" class="pay-box hide">
+    <h2 style="font-size:16px">Create your PIN</h2><p class="sub">You need a 4-digit PIN to confirm each cash out you pay.</p>
+    <label for="pn-pass">Your account password</label><input id="pn-pass" type="password" autocomplete="current-password">
+    <label for="pn-new">New 4-digit PIN</label><input id="pn-new" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+    <div class="msg" id="pn-msg"></div>
+    <button class="btn" id="pn-go">Save PIN</button>
+  </div>
+
+  <div id="w-pay" class="pay-box">
+    <h2 style="font-size:16px">Pay a cash out</h2><p class="sub">Ask the customer for their 6-digit code.</p>
+    <label for="co-code">Customer code</label><input id="co-code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000">
+    <div id="co-found" class="hide">
+      <div class="row"><span>Customer</span><span id="co-name"></span></div>
+      <div class="row"><span>Phone</span><span id="co-phone"></span></div>
+      <div class="row"><span>Hand over in cash</span><span id="co-amt" style="color:var(--ok);font-size:16px"></span></div>
+      <label for="co-pin">Your PIN</label><input id="co-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+    </div>
+    <div class="msg" id="co-msg"></div>
+    <button class="btn" id="co-find">Find</button>
+    <button class="btn hide" id="co-pay">I paid the cash</button>
+  </div>
+
+  <h2 style="margin-top:18px;font-size:16px">History</h2>
+  <div id="w-hist"></div>
+  <button class="link hide" id="w-more">Load more</button>
+  <button class="btn ghost" id="w-out">Sign out</button>
+</div>
+
 <div class="card hide" id="v-status">
   <div class="center"><span class="badge" id="st-badge"></span></div>
   <h2 class="center" id="st-title" style="margin-top:12px"></h2>
@@ -117,7 +161,7 @@ input:focus,select:focus{border-color:var(--ac)}
   var photos = { front: '', back: '', selfie: '' }, pickFor = null, regEmail = '';
 
   function $(id) { return document.getElementById(id); }
-  function show(id) { ['v-login', 'v-reg', 'v-code', 'v-status'].forEach(function (v) { $(v).classList.toggle('hide', v !== id); }); window.scrollTo(0, 0); }
+  function show(id) { ['v-login', 'v-reg', 'v-code', 'v-status', 'v-wallet'].forEach(function (v) { $(v).classList.toggle('hide', v !== id); }); window.scrollTo(0, 0); }
   function say(id, text, ok) { var e = $(id); e.textContent = text || ''; e.className = 'msg' + (text ? ' show ' + (ok ? 'ok' : 'err') : ''); }
   function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = on ? 'Please wait...' : label; }
   function store(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { } }
@@ -269,6 +313,7 @@ input:focus,select:focus{border-color:var(--ac)}
   function loadStatus() {
     if (!read(TK)) return show('v-login');
     api('/api/agent/me', { auth: true }).then(function (m) {
+      if (m.status === 'APPROVED') return loadWallet();
       var t = TXT[m.status] || TXT.PENDING;
       $('st-badge').className = 'badge ' + t[0]; $('st-badge').textContent = m.status;
       $('st-title').textContent = t[1];
@@ -283,6 +328,74 @@ input:focus,select:focus{border-color:var(--ac)}
     var r = read(RK); store(TK, ''); store(RK, '');
     if (r) api('/api/agent/auth/logout', { body: { refreshToken: r } }).catch(function () { });
     show('v-login');
+  };
+
+  // ---------- wallet (approved agents)
+  var hPage = 0, KIND = { CASHOUT_PAID: 'Cash out paid', CASHOUT_COMMISSION: 'Commission' };
+  function money(minor) { return 'SLE ' + (Number(minor || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function when(iso) { try { return new Date(iso).toLocaleString(); } catch (e) { return ''; } }
+  function loadWallet() {
+    return api('/api/agent/wallet', { auth: true }).then(function (w) {
+      $('w-name').textContent = (w.fullName || '') + (w.shopName ? ' - ' + w.shopName : '');
+      $('w-bal').textContent = money(w.balanceMinor);
+      $('w-today').textContent = String(w.todayCount || 0);
+      $('w-tcash').textContent = money(w.todayCashMinor);
+      $('w-tcom').textContent = money(w.todayCommissionMinor);
+      $('w-com').textContent = money(w.commissionTotalMinor);
+      $('w-pinset').classList.toggle('hide', !!w.pinSet);
+      $('w-pay').classList.toggle('hide', !w.pinSet);
+      show('v-wallet');
+      loadHistory(true);
+    });
+  }
+  function loadHistory(reset) {
+    if (reset) { hPage = 0; $('w-hist').innerHTML = ''; }
+    api('/api/agent/history?page=' + hPage, { auth: true }).then(function (d) {
+      var box = $('w-hist');
+      if (reset && !(d.items || []).length) { box.innerHTML = '<p class="sub">Nothing yet. Your cash outs and commission will show here.</p>'; }
+      (d.items || []).forEach(function (e) {
+        var row = document.createElement('div'); row.className = 'hrow';
+        var l = document.createElement('div'), t = document.createElement('span'), s = document.createElement('small'), a = document.createElement('div');
+        t.className = 't'; t.textContent = KIND[e.kind] || e.kind;
+        s.textContent = (e.customerName ? e.customerName + ' - ' : '') + when(e.at);
+        l.appendChild(t); l.appendChild(s);
+        a.className = 'a in'; a.textContent = '+' + money(e.amountMinor);
+        row.appendChild(l); row.appendChild(a); box.appendChild(row);
+      });
+      $('w-more').classList.toggle('hide', !d.hasMore);
+    }).catch(function () { });
+  }
+  $('w-more').onclick = function () { hPage++; loadHistory(false); };
+  $('w-out').onclick = function () { $('st-out').click(); };
+
+  $('pn-go').onclick = function () {
+    var b = $('pn-go'); say('pn-msg', '');
+    busy(b, true, 'Save PIN');
+    api('/api/agent/pin', { auth: true, body: { password: $('pn-pass').value, newPin: $('pn-new').value.trim() } })
+      .then(function () { $('pn-pass').value = ''; $('pn-new').value = ''; return loadWallet(); })
+      .catch(function (e) { say('pn-msg', e.message); })
+      .then(function () { busy(b, false, 'Save PIN'); });
+  };
+
+  function resetPay() { $('co-found').classList.add('hide'); $('co-pay').classList.add('hide'); $('co-find').classList.remove('hide'); $('co-pin').value = ''; }
+  $('co-code').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); resetPay(); say('co-msg', ''); });
+  $('co-find').onclick = function () {
+    var code = $('co-code').value.trim(), b = $('co-find'); say('co-msg', '');
+    if (!/^\d{6}$/.test(code)) return say('co-msg', 'Enter the 6-digit code.');
+    busy(b, true, 'Find');
+    api('/api/agent/cashout/lookup?code=' + encodeURIComponent(code), { auth: true }).then(function (c) {
+      $('co-name').textContent = c.customerName; $('co-phone').textContent = c.customerPhone; $('co-amt').textContent = money(c.amountMinor);
+      $('co-found').classList.remove('hide'); $('co-pay').classList.remove('hide'); $('co-find').classList.add('hide');
+    }).catch(function (e) { say('co-msg', e.message); }).then(function () { busy(b, false, 'Find'); });
+  };
+  $('co-pay').onclick = function () {
+    var b = $('co-pay'), pin = $('co-pin').value.trim(); say('co-msg', '');
+    if (!/^\d{4}$/.test(pin)) return say('co-msg', 'Enter your 4-digit PIN.');
+    busy(b, true, 'I paid the cash');
+    api('/api/agent/cashout/pay', { auth: true, body: { code: $('co-code').value.trim(), pin: pin } }).then(function (p) {
+      $('co-code').value = ''; resetPay();
+      loadWallet().then(function () { say('co-msg', 'Done. ' + money(p.amountMinor) + ' paid to ' + p.customerName + (p.commissionMinor ? '. Commission ' + money(p.commissionMinor) + ' added.' : '.'), true); });
+    }).catch(function (e) { say('co-msg', e.message); }).then(function () { busy(b, false, 'I paid the cash'); });
   };
 
   loadStatus();

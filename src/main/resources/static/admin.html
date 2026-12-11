@@ -2916,6 +2916,7 @@
                 <button type="button" class="admin-drawer-item" data-drawer-action="kyc"><span class="admin-drawer-icon">✔</span><span class="admin-drawer-label">KYC Verification</span><span class="admin-drawer-chevron">›</span></button>
                 <button type="button" class="admin-drawer-item" id="xbo-drawer-item" data-drawer-action="xborder" style="display:none;"><span class="admin-drawer-icon">&#127757;</span><span class="admin-drawer-label">Send Abroad</span><span class="admin-drawer-chevron">›</span></button>
                 <button type="button" class="admin-drawer-item" id="abr-drawer-item" data-drawer-action="abroad" style="display:none;"><span class="admin-drawer-icon">&#127758;</span><span class="admin-drawer-label">Receive Abroad</span><span class="admin-drawer-chevron">›</span></button>
+                <button type="button" class="admin-drawer-item" id="agents-drawer-item" data-drawer-action="agents" style="display:none;"><span class="admin-drawer-icon">&#129489;</span><span class="admin-drawer-label">Agents</span><span class="admin-drawer-chevron">&#8250;</span></button>
                 <button type="button" class="admin-drawer-item" id="cashout-drawer-item" data-drawer-action="cashout" style="display:none;"><span class="admin-drawer-icon">&#128181;</span><span class="admin-drawer-label">Cash Out</span><span class="admin-drawer-chevron">&#8250;</span></button>
                 <button type="button" class="admin-drawer-item" id="fees-drawer-item" data-drawer-action="fees" style="display:none;"><span class="admin-drawer-icon">%</span><span class="admin-drawer-label">Fees &amp; Limits</span><span class="admin-drawer-chevron">›</span></button>
                 <button type="button" class="admin-drawer-item" id="metrics-drawer-item" data-drawer-action="metrics" style="display:none;"><span class="admin-drawer-icon">◔</span><span class="admin-drawer-label">Server Metrics</span><span class="admin-drawer-chevron">›</span></button>
@@ -3463,6 +3464,22 @@
         </div>
 
         <!-- CASH OUT (super admin) -->
+        <div class="scroll hidden" id="tab-agents">
+            <div class="admin-card">
+                <p class="admin-card-title">Agents</p>
+                <p class="admin-card-sub">People who signed up to be DeenWallet agents. Open an application to check the details and ID photos, then approve or reject it.</p>
+                <div id="ag-loading" class="loading-state hidden"><div class="spinner"></div>Loading&hellip;</div>
+                <div id="ag-error" class="error-state hidden"></div>
+                <div class="stats-grid" id="ag-stats"></div>
+            </div>
+            <div class="admin-card" style="padding:6px 12px 10px;">
+                <div class="wallet-search-wrap"><input id="ag-search" class="wallet-input" type="search" autocomplete="off" placeholder="Search name, phone, email or shop" /></div>
+                <div class="audit-chips" id="ag-chips" style="margin-top:10px;"></div>
+                <div id="ag-list"></div>
+                <button type="button" class="btn-sm refresh hidden" id="ag-more" style="margin:10px 0 4px;width:100%;">Load more</button>
+            </div>
+        </div>
+
         <div class="scroll hidden" id="tab-cashout">
             <div class="admin-card">
                 <p class="admin-card-title">Cash Out</p>
@@ -3838,6 +3855,11 @@
     </div>
 
     <!-- MODAL: CONFIRM -->
+    <!-- Agent application detail -->
+    <div class="modal-overlay" id="ag-modal-overlay">
+        <div class="fp-modal" id="ag-modal"></div>
+    </div>
+
     <!-- Failed payout detail -->
     <div class="modal-overlay" id="fp-modal-overlay">
         <div class="fp-modal" id="fp-modal"></div>
@@ -4017,7 +4039,7 @@
                     var el = document.getElementById(id);
                     if (el) { el.classList.remove('open'); el.setAttribute('aria-hidden', 'true'); }
                 });
-                ['user-modal-overlay', 'pin-modal-overlay', 'modal-overlay', 'fp-modal-overlay', 'kc-modal-overlay'].forEach(function (id) {
+                ['user-modal-overlay', 'pin-modal-overlay', 'modal-overlay', 'fp-modal-overlay', 'kc-modal-overlay', 'ag-modal-overlay'].forEach(function (id) {
                     var el = document.getElementById(id);
                     if (el) el.classList.remove('active');
                 });
@@ -4971,6 +4993,7 @@
                 'crypto': document.getElementById('tab-crypto'),
                 'fees': document.getElementById('tab-fees'),
                 'cashout': document.getElementById('tab-cashout'),
+                'agents': document.getElementById('tab-agents'),
                 'xborder': document.getElementById('tab-xborder'),
                 'abroad': document.getElementById('tab-abroad'),
                 'kyc': document.getElementById('tab-kyc'),
@@ -4978,7 +5001,7 @@
             };
 
             function showMainSection(section) {
-                if ((section === 'audit' || section === 'metrics' || section === 'fees' || section === 'cashout') && !isSuperAdmin()) section = 'dashboard';
+                if ((section === 'audit' || section === 'metrics' || section === 'fees' || section === 'cashout' || section === 'agents') && !isSuperAdmin()) section = 'dashboard';
                 var amKey = { 'kyc': 'kyc', 'failed-payouts': 'failed-payouts', 'payment-links': 'payment-links', 'crypto': 'crypto', 'waec-pins': 'waec', 'users': 'users', 'errors': 'errors', 'wallet': 'wallet', 'messaging': 'messaging', 'xborder': 'send-abroad', 'abroad': 'abroad' }[section];
                 if (amKey && adminDeniedSections().indexOf(amKey) >= 0) { showToast('You do not have access to that section. Ask a super admin.'); section = 'dashboard'; }
                 applyRoleNav();
@@ -5001,6 +5024,7 @@
                 if (section === 'crypto') loadCryptoOrders();
                 if (section === 'fees') loadFees();
                 if (section === 'cashout') loadCashoutMenu();
+                if (section === 'agents') loadAgentsMenu();
                 if (section === 'xborder') loadXborder();
                 if (section === 'abroad') loadAbroadAdmin();
                 if (section === 'kyc') loadKyc();
@@ -5099,6 +5123,8 @@
                 if (mxItem) mxItem.style.display = sup ? '' : 'none';
                 var cashItem = document.getElementById('cashout-drawer-item');
                 if (cashItem) cashItem.style.display = sup ? '' : 'none';
+                var agItem = document.getElementById('agents-drawer-item');
+                if (agItem) agItem.style.display = sup ? '' : 'none';
                 var feesItem = document.getElementById('fees-drawer-item');
                 if (feesItem) feesItem.style.display = sup ? '' : 'none';
                 var xboItem = document.getElementById('xbo-drawer-item');
@@ -5269,6 +5295,129 @@
                     btn.disabled = false; btn.textContent = 'Cancel and return the money';
                 });
             }
+
+            // AGENTS (super admin): review sign-ups and approve, reject, suspend or reinstate
+            var agStatus = 'PENDING', agPage = 0, agQuery = '', agTimer = null, agItems = [], agCur = null;
+            var AG_LABEL = { PENDING: 'Waiting', APPROVED: 'Approved', REJECTED: 'Rejected', SUSPENDED: 'Suspended' };
+            var AG_ID = { NATIONAL_ID: 'National ID card', DRIVERS_LICENCE: "Driver's licence", PASSPORT: 'Passport', VOTER_ID: 'Voter ID' };
+            function agRow(label, value) {
+                return '<div class="fp-row"><span class="l">' + escapeHtml(label) + '</span><span class="v">' + escapeHtml(value === null || value === undefined || value === '' ? '\u2014' : value) + '</span></div>';
+            }
+            function agPill(s) { return '<span class="wallet-pill ' + (s === 'APPROVED' ? 'ok' : (s === 'PENDING' ? '' : 'bad')) + '">' + (AG_LABEL[s] || s) + '</span>'; }
+            function loadAgentsMenu() {
+                var loading = document.getElementById('ag-loading'), error = document.getElementById('ag-error');
+                hide(error); show(loading);
+                adminApiRequest('/api/admin/agents/summary').then(function (s) {
+                    document.getElementById('ag-stats').innerHTML =
+                        cxStat('Waiting for review', String(s.pending || 0), 'new sign-ups', 'warning')
+                        + cxStat('Approved', String(s.approved || 0), 'can pay cash outs', 'success')
+                        + cxStat('Rejected', String(s.rejected || 0), '&nbsp;')
+                        + cxStat('Suspended', String(s.suspended || 0), '&nbsp;');
+                }).catch(function (e) {
+                    error.textContent = e.message || 'Could not load Agents.';
+                    show(error);
+                }).finally(function () { hide(loading); });
+                agRenderChips();
+                agLoadList(true);
+            }
+            function agRenderChips() {
+                document.getElementById('ag-chips').innerHTML = [['PENDING', 'Waiting'], ['APPROVED', 'Approved'], ['REJECTED', 'Rejected'], ['SUSPENDED', 'Suspended'], ['ALL', 'All']].map(function (c) {
+                    return '<button type="button" class="audit-chip' + (agStatus === c[0] ? ' active' : '') + '" data-ag="' + c[0] + '">' + c[1] + '</button>';
+                }).join('');
+            }
+            document.getElementById('ag-chips').addEventListener('click', function (ev) {
+                var b = ev.target.closest('[data-ag]');
+                if (!b) return;
+                agStatus = b.getAttribute('data-ag');
+                agRenderChips();
+                agLoadList(true);
+            });
+            document.getElementById('ag-search').addEventListener('input', function () {
+                var v = this.value.trim();
+                clearTimeout(agTimer);
+                agTimer = setTimeout(function () { agQuery = v; agLoadList(true); }, 350);
+            });
+            document.getElementById('ag-more').addEventListener('click', function () { agPage++; agLoadList(false); });
+            function agLoadList(reset) {
+                if (reset) { agPage = 0; agItems = []; document.getElementById('ag-list').innerHTML = '<div class="loading-state"><div class="spinner"></div>Loading&hellip;</div>'; }
+                var more = document.getElementById('ag-more');
+                adminApiRequest('/api/admin/agents', { params: { status: agStatus, q: agQuery, page: agPage } }).then(function (d) {
+                    agItems = agItems.concat(d.items || []);
+                    var box = document.getElementById('ag-list');
+                    box.innerHTML = agItems.length ? agItems.map(function (a, i) {
+                        return '<div class="audit-row" data-agi="' + i + '" style="cursor:pointer;"><div class="audit-main"><div class="audit-title">' + escapeHtml(a.fullName) + '</div>'
+                            + '<div class="audit-sub">' + escapeHtml(a.shopName) + ' &middot; ' + escapeHtml(a.city) + '<br>' + escapeHtml(a.phone) + (a.emailVerified ? '' : ' &middot; email not confirmed') + '</div></div>'
+                            + '<div class="audit-time">' + agPill(a.status) + '<br>' + (wTime(a.createdAt) || '') + '</div></div>';
+                    }).join('') : '<div class="wallet-note" style="margin:10px 0;">No agents found.</div>';
+                    if (d.hasMore) show(more); else hide(more);
+                }).catch(function (e) {
+                    document.getElementById('ag-list').innerHTML = '<div class="error-state">' + escapeHtml(e.message || 'Could not load the agents.') + '</div>';
+                    hide(more);
+                });
+            }
+            document.getElementById('ag-list').addEventListener('click', function (ev) {
+                var row = ev.target.closest('[data-agi]');
+                if (row) openAgent(agItems[parseInt(row.getAttribute('data-agi'), 10)].id);
+            });
+            function closeAgent() { document.getElementById('ag-modal-overlay').classList.remove('active'); }
+            document.getElementById('ag-modal-overlay').addEventListener('click', function (e) { if (e.target === this) closeAgent(); });
+            function openAgent(id) {
+                var box = document.getElementById('ag-modal');
+                box.innerHTML = '<div class="loading-state"><div class="spinner"></div>Loading&hellip;</div>';
+                document.getElementById('ag-modal-overlay').classList.add('active');
+                adminApiRequest('/api/admin/agents/' + encodeURIComponent(id)).then(renderAgent).catch(function (e) {
+                    box.innerHTML = '<div class="error-state">' + escapeHtml(e.message || 'Could not load.') + '</div><div class="fp-actions"><button class="btn-outline" id="ag-close">Close</button></div>';
+                    document.getElementById('ag-close').addEventListener('click', closeAgent);
+                });
+            }
+            function renderAgent(d) {
+                agCur = d;
+                var h = '<div class="fp-card-top"><h3 style="margin:0;font-size:17px;">' + escapeHtml(d.fullName) + '</h3>' + agPill(d.status) + '</div>';
+                h += '<div class="fp-section-title">Person</div>' + agRow('Phone', d.phone) + agRow('Email', d.email + (d.emailVerified ? '' : ' (not confirmed)')) + agRow('Account number', d.accountNumber) + agRow('Applied', fpTime(d.createdAt));
+                h += '<div class="fp-section-title">Shop</div>' + agRow('Shop or business', d.shopName) + agRow('Address', d.address) + agRow('City or town', d.city);
+                h += '<div class="fp-section-title">Identity</div>' + agRow('Document', AG_ID[d.idType] || d.idType) + agRow('ID number', d.idNumber);
+                h += '<div class="fp-section-title">Photos</div><div id="ag-photos" style="display:flex;gap:8px;flex-wrap:wrap;">'
+                    + [['FRONT', 'ID front'], ['BACK', 'ID back'], ['SELFIE', 'Selfie with ID']].map(function (p) {
+                        return '<button type="button" class="btn-sm refresh" data-agp="' + p[0] + '" style="flex:1;min-width:96px;">' + p[1] + '</button>';
+                    }).join('') + '</div><div id="ag-photo-view" style="margin-top:10px;"></div>';
+                if (d.reviewedAt) h += '<div class="fp-section-title">Decision</div>' + agRow('By', d.reviewedBy) + agRow('When', fpTime(d.reviewedAt)) + (d.rejectReason ? agRow('Reason', d.rejectReason) : '');
+                var acts = { PENDING: [['APPROVE', 'Approve', 'btn-primary'], ['REJECT', 'Reject', 'btn-danger']], APPROVED: [['SUSPEND', 'Suspend', 'btn-danger']], SUSPENDED: [['REINSTATE', 'Reinstate', 'btn-primary']], REJECTED: [] }[d.status] || [];
+                if (acts.length) {
+                    h += '<div class="fp-verify"><span id="ag-need" style="color:var(--muted);">Check the ID number, the name and the photos match before you approve. A reason is needed to reject or suspend; the agent will see it.</span>'
+                        + '<input id="ag-reason" maxlength="300" placeholder="Reason (needed to reject or suspend)" autocomplete="off" />'
+                        + '<input id="ag-pin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
+                        + '<div class="fp-actions">' + acts.map(function (a) { return '<button class="' + a[2] + '" data-agd="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
+                }
+                h += '<div class="fp-actions"><button class="btn-outline" id="ag-close">Close</button></div>';
+                document.getElementById('ag-modal').innerHTML = h;
+                document.getElementById('ag-close').addEventListener('click', closeAgent);
+            }
+            document.getElementById('ag-modal').addEventListener('click', function (ev) {
+                var pb = ev.target.closest('[data-agp]');
+                if (pb && agCur) {
+                    var view = document.getElementById('ag-photo-view');
+                    view.innerHTML = '<div class="loading-state"><div class="spinner"></div>Loading&hellip;</div>';
+                    adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/photo/' + pb.getAttribute('data-agp')).then(function (p) {
+                        view.innerHTML = '<img alt="" style="width:100%;border-radius:12px;border:1px solid var(--border);" src="data:' + escapeHtml(p.contentType) + ';base64,' + p.data + '" />';
+                    }).catch(function (e) { view.innerHTML = '<div class="error-state">' + escapeHtml(e.message || 'Could not load the photo.') + '</div>'; });
+                    return;
+                }
+                var db = ev.target.closest('[data-agd]');
+                if (db && agCur) {
+                    var act = db.getAttribute('data-agd'), reason = (document.getElementById('ag-reason').value || '').trim(), pin = (document.getElementById('ag-pin').value || '').trim();
+                    if ((act === 'REJECT' || act === 'SUSPEND') && reason.length < 3) { showToast('Write the reason first.'); return; }
+                    if (!/^\d{4}$/.test(pin)) { showToast('Enter your 4-digit PIN.'); return; }
+                    var label = { APPROVE: 'Approve this agent', REJECT: 'Reject this application', SUSPEND: 'Suspend this agent', REINSTATE: 'Reinstate this agent' }[act];
+                    showModal(label, label + ' (' + agCur.fullName + ')?', function () {
+                        db.disabled = true;
+                        adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/decision', { method: 'POST', body: { action: act, reason: reason, pin: pin } }).then(function (u) {
+                            showToast('Done.');
+                            renderAgent(u);
+                            loadAgentsMenu();
+                        }).catch(function (e) { showToast(e.message || 'Could not save.'); db.disabled = false; });
+                    });
+                }
+            });
 
             // FEES & LIMITS (super admin): pick a section, change its values, save with the PIN
             var feesData = null;
@@ -7720,7 +7869,7 @@
             // plain description of where an error happened (no raw endpoints)
             function errPlainWhere(method, path) {
                 var p = String(path || '').split('?')[0].toLowerCase();
-                var areas = [[/\/kyc/, 'ID verification'], [/\/failed-payouts/, 'Failed payouts'], [/\/payment-links/, 'Payment links'], [/\/crypto/, 'Crypto orders'], [/\/wallet/, 'Wallet'], [/\/waec/, 'WAEC pins'],
+                var areas = [[/\/admin\/agents/, 'Agents'], [/\/kyc/, 'ID verification'], [/\/failed-payouts/, 'Failed payouts'], [/\/payment-links/, 'Payment links'], [/\/crypto/, 'Crypto orders'], [/\/wallet/, 'Wallet'], [/\/waec/, 'WAEC pins'],
                     [/\/mail/, 'Email'], [/\/audit/, 'Activity log'], [/\/errors/, 'Error logs'], [/notification|device-token/, 'Notifications'],
                     [/\/users|\/support/, 'User accounts'], [/\/admins|\/pin|\/profile/, 'Admin account'], [/\/transactions|\/transfer|\/recipient/, 'Transfers'],
                     [/\/auth|login|refresh/, 'Signing in'], [/\/home/, 'Home overview']];

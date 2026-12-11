@@ -1566,7 +1566,7 @@ public class WalletService {
         }
     }
 
-    void verifyPin(User me, String pin) {
+    public void verifyPin(User me, String pin) {
         if (pin == null || !pin.matches("^\\d{4}$")) throw new IllegalArgumentException("Enter your 4-digit PIN.");
         User fresh = users.findById(me.getId()).orElseThrow(() -> new IllegalArgumentException("Admin account not found."));
         if (fresh.getPinHash() == null || fresh.getPinHash().isEmpty()) {

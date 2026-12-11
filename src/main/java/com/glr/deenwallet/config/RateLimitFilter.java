@@ -44,6 +44,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
     ) {}
 
     private static final List<Rule> RULES = List.of(
+            new Rule("admagentdecide", "POST", "/api/admin/agents/", 20, 60, true),
+            new Rule("agentlook", "GET", "/api/agent/cashout/lookup", 30, 60, true),
+            new Rule("agentpay", "POST", "/api/agent/cashout/pay", 20, 60, true),
+            new Rule("agentpin", "POST", "/api/agent/pin", 5, 900, true),
             new Rule("agentreg", "POST", "/api/agent/auth/register", 5, 3600, false),
             new Rule("agentlogin", "POST", "/api/agent/auth/login", 10, 300, false),
             new Rule("agentcode", "POST", "/api/agent/auth/resend-code", 5, 900, false),

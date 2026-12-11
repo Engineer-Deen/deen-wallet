@@ -1,0 +1,109 @@
+package com.glr.deenwallet.agent;
+
+import com.glr.deenwallet.user.User;
+import com.glr.deenwallet.user.UserRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** DeenWallet Agents: the agent's own wallet screen: balance, today's cash outs, history, and the agent's PIN. Approved agents only. */
+@Service
+public class AgentWalletService {
+
+    private static final int PAGE = 25;
+
+    @PersistenceContext
+    private EntityManager em;
+
+    private final UserRepository users;
+    private final PasswordEncoder encoder;
+
+    public AgentWalletService(UserRepository users, PasswordEncoder encoder) {
+        this.users = users;
+        this.encoder = encoder;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void requireApproved(UUID userId) {
+        List<Object> st = em.createNativeQuery("SELECT status FROM agent_profiles WHERE user_id = :u").setParameter("u", userId).getResultList();
+        if (st.isEmpty() || !"APPROVED".equals(String.valueOf(st.get(0)))) throw new IllegalStateException("Your agent account is not approved.");
+    }
+
+    private static long num(Object o) {
+        return o == null ? 0L : ((Number) o).longValue();
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> wallet(UUID userId) {
+        requireApproved(userId);
+        User u = users.findById(userId).orElseThrow(() -> new IllegalArgumentException("Agent account not found."));
+        List<Object> bal = em.createNativeQuery("SELECT balance_value FROM admin_wallets WHERE user_id = :u").setParameter("u", userId).getResultList();
+        Object[] day = (Object[]) em.createNativeQuery("SELECT "
+                + "COUNT(*) FILTER (WHERE kind = 'CASHOUT_PAID'), COALESCE(SUM(amount_value) FILTER (WHERE kind = 'CASHOUT_PAID'), 0), "
+                + "COALESCE(SUM(amount_value) FILTER (WHERE kind = 'CASHOUT_COMMISSION'), 0) "
+                + "FROM wallet_entries WHERE user_id = :u AND created_at >= date_trunc('day', now())").setParameter("u", userId).getSingleResult();
+        Object commissionTotal = em.createNativeQuery("SELECT COALESCE(SUM(amount_value), 0) FROM wallet_entries WHERE user_id = :u AND kind = 'CASHOUT_COMMISSION'")
+                .setParameter("u", userId).getSingleResult();
+        List<Object> shop = em.createNativeQuery("SELECT shop_name FROM agent_profiles WHERE user_id = :u").setParameter("u", userId).getResultList();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("fullName", u.getFullName());
+        m.put("shopName", shop.isEmpty() ? "" : String.valueOf(shop.get(0)));
+        m.put("balanceMinor", bal.isEmpty() ? 0L : num(bal.get(0)));
+        m.put("pinSet", u.getPinHash() != null && !u.getPinHash().isEmpty());
+        m.put("todayCount", num(day[0]));
+        m.put("todayCashMinor", num(day[1]));
+        m.put("todayCommissionMinor", num(day[2]));
+        m.put("commissionTotalMinor", num(commissionTotal));
+        return m;
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> history(UUID userId, int page) {
+        requireApproved(userId);
+        int p = Math.max(0, page);
+        List<Object[]> rows = em.createNativeQuery("SELECT kind, amount_value, balance_after, note, counterparty_name, created_at FROM wallet_entries "
+                        + "WHERE user_id = :u ORDER BY created_at DESC, id LIMIT :lim OFFSET :off")
+                .setParameter("u", userId).setParameter("lim", PAGE + 1).setParameter("off", p * PAGE).getResultList();
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (int i = 0; i < rows.size() && i < PAGE; i++) {
+            Object[] r = rows.get(i);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("kind", r[0]);
+            m.put("amountMinor", num(r[1]));
+            m.put("balanceAfterMinor", num(r[2]));
+            m.put("note", r[3]);
+            m.put("customerName", r[4]);
+            m.put("at", r[5] instanceof Timestamp ts ? ts.toInstant().toString() : String.valueOf(r[5]));
+            items.add(m);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("items", items);
+        out.put("hasMore", rows.size() > PAGE);
+        return out;
+    }
+
+    /** First time: the account password and a new 4-digit PIN. Changing it later: the old PIN and a new one. */
+    public void setPin(UUID userId, String password, String oldPin, String newPin) {
+        requireApproved(userId);
+        if (newPin == null || !newPin.matches("^\\d{4}$")) throw new IllegalArgumentException("The PIN must be 4 digits.");
+        if (newPin.matches("^(\\d)\\1{3}$") || "1234".equals(newPin) || "4321".equals(newPin)) throw new IllegalArgumentException("Choose a PIN that is harder to guess.");
+        User u = users.findById(userId).orElseThrow(() -> new IllegalArgumentException("Agent account not found."));
+        boolean has = u.getPinHash() != null && !u.getPinHash().isEmpty();
+        if (has) {
+            if (oldPin == null || !encoder.matches(oldPin, u.getPinHash())) throw new IllegalArgumentException("The current PIN is not correct.");
+        } else if (password == null || !encoder.matches(password, u.getPasswordHash())) {
+            throw new IllegalArgumentException("Your password is not correct.");
+        }
+        u.setPinHash(encoder.encode(newPin));
+        u.setPinAttempts(0);
+        users.save(u);
+    }
+}

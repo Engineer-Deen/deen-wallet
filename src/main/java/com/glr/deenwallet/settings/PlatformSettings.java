@@ -60,6 +60,7 @@ public class PlatformSettings {
     public static final String CASHOUT_FEE = "cfg.cashout.fee_pct";
     public static final String CASHOUT_MIN = "cfg.cashout.min_sle";
     public static final String CASHOUT_MAX = "cfg.cashout.max_sle";
+    public static final String CASHOUT_AGENT = "cfg.cashout.agent_pct";
 
     /** One setting: its section, how it is shown, its default and the range it may be saved in. */
     public record Def(String key, String section, String label, String help, String unit, BigDecimal def, BigDecimal min, BigDecimal max, int scale) { }
@@ -124,7 +125,8 @@ public class PlatformSettings {
                     List.of(
                             new Def(CASHOUT_FEE, "cashout", "Fee", "Of the cash amount, charged on top.", "%", d("0"), d("0"), d("10"), 2),
                             new Def(CASHOUT_MIN, "cashout", "Smallest cash out", "One request.", "SLE", d("5"), d("1"), d("100000000"), 2),
-                            new Def(CASHOUT_MAX, "cashout", "Largest cash out", "One request.", "SLE", d("2000"), d("1"), d("100000000"), 2))));
+                            new Def(CASHOUT_MAX, "cashout", "Largest cash out", "One request.", "SLE", d("2000"), d("1"), d("100000000"), 2),
+                            new Def(CASHOUT_AGENT, "cashout", "Agent commission", "Of the cash amount, paid to an agent for each cash out. It comes out of the fee above and is never more than the fee.", "%", d("0.5"), d("0"), d("10"), 2))));
 
     private static final Map<String, Def> BY_KEY = new LinkedHashMap<>();
     static {

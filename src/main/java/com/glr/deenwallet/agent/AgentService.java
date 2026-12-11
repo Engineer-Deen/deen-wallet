@@ -185,6 +185,7 @@ public class AgentService {
         if (!u.isEmailVerified()) throw new IllegalStateException("Please confirm your email first. Enter the code we emailed you.");
         u.setLoginFailedAttempts(0);
         u.setLoginLockedUntil(null);
+        u.setPinAttempts(0);
         users.save(u);
         return issue(u);
     }

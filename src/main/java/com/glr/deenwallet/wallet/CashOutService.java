@@ -55,7 +55,7 @@ public class CashOutService {
 
     public record Lookup(String customerName, String customerPhone, long amountMinor, Instant expiresAt) { }
 
-    public record Paid(String customerName, long amountMinor) { }
+    public record Paid(String customerName, long amountMinor, long commissionMinor) { }
 
     @PersistenceContext
     private EntityManager em;
@@ -246,10 +246,23 @@ public class CashOutService {
     }
 
     // Agent side (an admin)
-    private static void requireAgent(User me) {
-        if (me == null || (!"ADMIN".equals(me.getRole()) && !"SUPER_ADMIN".equals(me.getRole()))) {
-            throw new IllegalArgumentException("Only admins can pay a cash out.");
+    @SuppressWarnings("unchecked")
+    private void requireAgent(User me) {
+        if (me != null && "AGENT".equals(me.getRole())) {
+            List<Object> st = em.createNativeQuery("SELECT status FROM agent_profiles WHERE user_id = :u").setParameter("u", me.getId()).getResultList();
+            if (st.isEmpty() || !"APPROVED".equals(String.valueOf(st.get(0)))) throw new IllegalArgumentException("Your agent account is not approved.");
+            return;
         }
+        if (me == null || (!"ADMIN".equals(me.getRole()) && !"SUPER_ADMIN".equals(me.getRole()))) {
+            throw new IllegalArgumentException("Only admins and agents can pay a cash out.");
+        }
+    }
+
+    /** The agent's commission: a share of the cash amount (Fees and Limits), paid out of the fee and never more than the fee. */
+    private static long commissionFor(long amount, long fee) {
+        long c = BigDecimal.valueOf(amount).multiply(com.glr.deenwallet.settings.PlatformSettings.fraction(com.glr.deenwallet.settings.PlatformSettings.CASHOUT_AGENT))
+                .setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
+        return Math.max(0L, Math.min(c, fee));
     }
 
     private static String cleanCode(String code) {
@@ -284,6 +297,7 @@ public class CashOutService {
         wallet.verifyPin(me, pin);
         final UUID[] custId = new UUID[1];
         final long[] amount = new long[1];
+        final long[] commission = new long[1];
         final UUID[] cashId = new UUID[1];
         tx.executeWithoutResult(st -> {
             List<Object[]> rows = em.createNativeQuery("SELECT id, customer_id, amount_minor, fee_minor FROM wallet_cashouts "
@@ -306,6 +320,14 @@ public class CashOutService {
             wallet.insertEntry(me.getId(), "CASHOUT_PAID", amount[0], after,
                     "Paid cash to " + cust.getFullName() + " (cash out)" + (superAgent ? " - kept in the main account" : ""),
                     cust.getId(), cust.getFullName(), null, me.getId());
+            if ("AGENT".equals(me.getRole())) {
+                commission[0] = commissionFor(amount[0], fee);
+                if (commission[0] > 0) {
+                    long afterCommission = wallet.credit(me.getId(), commission[0]);
+                    wallet.insertEntry(me.getId(), "CASHOUT_COMMISSION", commission[0], afterCommission, "Commission on a cash out of " + money(amount[0]),
+                            cust.getId(), cust.getFullName(), null, me.getId());
+                }
+            }
             sweeps.accrue("co-" + cashId[0], WalletSweepService.MAIN, amount[0] + fee, "Cash out " + cashId[0]);
         });
         User cust = users.findById(custId[0]).orElse(null);
@@ -319,7 +341,7 @@ public class CashOutService {
         } catch (RuntimeException e) {
             log.warn("Could not tell the customer about cash out {}: {}", cashId[0], e.toString());
         }
-        return new Paid(name, amount[0]);
+        return new Paid(name, amount[0], commission[0]);
     }
 
     // Cash Out menu of the Admin app (super admin)
