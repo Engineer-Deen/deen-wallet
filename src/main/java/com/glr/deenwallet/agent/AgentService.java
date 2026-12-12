@@ -82,8 +82,9 @@ public class AgentService {
         if (!phone.matches("^\\+232\\d{8}$")) throw new IllegalArgumentException("Phone must be in the format +232XXXXXXXX.");
         String fullName = PersonName.require(r.fullName());
         if (fullName.length() > 100 || fullName.contains("<") || fullName.contains(">")) throw new IllegalArgumentException("Enter a valid full name.");
-        // Agents sign in with a code sent to their email. The account still needs a password value, so a random one nobody knows is stored.
-        String password = UUID.randomUUID() + "-" + UUID.randomUUID();
+        // Agents sign in with a code sent to their email. The account table still needs a password value, so a random one nobody
+        // knows is stored (64 characters, under the 72-byte limit of the hash).
+        String password = UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", "");
         String shop = text(r.shopName(), "shop or business name", 2, 120);
         String address = text(r.address(), "address", 4, 250);
         String city = text(r.city(), "city or town", 2, 80);
@@ -161,12 +162,15 @@ public class AgentService {
 
     // ---------- sign in
 
-    /** Sends a 6-digit sign-in code. The answer is the same whether or not the address belongs to an agent. */
+    /** Sends a 6-digit sign-in code. Tells the person plainly when the email is not registered as an agent. */
     public void requestLoginCode(String rawEmail) {
         String email = clean(rawEmail).toLowerCase(Locale.ROOT);
         User u = users.findByEmailAndRole(email, "AGENT").orElse(null);
-        if (u == null || !u.isActive() || u.isLocked()) return;
-        if (u.getLoginLockedUntil() != null && u.getLoginLockedUntil().isAfter(Instant.now())) return;
+        if (u == null) throw new IllegalArgumentException("This email is not registered as an agent. Please sign up first.");
+        if (!u.isActive() || u.isLocked()) throw new IllegalStateException("This agent account is not active. Please contact support.");
+        if (u.getLoginLockedUntil() != null && u.getLoginLockedUntil().isAfter(Instant.now())) {
+            throw new IllegalStateException("Too many wrong codes. Try again in a few minutes.");
+        }
         try {
             otp.sendUnlessRecent(email);
         } catch (RuntimeException e) {

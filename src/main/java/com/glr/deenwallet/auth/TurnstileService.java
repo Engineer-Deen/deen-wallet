@@ -17,8 +17,8 @@ import java.util.regex.Pattern;
 /**
  * Cloudflare Turnstile ("Verify you are human") for the customer and admin password logins.
  *
- * Switched on only when both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are set in the environment file;
- * if either is empty, logins are not affected. A wrong or missing check is always refused. If Cloudflare
+ * Switched on only when TURNSTILE_ENABLED is not false and both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are set in the
+ * environment file; otherwise logins are not affected and no box is shown on any page. A wrong or missing check is always refused. If Cloudflare
  * cannot be reached the login is refused too, unless TURNSTILE_FAIL_OPEN=true (only for a real Cloudflare outage).
  */
 @Slf4j
@@ -33,6 +33,10 @@ public class TurnstileService {
     @Value("${TURNSTILE_SECRET_KEY:}")
     private String secretKey;
 
+    /** One switch for every login and sign-up page (customer, admin, agent). TURNSTILE_ENABLED=false turns the human check off everywhere. */
+    @Value("${TURNSTILE_ENABLED:true}")
+    private boolean switchedOn;
+
     @Value("${TURNSTILE_VERIFY_URL:https://challenges.cloudflare.com/turnstile/v0/siteverify}")
     private String verifyUrl;
 
@@ -43,7 +47,7 @@ public class TurnstileService {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build();
 
     public boolean isEnabled() {
-        return siteKey != null && !siteKey.isBlank() && secretKey != null && !secretKey.isBlank();
+        return switchedOn && siteKey != null && !siteKey.isBlank() && secretKey != null && !secretKey.isBlank();
     }
 
     public String getSiteKey() {

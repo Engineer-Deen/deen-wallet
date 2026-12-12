@@ -57,7 +57,7 @@ public class AgentController {
     public ResponseEntity<Map<String, String>> emailCode(@RequestBody EmailIn b) {
         turnstile.verify(b.turnstileToken());
         service.requestLoginCode(b.email());
-        return ResponseEntity.ok(Map.of("message", "If this email belongs to an agent account, a 6-digit code is on its way."));
+        return ResponseEntity.ok(Map.of("message", "A 6-digit code is on its way to your email."));
     }
 
     @PostMapping("/auth/login")
