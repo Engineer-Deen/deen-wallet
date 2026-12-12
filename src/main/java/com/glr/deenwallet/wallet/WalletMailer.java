@@ -85,6 +85,18 @@ public class WalletMailer {
         send(to.getEmail(), received ? "You received " + amount + " in your wallet" : "Transfer sent " + amount, wrap(title, body));
     }
 
+    /** Alert to an agent about one cash in, cash out or similar transaction. */
+    @Async("emailTaskExecutor")
+    public void sendAgentNoticeEmail(User agent, String title, String intro, String[][] lines) {
+        StringBuilder rows = new StringBuilder();
+        for (String[] l : lines) rows.append(row(l[0], l[1]));
+        String body = "<h2 style=\"margin:0 0 14px 0;color:" + BRAND + ";font-size:22px;text-align:center;\">" + esc(title) + "</h2>"
+                + "<p style=\"margin:0 0 16px 0;color:" + MUTED + ";font-size:15px;line-height:1.6;\">Hello " + esc(agent.getFirstName()) + ", " + esc(intro) + "</p>"
+                + table(rows)
+                + "<p style=\"margin:0;color:" + MUTED + ";font-size:13px;text-align:center;\">If you do not recognise this activity, contact support immediately.</p>";
+        send(agent.getEmail(), title, wrap(title, body));
+    }
+
     private static String table(StringBuilder rows) {
         return "<div style=\"border:1px solid " + BORDER + ";border-radius:12px;overflow:hidden;margin-bottom:24px;\">"
                 + "<table cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;border-collapse:collapse;\">" + rows + "</table></div>";

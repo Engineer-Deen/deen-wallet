@@ -329,6 +329,11 @@ public class CashOutService {
         String name = cust == null ? "the customer" : cust.getFullName();
         log.info("Cash out {} paid by {}: {} minor units to customer {}", cashId[0], me.getEmail(), amount[0], custId[0]);
         audit.record(me, "WALLET", "CASHOUT_PAID", "Paid " + money(amount[0]) + " cash to a customer (cash out)", custId[0], name, null, null);
+        if ("AGENT".equals(me.getRole())) {
+            wallet.agentNotice(me.getId(), "Cash out paid", "You paid a customer's cash out. The amount and your commission were added to your wallet.", new String[][] {
+                    {"Customer", name}, {"Cash paid", money(amount[0])}, {"Your commission", money(commission[0])},
+                    {"Wallet balance", money(wallet.agentBalanceMinor(me.getId()))}});
+        }
         try {
             String msg = money(amount[0]) + " was paid to you in cash by a DeenWallet agent. Thank you for using DeenWallet Transfer.";
             notifications.create(custId[0], "WALLET_SPEND", "DEBIT - Cash out paid", msg, null, null);

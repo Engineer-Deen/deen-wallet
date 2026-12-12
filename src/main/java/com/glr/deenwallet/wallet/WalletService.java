@@ -1001,7 +1001,7 @@ public class WalletService {
                 + " to the DeenWallet balance of " + customer.getFullName() + ".");
         audit.record(me, "WALLET", "WALLET_CUSTOMER_TRANSFER", "Sent " + money(minor) + " to a customer's DeenWallet balance", customer.getId(),
                 customer.getFullName(), cleanNote.isEmpty() ? null : cleanNote, "Ref " + refOf(id));
-        sendCustomerTransfer(id);
+        finishCustomerTransferFast(id);
         return summary(me);
     }
 
@@ -1117,8 +1117,104 @@ public class WalletService {
         log.info("Wallet: agent {} cash in {} for customer {} (ref {})", me.getEmail(), money(minor), customer.getId(), refOf(id));
         audit.record(me, "WALLET", "AGENT_CASHIN", "Agent cash in of " + money(minor) + " to a customer's DeenWallet balance", customer.getId(),
                 customer.getFullName(), note, "Ref " + refOf(id));
-        sendCustomerTransfer(id);
+        finishCustomerTransferFast(id);
         return out;
+    }
+
+    private static final java.util.concurrent.ExecutorService FAST = java.util.concurrent.Executors.newFixedThreadPool(4, r -> {
+        Thread t = new Thread(r, "wallet-fast");
+        t.setDaemon(true);
+        return t;
+    });
+
+    /**
+     * Sends a customer transfer right away in the background and asks Monime for the result every second for up to 20 seconds,
+     * so the customer is credited in seconds instead of at the next 30-second run. The same idempotent steps as the scheduled run,
+     * so running both can never pay twice. The scheduled run still finishes anything left over.
+     */
+    void finishCustomerTransferFast(UUID id) {
+        FAST.execute(() -> {
+            try {
+                sendCustomerTransfer(id);
+                for (int i = 0; i < 20 && openStatus("wallet_customer_transfers", id); i++) {
+                    Thread.sleep(1000);
+                    reconcileCustomerTransfer(id);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (RuntimeException e) {
+                log.warn("Wallet: fast finish of customer transfer {} failed (the scheduled run will retry): {}", id, e.toString());
+            }
+        });
+    }
+
+    /** Same idea for a withdrawal: submit now, then check the payout every 2 seconds for up to 30 seconds. */
+    void finishWithdrawalFast(UUID id) {
+        FAST.execute(() -> {
+            try {
+                submit(id);
+                for (int i = 0; i < 15 && openStatus("wallet_withdrawals", id); i++) {
+                    Thread.sleep(2000);
+                    reconcile(id);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (RuntimeException e) {
+                log.warn("Wallet: fast finish of withdrawal {} failed (the scheduled run will retry): {}", id, e.toString());
+            }
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private boolean openStatus(String table, UUID id) {
+        List<Object> rows = em.createNativeQuery("SELECT status FROM " + table + " WHERE id = :id").setParameter("id", id).getResultList();
+        return !rows.isEmpty() && "PENDING".equals(String.valueOf(rows.get(0)));
+    }
+
+    @SuppressWarnings("unchecked")
+    long agentBalanceMinor(UUID userId) {
+        List<Object> b = em.createNativeQuery("SELECT balance_value FROM admin_wallets WHERE user_id = :u").setParameter("u", userId).getResultList();
+        return b.isEmpty() ? 0L : ((Number) b.get(0)).longValue();
+    }
+
+    /** Email alert to an agent about one of their transactions. Never breaks the transaction. */
+    void agentNotice(UUID agentId, String title, String intro, String[][] rows) {
+        try {
+            User u = users.findById(agentId).orElse(null);
+            if (u == null || !"AGENT".equals(u.getRole())) return;
+            emails.sendAgentNoticeEmail(u, title, intro, rows);
+        } catch (RuntimeException e) {
+            log.warn("Wallet: could not queue the agent email '{}': {}", title, e.toString());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void notifyAgentCashIn(UUID id, boolean ok) {
+        try {
+            List<Object[]> rows = em.createNativeQuery(
+                    "SELECT sender_id, customer_id, amount_value, fee_value, commission_value, kind FROM wallet_customer_transfers WHERE id = :id")
+                    .setParameter("id", id).getResultList();
+            if (rows.isEmpty()) return;
+            Object[] r = rows.get(0);
+            if (!"CASHIN".equals(r[5])) return;
+            UUID agent = (UUID) r[0];
+            String cust = users.findById((UUID) r[1]).map(User::getFullName).orElse("the customer");
+            long got = ((Number) r[2]).longValue();
+            long fee = r[3] == null ? 0L : ((Number) r[3]).longValue();
+            long com = r[4] == null ? 0L : ((Number) r[4]).longValue();
+            if (ok) {
+                agentNotice(agent, "Cash in completed", "The cash in was added to the customer's DeenWallet balance.", new String[][] {
+                        {"Reference", refOf(id)}, {"Customer", cust}, {"Cash received", money(got + fee)},
+                        {"Fee", fee == 0 ? "Free" : money(fee)}, {"Customer received", money(got)},
+                        {"Your commission", money(com)}, {"Wallet balance", money(agentBalanceMinor(agent))}});
+            } else {
+                agentNotice(agent, "Cash in failed", "The cash in did not go through and the money was returned to your wallet.", new String[][] {
+                        {"Reference", refOf(id)}, {"Customer", cust}, {"Returned to you", money(got + fee)},
+                        {"Wallet balance", money(agentBalanceMinor(agent))}});
+            }
+        } catch (RuntimeException e) {
+            log.warn("Wallet: could not prepare the cash in email for {}: {}", id, e.toString());
+        }
     }
 
     /** Sends one PENDING customer transfer to Monime (idempotent). Safe to call again for the same id. */
@@ -1208,6 +1304,7 @@ public class WalletService {
         if (done[0] != null) {
             Object[] r = done[0];
             customerWallet.notifyFromAdmin((UUID) r[2], ((Number) r[3]).longValue(), (String) r[4]);
+            notifyAgentCashIn(id, true);
             try {
                 users.findById((UUID) r[1]).ifPresent(u -> log.info("Wallet: customer transfer {} from {} completed", refOf(id), u.getEmail()));
             } catch (RuntimeException ignored) {
@@ -1244,6 +1341,7 @@ public class WalletService {
         if (changed.get()) {
             safety.alert("WALLET_CUSTOMER_TRANSFER_FAILED", "Transfer to a customer failed", "A transfer to a customer (" + refOf(id)
                     + ") did not go through. Nothing was added to the customer. " + (reason == null ? "" : reason));
+            notifyAgentCashIn(id, false);
         }
     }
 
@@ -1683,7 +1781,7 @@ public class WalletService {
                 d.holder == null || d.holder.isBlank() ? null : d.holder, "Ref " + refOf(id), null);
         notifyWithdrawal(id, "started");
         safety.alert("WALLET_WITHDRAWAL", "Agent withdrawal", me.getFullName() + " (agent) started a withdrawal of " + money(minor) + " to " + d.label() + ".");
-        submit(id);
+        finishWithdrawalFast(id);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
         out.put("reference", refOf(id));
