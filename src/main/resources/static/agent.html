@@ -108,11 +108,71 @@ body{max-width:900px;width:100%;margin:0 auto;box-shadow:0 0 40px rgba(0,0,0,.10
 .eye{position:absolute;top:10px;right:10px;width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .seg button:disabled{opacity:.55;cursor:default}.seg button small{font-size:10px;font-weight:600;margin-left:4px}
+/* Shapes moulded like the user app: big soft corners, pill buttons, grouped rounded lists, round keypad */
+.card{border-radius:28px}
+input,select{border-radius:16px;padding:14px 16px}
+.btn{border-radius:28px;padding:16px;font-weight:700}
+.btn:active{transform:scale(.98)}
+.link{font-weight:700}
+.msg{border-radius:14px}
+.badge{border-radius:999px}
+.top .brand img{width:88px;height:48px;object-fit:cover;border-radius:10px;box-shadow:0 6px 16px rgba(0,0,0,.12)}
+.top .menu-btn{border-radius:12px}
+.bal{border-radius:28px;padding:22px 20px;box-shadow:0 14px 30px rgba(11,61,46,.22)}
+.bal small{font-size:13px}.bal b{font-size:clamp(30px,9vw,38px);font-weight:800;margin:6px 0 2px}
+.stats3{gap:10px}.stat{border-radius:18px;padding:12px}
+.svc-label{margin:24px 6px 10px;font-size:12.5px;font-weight:600;letter-spacing:1.6px}
+.svc-group{border-radius:26px}
+.svc{padding:15px 16px;gap:14px}
+.svc-ic{border-radius:14px}
+.svc-t b{font-size:16.5px;font-weight:800}
+.sec-h{margin:26px 6px 10px}.sec-h h2{font-size:12.5px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;color:var(--mu)}
+#w-hist,#w-hall{background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:2px 16px}
+#w-hist:empty,#w-hall:empty{display:none}
+#w-hist .hrow:last-child,#w-hall .hrow:last-child{border-bottom:0}
+#w-hist>.sub,#w-hall>.sub{margin:14px 0;text-align:center}
+.hrow{padding:13px 0}
+.panel-head{margin-bottom:14px}.panel-head h2{font-size:20px}
+.panel-head button{border-radius:50%;border:1px solid var(--bd);background:var(--card);width:40px;height:40px}
+.pay-box{border-radius:22px;padding:16px}
+.photo{border-radius:18px}
+.seg{border-radius:18px;padding:5px}.seg button{border-radius:14px}
+.row{padding:12px 0}
+#pf-rows,#st-rows{background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:2px 16px}
+#st-rows:empty{display:none}
+#pf-rows .row:last-child,#st-rows .row:last-child{border-bottom:0}
+.prov{border-radius:22px}.prov-logo{border-radius:14px}
+.pad{max-width:312px;gap:14px 18px}
+.pad button{width:76px;height:76px;padding:0;border-radius:50%;margin:0 auto;font-weight:700}
+.dots i{border-width:2px}
+/* side menu */
+.dr{width:min(83vw,340px);max-width:none;border-radius:0 38px 38px 0;padding:0 16px 24px;gap:0;overflow-y:auto;box-shadow:12px 0 40px rgba(0,0,0,.35)}
+.dr-prof{margin:18px 0 16px;padding:22px 18px;border-radius:28px;background:linear-gradient(135deg,var(--g2),var(--g));color:#fff;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.dr-av{width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;margin-bottom:8px}
+.dr-prof b{font-size:20px}.dr-prof small{font-size:13px;opacity:.88}
+.dr-role{margin-top:8px;padding:4px 11px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.2);font-size:11px;font-weight:700}
+.dg{border-radius:22px;background:var(--bg);border:1px solid var(--bd);overflow:hidden;margin-bottom:14px}
+.dr .dg button{display:flex;align-items:center;gap:14px;width:100%;border:0;border-radius:0;background:transparent;color:var(--tx);padding:11px 14px;min-height:62px;font-size:15.5px;font-weight:700}
+.dr .dg button+button{border-top:1px solid var(--bd)}
+.dr .dg button span{flex:1;text-align:left}
+.dg-ic{width:38px;height:38px;flex:0 0 38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-style:normal}
+.dg-ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dg-ic.ic-g{background:rgba(30,142,90,.16);color:var(--ok)}.dg-ic.ic-b{background:rgba(52,110,214,.16);color:#3b6fd4}
+.dg-ar{width:20px;height:20px;fill:none;stroke:var(--mu);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dr .dr-danger{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:6px;min-height:56px;border:1px solid rgba(192,57,43,.4);border-radius:20px;background:transparent;color:var(--er);font-weight:700;font-size:15.5px;padding:0}
+.dr-danger svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </head>
 <body>
 <div class="top"><button type="button" class="menu-btn hide" id="menu-btn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="brand"><img src="/assets/brand-logos/deenwallet-logo-sm.png" alt="DeenWallet Transfer" onerror="this.style.display='none'"><span>Agents</span></div></div>
-<div class="ov hide" id="drawer"><div class="dr"><h3>Menu</h3><button type="button" id="dr-home">Home</button><button type="button" id="dr-prof">Profile</button><button type="button" class="red" id="dr-out">Sign out</button></div></div>
+<div class="ov hide" id="drawer"><div class="dr">
+  <div class="dr-prof"><div class="dr-av" id="dr-av">A</div><b id="dr-name"></b><small id="dr-sub"></small><span class="dr-role">Agent</span></div>
+  <div class="dg">
+    <button type="button" id="dr-home"><i class="dg-ic ic-g"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg></i><span>Home</span><svg class="dg-ar" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button type="button" id="dr-prof"><i class="dg-ic ic-b"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-4 4-6 7.5-6s6.7 2 7.5 6"/></svg></i><span>Profile</span><svg class="dg-ar" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+  </div>
+  <button type="button" class="dr-danger" id="dr-out"><svg viewBox="0 0 24 24"><path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H9"/><path d="M15 8l4 4-4 4M19 12H9"/></svg>Sign out</button>
+</div></div>
 <div class="ov pm hide" id="pm"><div class="pmbox">
   <div id="pm-pin" class="pmpane">
     <h3 id="pm-t">Enter your PIN</h3>
@@ -528,7 +588,12 @@ body{max-width:900px;width:100%;margin:0 auto;box-shadow:0 0 40px rgba(0,0,0,.10
   $('st-out').onclick = signOut;
   // ---------- menu
   function drawer(on) { $('drawer').classList.toggle('hide', !on); }
-  $('menu-btn').onclick = function () { drawer(true); };
+  $('menu-btn').onclick = function () {
+    var n = (me && me.fullName) || ($('w-name').textContent || '').split(' - ')[0] || 'Agent';
+    $('dr-name').textContent = n; $('dr-av').textContent = n.trim().charAt(0).toUpperCase() || 'A';
+    $('dr-sub').textContent = (me && (me.shopName || me.phone)) || '';
+    drawer(true);
+  };
   $('drawer').onclick = function (e) { if (e.target === $('drawer')) drawer(false); };
   $('dr-home').onclick = function () { drawer(false); openPanel(''); show('v-wallet'); loadWallet().catch(handled); };
   $('dr-prof').onclick = function () {
