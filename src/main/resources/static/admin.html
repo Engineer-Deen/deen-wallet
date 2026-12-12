@@ -3475,7 +3475,6 @@
         <div class="scroll hidden" id="tab-agents">
             <div class="admin-card">
                 <p class="admin-card-title">Agents</p>
-                <p class="admin-card-sub">People who signed up to be DeenWallet agents. Open an application to check the details and ID photos, then approve or reject it.</p>
                 <div id="ag-loading" class="loading-state hidden"><div class="spinner"></div>Loading&hellip;</div>
                 <div id="ag-error" class="error-state hidden"></div>
                 <div class="stats-grid" id="ag-stats"></div>
@@ -3491,7 +3490,6 @@
         <div class="scroll hidden" id="tab-cashout">
             <div class="admin-card">
                 <p class="admin-card-title">Cash Out</p>
-                <p class="admin-card-sub">Cash that DeenWallet agents paid to customers, and the requests still waiting. Volume counts only cash that was really paid.</p>
                 <div id="cx-loading" class="loading-state hidden"><div class="spinner"></div>Loading&hellip;</div>
                 <div id="cx-error" class="error-state hidden"></div>
                 <div class="stats-grid" id="cx-stats"></div>
@@ -7460,7 +7458,7 @@
                     var short = s.agentAvailable == null ? 0 : Math.max(0, (s.agentOwed || 0) - s.agentAvailable);
                     document.getElementById('wallet-agent-sub').textContent = s.agentAvailable == null
                         ? (s.agentError || 'Could not read the agents balance.')
-                        : 'Owed to agents: ' + wMoneyH(s.agentOwed || 0) + (short > 0 ? '  |  Top up needed: ' + wMoneyH(short) + ' (Move money, Main to Agents)' : '  |  Free: ' + wMoneyH(s.agentWithdrawable || 0));
+                        : 'Owed to agents: ' + wMoneyH(s.agentOwed || 0) + (short > 0 ? '  |  Top up needed: ' + wMoneyH(short) : '  |  Free: ' + wMoneyH(s.agentWithdrawable || 0));
                 }
                 if (waecOn) {
                     document.getElementById('wallet-waec-amount').textContent = s.waecAvailable == null ? 'Unavailable' : wMoneyH(s.waecAvailable);

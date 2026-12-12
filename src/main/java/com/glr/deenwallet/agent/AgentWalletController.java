@@ -24,7 +24,7 @@ public class AgentWalletController {
     public record PayIn(String code, String pin) { }
     public record PinIn(String password, String oldPin, String newPin) { }
     public record CashInIn(String to, java.math.BigDecimal amount, String pin, String requestId) { }
-    public record WithdrawIn(String providerId, String destination, java.math.BigDecimal amount, String pin) { }
+    public record WithdrawIn(String method, String providerId, String destination, java.math.BigDecimal amount, String pin) { }
 
     private final AgentWalletService wallet;
     private final CashOutService cashOut;
@@ -67,6 +67,17 @@ public class AgentWalletController {
         return ResponseEntity.ok(wallet.cashIn(me().getId(), r.to(), r.amount(), r.pin(), r.requestId()));
     }
 
+    @GetMapping("/withdraw/options")
+    public ResponseEntity<com.glr.deenwallet.wallet.WalletService.Options> withdrawOptions() {
+        return ResponseEntity.ok(wallet.withdrawOptions(me().getId()));
+    }
+
+    @GetMapping("/withdraw/lookup")
+    public ResponseEntity<com.glr.deenwallet.wallet.WalletService.Lookup> withdrawLookup(@RequestParam("method") String method,
+            @RequestParam("providerId") String providerId, @RequestParam("destination") String destination) {
+        return ResponseEntity.ok(wallet.withdrawLookup(me().getId(), method, providerId, destination));
+    }
+
     @GetMapping("/withdraw/detect")
     public ResponseEntity<com.glr.deenwallet.wallet.WalletService.Detect> detect(@RequestParam("phone") String phone) {
         return ResponseEntity.ok(wallet.detect(me().getId(), phone));
@@ -74,7 +85,7 @@ public class AgentWalletController {
 
     @PostMapping("/withdraw")
     public ResponseEntity<Map<String, Object>> withdraw(@RequestBody WithdrawIn r) {
-        return ResponseEntity.ok(wallet.withdraw(me().getId(), r.providerId(), r.destination(), r.amount(), r.pin()));
+        return ResponseEntity.ok(wallet.withdraw(me().getId(), r.method(), r.providerId(), r.destination(), r.amount(), r.pin()));
     }
 
     @GetMapping("/cashout/lookup")

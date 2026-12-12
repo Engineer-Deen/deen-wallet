@@ -54,14 +54,36 @@ input:focus,select:focus{border-color:var(--ac)}
 .svc-ar{width:20px;height:20px;color:var(--mu);flex:0 0 20px}
 .panel-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}.panel-head h2{margin:0}
 .panel-head button{border:0;background:var(--bg);color:var(--tx);width:38px;height:38px;border-radius:12px;font-size:20px;cursor:pointer;flex:0 0 auto}
+.top{position:relative}
+.menu-btn{position:absolute;left:12px;top:14px;width:42px;height:42px;border:0;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.menu-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;display:flex}
+.dr{width:78%;max-width:300px;background:var(--card);height:100%;padding:20px 10px;display:flex;flex-direction:column;gap:4px}
+.dr h3{margin:4px 10px 14px;font-size:16px}.dr button{border:0;background:transparent;color:var(--tx);text-align:left;font:inherit;font-size:16px;font-weight:600;padding:14px 12px;border-radius:12px;cursor:pointer}
+.dr button:active{background:var(--bg)}.dr button.red{color:var(--er)}
+.ov.pm{align-items:center;justify-content:center;padding:16px}
+.pmbox{background:var(--card);border-radius:20px;width:100%;max-width:340px;padding:20px 16px;text-align:center}
+.pmbox h3{margin:0 0 14px;font-size:17px}
+.dots{display:flex;justify-content:center;gap:14px;margin-bottom:10px}.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--g2)}.dots i.on{background:var(--g2)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 6px}
+.pad button{padding:15px 0;border:1px solid var(--bd);border-radius:14px;background:var(--bg);color:var(--tx);font-size:21px;font-weight:600;cursor:pointer}.pad button:active{background:var(--bd)}
+.sec-h{display:flex;align-items:center;justify-content:space-between;margin-top:22px}.sec-h h2{font-size:16px;margin:0}
+.more{border:0;background:none;color:var(--g2);font-weight:700;font-size:14px;cursor:pointer;padding:8px 0 8px 12px}
+.seg{display:flex;gap:6px;background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:4px;margin-bottom:4px}
+.seg button{flex:1;border:0;background:transparent;color:var(--mu);font-weight:700;font-size:14px;padding:10px;border-radius:9px;cursor:pointer}.seg button.on{background:var(--g2);color:#fff}
+.spin{width:30px;height:30px;border:3px solid var(--bd);border-top-color:var(--g2);border-radius:50%;margin:10px auto;animation:sp 0.8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
-<div class="top"><img src="/assets/brand-logos/deenwallet-logo-sm.png" alt="DeenWallet Transfer" onerror="this.style.display='none'"><h1>DeenWallet Transfer</h1><p>Agents</p></div>
+<div class="top"><button type="button" class="menu-btn hide" id="menu-btn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><img src="/assets/brand-logos/deenwallet-logo-sm.png" alt="DeenWallet Transfer" onerror="this.style.display='none'"><h1>DeenWallet Transfer</h1><p>Agents</p></div>
+<div class="ov hide" id="drawer"><div class="dr"><h3>Menu</h3><button type="button" id="dr-home">Home</button><button type="button" id="dr-prof">Profile</button><button type="button" class="red" id="dr-out">Sign out</button></div></div>
+<div class="ov pm hide" id="pm"><div class="pmbox"><h3 id="pm-t">Enter your PIN</h3><div class="dots" id="pm-d"><i></i><i></i><i></i><i></i></div><div class="pad" id="pm-pad"></div><button type="button" class="link" id="pm-x">Cancel</button></div></div>
 <div class="wrap">
 
-<div class="card" id="v-login">
-  <h2>Agent sign in</h2><p class="sub">Sign in to your DeenWallet agent account.</p>
+<div class="card" id="v-boot"><div class="spin"></div><p class="sub center hide" id="boot-t"></p><button class="btn hide" id="boot-retry">Try again</button></div>
+
+<div class="card hide" id="v-login">
+  <h2>Agent sign in</h2>
   <label for="l-email">Email</label><input id="l-email" type="email" autocomplete="username" inputmode="email">
   <label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password">
   <div id="login-human" data-human-check></div>
@@ -116,7 +138,7 @@ input:focus,select:focus{border-color:var(--ac)}
 
 <div class="card hide" id="v-wallet">
   <div id="w-main">
-    <div class="bal"><small id="w-name"></small><b id="w-bal">SLE 0.00</b><small>Your balance. Cash you take in comes out of it; cash you pay out is added back, with your commission.</small></div>
+    <div class="bal"><small id="w-name"></small><b id="w-bal">SLE 0.00</b></div>
     <div class="stats3">
       <div class="stat"><b id="w-ci">0</b><small>Cash ins today</small></div>
       <div class="stat"><b id="w-today">0</b><small>Cash outs today</small></div>
@@ -124,7 +146,7 @@ input:focus,select:focus{border-color:var(--ac)}
     </div>
 
     <div id="w-pinset" class="pay-box hide">
-      <h2 style="font-size:16px">Create your PIN</h2><p class="sub">You need a 4-digit PIN to confirm each cash in, cash out and withdrawal.</p>
+      <h2 style="font-size:16px">Create your PIN</h2>
       <label for="pn-pass">Your account password</label><input id="pn-pass" type="password" autocomplete="current-password">
       <label for="pn-new">New 4-digit PIN</label><input id="pn-new" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
       <div class="msg" id="pn-msg"></div>
@@ -134,21 +156,18 @@ input:focus,select:focus{border-color:var(--ac)}
     <div id="w-svcs" class="hide">
       <div class="svc-label">Services</div>
       <div class="svc-group">
-        <button type="button" class="svc" id="svc-cashin" data-svc="cashin"><span class="svc-ic ic-g"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></svg></span><span class="svc-t"><b>Cash in</b><span>Take cash and add it to a customer's balance</span></span><svg class="svc-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
-        <button type="button" class="svc" data-svc="cashout"><span class="svc-ic ic-b"><svg viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 20h16"/></svg></span><span class="svc-t"><b>Cash out</b><span>Pay a customer's cash out code</span></span><svg class="svc-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
-        <button type="button" class="svc" id="svc-withdraw" data-svc="withdraw"><span class="svc-ic ic-a"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><span class="svc-t"><b>Withdraw</b><span>Send your balance to mobile money</span></span><svg class="svc-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button type="button" class="svc" id="svc-cashin" data-svc="cashin"><span class="svc-ic ic-g"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></svg></span><span class="svc-t"><b>Cash in</b></span><svg class="svc-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button type="button" class="svc" data-svc="cashout"><span class="svc-ic ic-b"><svg viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 20h16"/></svg></span><span class="svc-t"><b>Cash out</b></span><svg class="svc-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button type="button" class="svc" id="svc-withdraw" data-svc="withdraw"><span class="svc-ic ic-a"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><span class="svc-t"><b>Withdraw</b></span><svg class="svc-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
       </div>
     </div>
 
-    <h2 style="margin-top:22px;font-size:16px">History</h2>
+    <div class="sec-h"><h2>Recent activity</h2><button type="button" class="more hide" id="w-more">More</button></div>
     <div id="w-hist"></div>
-    <button class="link hide" id="w-more">Load more</button>
-    <button class="btn ghost" id="w-out">Sign out</button>
   </div>
 
   <div id="w-panel-cashin" class="hide">
     <div class="panel-head"><button type="button" data-back aria-label="Back">&#8592;</button><h2>Cash in</h2></div>
-    <p class="sub">Take cash from a customer and add it to their DeenWallet balance. The amount comes out of your balance.</p>
     <label for="ci-to">Customer phone or 9-digit account number</label><input id="ci-to" inputmode="tel" autocomplete="off" placeholder="076123456 or 123456789">
     <div id="ci-found" class="hide">
       <div class="row"><span>Customer</span><span id="ci-name"></span></div>
@@ -159,38 +178,53 @@ input:focus,select:focus{border-color:var(--ac)}
         <div class="row"><span>Customer receives</span><span id="ci-get" style="color:var(--ok);font-size:16px"></span></div>
         <div class="row"><span>Your commission</span><span id="ci-com"></span></div>
       </div>
-      <label for="ci-pin">Your PIN</label><input id="ci-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
     </div>
     <div class="msg" id="ci-msg"></div>
     <button class="btn" id="ci-find">Find customer</button>
-    <button class="btn hide" id="ci-go">I received the cash</button>
+    <button class="btn hide" id="ci-go">Continue</button>
   </div>
 
   <div id="w-panel-cashout" class="hide">
     <div class="panel-head"><button type="button" data-back aria-label="Back">&#8592;</button><h2>Cash out</h2></div>
-    <p class="sub">Ask the customer for their 6-digit code, then pay them the cash.</p>
     <label for="co-code">Customer code</label><input id="co-code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000">
     <div id="co-found" class="hide">
       <div class="row"><span>Customer</span><span id="co-name"></span></div>
       <div class="row"><span>Phone</span><span id="co-phone"></span></div>
       <div class="row"><span>Hand over in cash</span><span id="co-amt" style="color:var(--ok);font-size:16px"></span></div>
-      <label for="co-pin">Your PIN</label><input id="co-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
     </div>
     <div class="msg" id="co-msg"></div>
     <button class="btn" id="co-find">Find</button>
-    <button class="btn hide" id="co-pay">I paid the cash</button>
+    <button class="btn hide" id="co-pay">Continue</button>
   </div>
 
   <div id="w-panel-withdraw" class="hide">
     <div class="panel-head"><button type="button" data-back aria-label="Back">&#8592;</button><h2>Withdraw</h2></div>
-    <p class="sub">Send your balance to your Orange Money or Africell number.</p>
-    <label for="wd-phone">Mobile money number (the 8 digits after +232)</label><input id="wd-phone" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="77123456">
-    <div class="row hide" id="wd-found"><span id="wd-net"></span><span id="wd-hold"></span></div>
+    <div class="seg"><button type="button" class="on" id="wd-tm">Mobile money</button><button type="button" id="wd-tb">Bank</button></div>
+    <div id="wd-momo">
+      <label for="wd-phone">Mobile money number (8 digits after +232)</label><input id="wd-phone" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="77123456">
+      <div class="row hide" id="wd-found"><span id="wd-net"></span><span id="wd-hold"></span></div>
+    </div>
+    <div id="wd-bank" class="hide">
+      <label for="wd-bsel">Bank</label><select id="wd-bsel"></select>
+      <label for="wd-acct">Account number</label><input id="wd-acct" inputmode="numeric" autocomplete="off">
+      <div class="row hide" id="wd-bfound"><span>Account name</span><span id="wd-bname"></span></div>
+    </div>
     <label for="wd-amt">Amount (SLE)</label><input id="wd-amt" inputmode="decimal" autocomplete="off" placeholder="0.00">
-    <label for="wd-pin">Your PIN</label><input id="wd-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+    <div class="row hide" id="wd-fee"><span id="wd-feel"></span><span id="wd-feev"></span></div>
     <div class="msg" id="wd-msg"></div>
     <button class="btn" id="wd-go">Withdraw</button>
   </div>
+
+  <div id="w-panel-history" class="hide">
+    <div class="panel-head"><button type="button" data-back aria-label="Back">&#8592;</button><h2>History</h2></div>
+    <div id="w-hall"></div>
+    <button class="link hide" id="w-hmore">Load more</button>
+  </div>
+</div>
+
+<div class="card hide" id="v-profile">
+  <div class="panel-head"><button type="button" id="pf-back" aria-label="Back">&#8592;</button><h2>Profile</h2></div>
+  <div id="pf-rows"></div>
 </div>
 
 <div class="card hide" id="v-status">
@@ -215,12 +249,14 @@ input:focus,select:focus{border-color:var(--ac)}
   var photos = { front: '', back: '', selfie: '' }, pickFor = null, regEmail = '';
 
   function $(id) { return document.getElementById(id); }
-  function show(id) { ['v-login', 'v-reg', 'v-code', 'v-status', 'v-wallet'].forEach(function (v) { $(v).classList.toggle('hide', v !== id); }); window.scrollTo(0, 0); }
+  var VIEWS = ['v-boot', 'v-login', 'v-reg', 'v-code', 'v-status', 'v-wallet', 'v-profile'];
+  function show(id) { VIEWS.forEach(function (v) { $(v).classList.toggle('hide', v !== id); }); $('menu-btn').classList.toggle('hide', id !== 'v-wallet' && id !== 'v-profile'); window.scrollTo(0, 0); }
   function say(id, text, ok) { var e = $(id); e.textContent = text || ''; e.className = 'msg' + (text ? ' show ' + (ok ? 'ok' : 'err') : ''); }
   function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = on ? 'Please wait...' : label; }
   function store(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { } }
   function read(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
 
+  function fail(msg, status) { var e = new Error(msg); e.status = status; return e; }
   function api(path, opts, retry) {
     opts = opts || {};
     var headers = { 'Content-Type': 'application/json' };
@@ -229,13 +265,17 @@ input:focus,select:focus{border-color:var(--ac)}
       .then(function (r) {
         return r.text().then(function (t) {
           var d = {}; try { d = t ? JSON.parse(t) : {}; } catch (e) { }
-          if (r.status === 401 && opts.auth && !retry && read(RK)) {
-            return api('/api/agent/auth/refresh', { body: { refreshToken: read(RK) } }, true).then(function (n) { saveTokens(n); return api(path, opts, true); });
+          if (r.status === 401 && opts.auth && !retry) {
+            if (!read(RK)) throw fail('Please sign in again.', 401);
+            return api('/api/agent/auth/refresh', { body: { refreshToken: read(RK) } }, true).then(function (n) { saveTokens(n); return api(path, opts, true); }, function (e) {
+              if (e && e.status && e.status < 500) throw fail('Please sign in again.', 401);
+              throw e;
+            });
           }
-          if (!r.ok) throw new Error(d.message || d.error || 'Something went wrong. Please try again.');
+          if (!r.ok) throw fail(d.message || d.error || 'Something went wrong. Please try again.', r.status);
           return d;
         });
-      }, function () { throw new Error('No connection. Check your internet and try again.'); });
+      }, function () { throw fail('No connection. Check your internet and try again.', 0); });
   }
   function saveTokens(d) { store(TK, d.accessToken); store(RK, d.refreshToken); }
 
@@ -356,36 +396,102 @@ input:focus,select:focus{border-color:var(--ac)}
       .then(function (d) { say('c-msg', d.message, true); }).catch(function (e) { say('c-msg', e.message); });
   };
 
-  // ---------- application status (the wallet comes in the next step)
+  // ---------- application status
   var TXT = {
-    PENDING: ['b-p', 'Waiting for approval', 'We received your application. A DeenWallet admin is checking your details and ID. You will be able to use your agent wallet once you are approved.'],
-    APPROVED: ['b-a', 'Approved', 'Your agent account is approved. Your agent wallet is being prepared and will appear here soon.'],
+    PENDING: ['b-p', 'Waiting for approval', 'We received your application. A DeenWallet admin is checking your details and ID.'],
     REJECTED: ['b-r', 'Not approved', 'Your application was not approved.'],
     SUSPENDED: ['b-r', 'Account suspended', 'Your agent account is suspended. Please contact DeenWallet support.']
   };
   var IDN = { NATIONAL_ID: 'National ID card', DRIVERS_LICENCE: "Driver's licence", PASSPORT: 'Passport', VOTER_ID: 'Voter ID' };
+  var me = null;
+  function fillRows(box, rows) {
+    box.innerHTML = '';
+    rows.forEach(function (r) {
+      var d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span');
+      d.className = 'row'; a.textContent = r[0]; b.textContent = r[1] || ''; d.appendChild(a); d.appendChild(b); box.appendChild(d);
+    });
+  }
+  function profileRows(m) {
+    return [['Name', m.fullName], ['Phone', m.phone], ['Email', m.email], ['Shop', m.shopName], ['Address', [m.address, m.city].filter(Boolean).join(', ')], ['ID', IDN[m.idType] || m.idType], ['Account number', m.accountNumber]];
+  }
+  function clearSession() { store(TK, ''); store(RK, ''); me = null; }
+  function toLogin(msg) { clearSession(); show('v-login'); if (msg) say('l-msg', msg); }
+  // true when the error was a lost session or a status change and has been handled
+  function handled(e) {
+    if (e && e.status === 401) { toLogin('Please sign in again.'); return true; }
+    if (e && /agent account is not approved/i.test(e.message || '')) { loadStatus(); return true; }
+    return false;
+  }
   function loadStatus() {
-    if (!read(TK)) return show('v-login');
-    api('/api/agent/me', { auth: true }).then(function (m) {
+    if (!read(TK) && !read(RK)) return show('v-login');
+    show('v-boot'); $('boot-t').classList.add('hide'); $('boot-retry').classList.add('hide');
+    return api('/api/agent/me', { auth: true }).then(function (m) {
+      me = m;
       if (m.status === 'APPROVED') return loadWallet();
       var t = TXT[m.status] || TXT.PENDING;
       $('st-badge').className = 'badge ' + t[0]; $('st-badge').textContent = m.status;
       $('st-title').textContent = t[1];
-      $('st-text').textContent = m.status === 'REJECTED' && m.rejectReason ? t[2] + ' Reason: ' + m.rejectReason : t[2];
-      var rows = [['Name', m.fullName], ['Phone', m.phone], ['Email', m.email], ['Shop', m.shopName], ['Address', m.address + ', ' + m.city], ['ID', IDN[m.idType] || m.idType], ['Account', m.accountNumber]];
-      $('st-rows').innerHTML = rows.map(function (r) { return '<div class="row"><span></span><span></span></div>'; }).join('');
-      var el = $('st-rows').children; rows.forEach(function (r, i) { el[i].children[0].textContent = r[0]; el[i].children[1].textContent = r[1]; });
+      if (m.status === 'SUSPENDED' || m.status === 'REJECTED') {
+        $('st-text').textContent = m.rejectReason || t[2];
+        $('st-rows').innerHTML = '';
+      } else {
+        $('st-text').textContent = t[2];
+        fillRows($('st-rows'), profileRows(m));
+      }
       show('v-status');
-    }).catch(function () { store(TK, ''); store(RK, ''); show('v-login'); });
+    }).catch(function (e) {
+      if (e && (e.status === 401 || e.status === 403)) return toLogin();
+      show('v-boot'); $('boot-t').textContent = e.message || 'No connection.'; $('boot-t').classList.remove('hide'); $('boot-retry').classList.remove('hide');
+    });
   }
-  $('st-out').onclick = function () {
-    var r = read(RK); store(TK, ''); store(RK, '');
+  $('boot-retry').onclick = function () { loadStatus(); };
+  function signOut() {
+    var r = read(RK); clearSession();
     if (r) api('/api/agent/auth/logout', { body: { refreshToken: r } }).catch(function () { });
     show('v-login');
+  }
+  $('st-out').onclick = signOut;
+  // ---------- menu
+  function drawer(on) { $('drawer').classList.toggle('hide', !on); }
+  $('menu-btn').onclick = function () { drawer(true); };
+  $('drawer').onclick = function (e) { if (e.target === $('drawer')) drawer(false); };
+  $('dr-home').onclick = function () { drawer(false); openPanel(''); show('v-wallet'); loadWallet().catch(handled); };
+  $('dr-prof').onclick = function () {
+    drawer(false);
+    var go = function (m) { fillRows($('pf-rows'), profileRows(m).concat([['Status', m.status]])); show('v-profile'); };
+    if (me) go(me); else api('/api/agent/me', { auth: true }).then(function (m) { me = m; go(m); }).catch(handled);
   };
-
+  $('dr-out').onclick = function () { drawer(false); signOut(); };
+  $('pf-back').onclick = function () { openPanel(''); show('v-wallet'); };
+  // ---------- PIN pop-up
+  var pmDone = null, pmVal = '';
+  (function () {
+    var pad = $('pm-pad'), keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '<'];
+    keys.forEach(function (k) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = k === '<' ? '⌫' : k;
+      if (!k) b.style.visibility = 'hidden'; else b.onclick = function () { pmKey(k); };
+      pad.appendChild(b);
+    });
+  })();
+  function pmDraw() { Array.prototype.forEach.call($('pm-d').children, function (d, i) { d.className = i < pmVal.length ? 'on' : ''; }); }
+  function pmClose(v) { $('pm').classList.add('hide'); var f = pmDone; pmDone = null; pmVal = ''; pmDraw(); if (f) f(v); }
+  function pmKey(k) {
+    if (!pmDone) return;
+    if (k === '<') pmVal = pmVal.slice(0, -1); else if (pmVal.length < 4) pmVal += k;
+    pmDraw();
+    if (pmVal.length === 4) { var v = pmVal; setTimeout(function () { pmClose(v); }, 120); }
+  }
+  $('pm-x').onclick = function () { pmClose(null); };
+  document.addEventListener('keydown', function (e) {
+    if (!pmDone) return;
+    if (/^\d$/.test(e.key)) pmKey(e.key); else if (e.key === 'Backspace') pmKey('<'); else if (e.key === 'Escape') pmClose(null);
+  });
+  function askPin(title) {
+    return new Promise(function (res) { pmDone = res; pmVal = ''; pmDraw(); $('pm-t').textContent = title || 'Enter your PIN'; $('pm').classList.remove('hide'); });
+  }
   // ---------- wallet (approved agents)
   var hPage = 0, KIND = { CASHOUT_PAID: 'Cash out paid', CASHOUT_COMMISSION: 'Commission', WITHDRAWAL: 'Withdrawal', WITHDRAWAL_REVERSAL: 'Withdrawal returned', CASHIN: 'Cash in', CASHIN_COMMISSION: 'Commission', CASHIN_REVERSAL: 'Cash in returned', TRANSFER_IN: 'Float added' };
+  var feePct = 0;
   function money(minor) { return 'SLE ' + (Number(minor || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function when(iso) { try { return new Date(iso).toLocaleString(); } catch (e) { return ''; } }
   function loadWallet() {
@@ -395,17 +501,26 @@ input:focus,select:focus{border-color:var(--ac)}
       $('w-ci').textContent = String(w.todayCashInCount || 0);
       $('w-today').textContent = String(w.todayCount || 0);
       $('w-tcom').textContent = money(w.todayCommissionMinor);
+      feePct = Number(w.withdrawFeePct || 0);
       $('w-pinset').classList.toggle('hide', !!w.pinSet);
       $('w-svcs').classList.toggle('hide', !w.pinSet);
       $('svc-cashin').classList.toggle('hide', !w.canWithdraw);
       $('svc-withdraw').classList.toggle('hide', !w.canWithdraw);
+      if (!me) me = { status: 'APPROVED', fullName: w.fullName, shopName: w.shopName };
       show('v-wallet');
-      loadHistory(true);
+      loadRecent();
+    }).catch(function (e) {
+      if (handled(e)) return;
+      if (read(TK)) { show('v-boot'); $('boot-t').textContent = e.message || 'No connection.'; $('boot-t').classList.remove('hide'); $('boot-retry').classList.remove('hide'); }
+      throw e;
     });
   }
+  var PANELS = ['cashin', 'cashout', 'withdraw', 'history'];
   function openPanel(name) {
-    ['cashin', 'cashout', 'withdraw'].forEach(function (p) { $('w-panel-' + p).classList.toggle('hide', p !== name); });
+    PANELS.forEach(function (p) { $('w-panel-' + p).classList.toggle('hide', p !== name); });
     $('w-main').classList.toggle('hide', !!name);
+    if (name === 'withdraw') initWithdraw();
+    if (name === 'history') loadAll(true);
     window.scrollTo(0, 0);
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-svc]'), function (b) { b.onclick = function () { openPanel(b.getAttribute('data-svc')); }; });
@@ -414,10 +529,11 @@ input:focus,select:focus{border-color:var(--ac)}
     if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
     return 'r' + Date.now() + Math.random().toString(16).slice(2, 12);
   }
+  // ----- cash in
   var ciRid = '', ciTo = '', ciTimer = null;
   function ciReset() {
     $('ci-found').classList.add('hide'); $('ci-quote').classList.add('hide'); $('ci-go').classList.add('hide'); $('ci-find').classList.remove('hide');
-    $('ci-amt').value = ''; $('ci-pin').value = ''; ciRid = ''; ciTo = '';
+    $('ci-amt').value = ''; ciRid = ''; ciTo = '';
   }
   $('ci-to').addEventListener('input', function () { ciReset(); say('ci-msg', ''); });
   $('ci-find').onclick = function () {
@@ -428,7 +544,7 @@ input:focus,select:focus{border-color:var(--ac)}
       ciTo = to; ciRid = newRid();
       $('ci-name').textContent = c.name || ''; $('ci-phone').textContent = c.phone || '';
       $('ci-found').classList.remove('hide'); $('ci-go').classList.remove('hide'); $('ci-find').classList.add('hide');
-    }).catch(function (e) { say('ci-msg', e.message); }).then(function () { busy(b, false, 'Find customer'); });
+    }).catch(function (e) { if (!handled(e)) say('ci-msg', e.message); }).then(function () { busy(b, false, 'Find customer'); });
   };
   $('ci-amt').addEventListener('input', function () {
     var v = this.value.trim().replace(/,/g, ''); $('ci-quote').classList.add('hide');
@@ -443,47 +559,58 @@ input:focus,select:focus{border-color:var(--ac)}
     }, 350);
   });
   $('ci-go').onclick = function () {
-    var b = $('ci-go'), amt = $('ci-amt').value.trim().replace(/,/g, ''), pin = $('ci-pin').value.trim(); say('ci-msg', '');
+    var b = $('ci-go'), amt = $('ci-amt').value.trim().replace(/,/g, ''); say('ci-msg', '');
     if (!/^\d+(\.\d{1,2})?$/.test(amt) || Number(amt) <= 0) return say('ci-msg', 'Enter the cash amount you received (up to 2 decimals).');
-    if (!/^\d{4}$/.test(pin)) return say('ci-msg', 'Enter your 4-digit PIN.');
-    busy(b, true, 'I received the cash');
-    api('/api/agent/cashin', { auth: true, body: { to: ciTo, amount: Number(amt), pin: pin, requestId: ciRid } }).then(function (r) {
-      var name = r.customerName || 'the customer';
-      ciReset(); $('ci-to').value = '';
-      loadWallet().then(function () { say('ci-msg', 'Done. ' + money(r.customerGetsMinor) + ' is being added to ' + name + '\'s balance.' + (r.commissionMinor > 0 ? ' Your commission of ' + money(r.commissionMinor) + ' is added when it completes.' : ''), true); });
-    }).catch(function (e) { $('ci-pin').value = ''; say('ci-msg', e.message); }).then(function () { busy(b, false, 'I received the cash'); });
+    askPin('Confirm cash in').then(function (pin) {
+      if (!pin) return;
+      busy(b, true, 'Continue');
+      api('/api/agent/cashin', { auth: true, body: { to: ciTo, amount: Number(amt), pin: pin, requestId: ciRid } }).then(function (r) {
+        var name = r.customerName || 'the customer';
+        ciReset(); $('ci-to').value = '';
+        loadWallet().then(function () { say('ci-msg', 'Done. ' + money(r.customerGetsMinor) + ' is being added to ' + name + '\'s balance.' + (r.commissionMinor > 0 ? ' Your commission of ' + money(r.commissionMinor) + ' is added when it completes.' : ''), true); }).catch(function () { });
+      }).catch(function (e) { if (!handled(e)) say('ci-msg', e.message); }).then(function () { busy(b, false, 'Continue'); });
+    });
   };
-  function loadHistory(reset) {
-    if (reset) { hPage = 0; $('w-hist').innerHTML = ''; }
-    api('/api/agent/history?page=' + hPage, { auth: true }).then(function (d) {
-      var box = $('w-hist');
-      if (reset && !(d.items || []).length) { box.innerHTML = '<p class="sub">Nothing yet. Your cash ins, cash outs and withdrawals will show here.</p>'; }
-      (d.items || []).forEach(function (e) {
-        var row = document.createElement('div'); row.className = 'hrow';
-        var l = document.createElement('div'), t = document.createElement('span'), s = document.createElement('small'), a = document.createElement('div');
-        t.className = 't'; t.textContent = KIND[e.kind] || e.kind;
-        s.textContent = (e.customerName ? e.customerName + ' - ' : '') + when(e.at);
-        l.appendChild(t); l.appendChild(s);
-        var outgoing = e.kind === 'WITHDRAWAL' || e.kind === 'CASHIN';
-        a.className = 'a ' + (outgoing ? 'out' : 'in'); a.textContent = (outgoing ? '-' : '+') + money(e.amountMinor);
-        row.appendChild(l); row.appendChild(a); box.appendChild(row);
-      });
-      $('w-more').classList.toggle('hide', !d.hasMore);
+  // ----- history: 3 recent on the home screen, everything under More
+  function histRow(e) {
+    var row = document.createElement('div'); row.className = 'hrow';
+    var l = document.createElement('div'), t = document.createElement('span'), s = document.createElement('small'), a = document.createElement('div');
+    t.className = 't'; t.textContent = KIND[e.kind] || e.kind;
+    s.textContent = (e.customerName ? e.customerName + ' - ' : '') + when(e.at);
+    l.appendChild(t); l.appendChild(s);
+    var outgoing = e.kind === 'WITHDRAWAL' || e.kind === 'CASHIN';
+    a.className = 'a ' + (outgoing ? 'out' : 'in'); a.textContent = (outgoing ? '-' : '+') + money(e.amountMinor);
+    row.appendChild(l); row.appendChild(a); return row;
+  }
+  function loadRecent() {
+    api('/api/agent/history?page=0', { auth: true }).then(function (d) {
+      var box = $('w-hist'), items = d.items || []; box.innerHTML = '';
+      if (!items.length) { var p = document.createElement('p'); p.className = 'sub'; p.textContent = 'No activity yet.'; box.appendChild(p); }
+      items.slice(0, 3).forEach(function (e) { box.appendChild(histRow(e)); });
+      $('w-more').classList.toggle('hide', !(items.length > 3 || d.hasMore));
     }).catch(function () { });
   }
-  $('w-more').onclick = function () { hPage++; loadHistory(false); };
-  $('w-out').onclick = function () { $('st-out').click(); };
-
+  function loadAll(reset) {
+    if (reset) { hPage = 0; $('w-hall').innerHTML = ''; $('w-hmore').classList.add('hide'); }
+    api('/api/agent/history?page=' + hPage, { auth: true }).then(function (d) {
+      var box = $('w-hall');
+      if (reset && !(d.items || []).length) { var p = document.createElement('p'); p.className = 'sub'; p.textContent = 'No activity yet.'; box.appendChild(p); }
+      (d.items || []).forEach(function (e) { box.appendChild(histRow(e)); });
+      $('w-hmore').classList.toggle('hide', !d.hasMore);
+    }).catch(function (e) { handled(e); });
+  }
+  $('w-more').onclick = function () { openPanel('history'); };
+  $('w-hmore').onclick = function () { hPage++; loadAll(false); };
   $('pn-go').onclick = function () {
     var b = $('pn-go'); say('pn-msg', '');
     busy(b, true, 'Save PIN');
     api('/api/agent/pin', { auth: true, body: { password: $('pn-pass').value, newPin: $('pn-new').value.trim() } })
       .then(function () { $('pn-pass').value = ''; $('pn-new').value = ''; return loadWallet(); })
-      .catch(function (e) { say('pn-msg', e.message); })
+      .catch(function (e) { if (!handled(e)) say('pn-msg', e.message); })
       .then(function () { busy(b, false, 'Save PIN'); });
   };
-
-  function resetPay() { $('co-found').classList.add('hide'); $('co-pay').classList.add('hide'); $('co-find').classList.remove('hide'); $('co-pin').value = ''; }
+  // ----- cash out
+  function resetPay() { $('co-found').classList.add('hide'); $('co-pay').classList.add('hide'); $('co-find').classList.remove('hide'); }
   $('co-code').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); resetPay(); say('co-msg', ''); });
   $('co-find').onclick = function () {
     var code = $('co-code').value.trim(), b = $('co-find'); say('co-msg', '');
@@ -492,21 +619,42 @@ input:focus,select:focus{border-color:var(--ac)}
     api('/api/agent/cashout/lookup?code=' + encodeURIComponent(code), { auth: true }).then(function (c) {
       $('co-name').textContent = c.customerName; $('co-phone').textContent = c.customerPhone; $('co-amt').textContent = money(c.amountMinor);
       $('co-found').classList.remove('hide'); $('co-pay').classList.remove('hide'); $('co-find').classList.add('hide');
-    }).catch(function (e) { say('co-msg', e.message); }).then(function () { busy(b, false, 'Find'); });
+    }).catch(function (e) { if (!handled(e)) say('co-msg', e.message); }).then(function () { busy(b, false, 'Find'); });
   };
   $('co-pay').onclick = function () {
-    var b = $('co-pay'), pin = $('co-pin').value.trim(); say('co-msg', '');
-    if (!/^\d{4}$/.test(pin)) return say('co-msg', 'Enter your 4-digit PIN.');
-    busy(b, true, 'I paid the cash');
-    api('/api/agent/cashout/pay', { auth: true, body: { code: $('co-code').value.trim(), pin: pin } }).then(function (p) {
-      $('co-code').value = ''; resetPay();
-      loadWallet().then(function () { say('co-msg', 'Done. ' + money(p.amountMinor) + ' paid to ' + p.customerName + (p.commissionMinor ? '. Commission ' + money(p.commissionMinor) + ' added.' : '.'), true); });
-    }).catch(function (e) { say('co-msg', e.message); }).then(function () { busy(b, false, 'I paid the cash'); });
+    var b = $('co-pay'); say('co-msg', '');
+    askPin('Confirm cash out').then(function (pin) {
+      if (!pin) return;
+      busy(b, true, 'Continue');
+      api('/api/agent/cashout/pay', { auth: true, body: { code: $('co-code').value.trim(), pin: pin } }).then(function (p) {
+        $('co-code').value = ''; resetPay();
+        loadWallet().then(function () { say('co-msg', 'Done. ' + money(p.amountMinor) + ' paid to ' + p.customerName + (p.commissionMinor ? '. Commission ' + money(p.commissionMinor) + ' added.' : '.'), true); }).catch(function () { });
+      }).catch(function (e) { if (!handled(e)) say('co-msg', e.message); }).then(function () { busy(b, false, 'Continue'); });
+    });
   };
-
-  var wdProv = '';
+  // ----- withdraw: mobile money or bank
+  var wdProv = '', wdMode = 'momo', wdBankOk = false, wdInit = false, wdTimer = null;
+  function wdMsgReset() { say('wd-msg', ''); }
+  function wdSetMode(m) {
+    wdMode = m;
+    $('wd-tm').classList.toggle('on', m === 'momo'); $('wd-tb').classList.toggle('on', m === 'bank');
+    $('wd-momo').classList.toggle('hide', m !== 'momo'); $('wd-bank').classList.toggle('hide', m !== 'bank');
+    wdMsgReset();
+  }
+  $('wd-tm').onclick = function () { wdSetMode('momo'); };
+  $('wd-tb').onclick = function () { wdSetMode('bank'); };
+  function initWithdraw() {
+    if (wdInit) return;
+    api('/api/agent/withdraw/options', { auth: true }).then(function (o) {
+      wdInit = true;
+      var sel = $('wd-bsel'); sel.innerHTML = '';
+      var ph = document.createElement('option'); ph.value = ''; ph.textContent = 'Choose a bank'; sel.appendChild(ph);
+      (o.banks || []).forEach(function (b) { var op = document.createElement('option'); op.value = b.id; op.textContent = b.name; sel.appendChild(op); });
+      if (!(o.banks || []).length) $('wd-tb').classList.add('hide');
+    }).catch(function (e) { handled(e); });
+  }
   $('wd-phone').addEventListener('input', function () {
-    this.value = this.value.replace(/\D/g, '').slice(0, 8); wdProv = ''; $('wd-found').classList.add('hide'); say('wd-msg', '');
+    this.value = this.value.replace(/\D/g, '').slice(0, 8); wdProv = ''; $('wd-found').classList.add('hide'); wdMsgReset();
     if (this.value.length !== 8) return;
     var num = this.value;
     api('/api/agent/withdraw/detect?phone=' + encodeURIComponent(num), { auth: true }).then(function (d) {
@@ -514,20 +662,52 @@ input:focus,select:focus{border-color:var(--ac)}
       if (!d.ok) return say('wd-msg', d.message || 'This number cannot receive a withdrawal.');
       wdProv = d.providerId; $('wd-net').textContent = d.providerName; $('wd-hold').textContent = d.holderName || 'Name not shown';
       $('wd-found').classList.remove('hide');
-    }).catch(function (e) { say('wd-msg', e.message); });
+    }).catch(function (e) { if (!handled(e)) say('wd-msg', e.message); });
+  });
+  function bankCheck() {
+    wdBankOk = false; $('wd-bfound').classList.add('hide'); wdMsgReset(); clearTimeout(wdTimer);
+    var bank = $('wd-bsel').value, acct = $('wd-acct').value.replace(/\s+/g, '');
+    if (!bank || acct.length < 6) return;
+    wdTimer = setTimeout(function () {
+      api('/api/agent/withdraw/lookup?method=bank&providerId=' + encodeURIComponent(bank) + '&destination=' + encodeURIComponent(acct), { auth: true }).then(function (d) {
+        if ($('wd-bsel').value !== bank || $('wd-acct').value.replace(/\s+/g, '') !== acct) return;
+        if (!d.ok) return say('wd-msg', d.message || 'This account could not be checked.');
+        wdBankOk = true; $('wd-bname').textContent = d.holderName || 'Name not shown'; $('wd-bfound').classList.remove('hide');
+      }).catch(function (e) { if (!handled(e)) say('wd-msg', e.message); });
+    }, 500);
+  }
+  $('wd-bsel').addEventListener('change', bankCheck);
+  $('wd-acct').addEventListener('input', bankCheck);
+  $('wd-amt').addEventListener('input', function () {
+    var v = this.value.trim().replace(/,/g, '');
+    if (!/^\d+(\.\d{1,2})?$/.test(v) || Number(v) <= 0) return $('wd-fee').classList.add('hide');
+    var cents = Math.round(Number(v) * 100), fee = Math.round(cents * feePct / 100);
+    $('wd-feel').textContent = 'Fee (' + feePct + '%)'; $('wd-feev').textContent = money(fee) + ' - total ' + money(cents + fee);
+    $('wd-fee').classList.remove('hide');
   });
   $('wd-go').onclick = function () {
-    var b = $('wd-go'), amt = $('wd-amt').value.trim().replace(/,/g, ''), pin = $('wd-pin').value.trim(); say('wd-msg', '');
-    if (!wdProv) return say('wd-msg', 'Enter your Orange Money or Africell number first.');
+    var b = $('wd-go'), amt = $('wd-amt').value.trim().replace(/,/g, ''); say('wd-msg', '');
+    var body = { method: wdMode };
+    if (wdMode === 'momo') {
+      if (!wdProv) return say('wd-msg', 'Enter your Orange Money or Africell number first.');
+      body.providerId = wdProv; body.destination = '+232' + $('wd-phone').value;
+    } else {
+      if (!$('wd-bsel').value) return say('wd-msg', 'Choose a bank.');
+      if (!wdBankOk) return say('wd-msg', 'Enter a valid account number first.');
+      body.providerId = $('wd-bsel').value; body.destination = $('wd-acct').value.replace(/\s+/g, '');
+    }
     if (!/^\d+(\.\d{1,2})?$/.test(amt) || Number(amt) < 1) return say('wd-msg', 'Enter an amount of at least 1.00 (up to 2 decimals).');
-    if (!/^\d{4}$/.test(pin)) return say('wd-msg', 'Enter your 4-digit PIN.');
-    busy(b, true, 'Withdraw');
-    api('/api/agent/withdraw', { auth: true, body: { providerId: wdProv, destination: '+232' + $('wd-phone').value, amount: Number(amt), pin: pin } }).then(function () {
-      $('wd-amt').value = ''; $('wd-pin').value = ''; $('wd-phone').value = ''; wdProv = ''; $('wd-found').classList.add('hide');
-      loadWallet().then(function () { say('wd-msg', 'Withdrawal started. It will reach your number shortly.', true); });
-    }).catch(function (e) { $('wd-pin').value = ''; say('wd-msg', e.message); }).then(function () { busy(b, false, 'Withdraw'); });
+    body.amount = Number(amt);
+    askPin('Confirm withdrawal').then(function (pin) {
+      if (!pin) return;
+      body.pin = pin; busy(b, true, 'Withdraw');
+      api('/api/agent/withdraw', { auth: true, body: body }).then(function () {
+        $('wd-amt').value = ''; $('wd-phone').value = ''; $('wd-acct').value = ''; wdProv = ''; wdBankOk = false;
+        $('wd-found').classList.add('hide'); $('wd-bfound').classList.add('hide'); $('wd-fee').classList.add('hide');
+        loadWallet().then(function () { say('wd-msg', 'Withdrawal started.', true); }).catch(function () { });
+      }).catch(function (e) { if (!handled(e)) say('wd-msg', e.message); }).then(function () { busy(b, false, 'Withdraw'); });
+    });
   };
-
   loadStatus();
 })();
 </script>

@@ -38,6 +38,17 @@ public class AgentWalletService {
         this.walletService = walletService;
     }
 
+    public WalletService.Options withdrawOptions(UUID userId) {
+        requireApproved(userId);
+        return walletService.options();
+    }
+
+    public WalletService.Lookup withdrawLookup(UUID userId, String method, String providerId, String destination) {
+        requireApproved(userId);
+        User u = users.findById(userId).orElseThrow(() -> new IllegalArgumentException("Agent account not found."));
+        return walletService.lookup(u, method, providerId, destination);
+    }
+
     public WalletService.CustomerTarget cashInLookup(UUID userId, String to) {
         User u = users.findById(userId).orElseThrow(() -> new IllegalArgumentException("Agent account not found."));
         return walletService.lookupCustomerForCashIn(u, to);
@@ -62,10 +73,10 @@ public class AgentWalletService {
         return walletService.detect(u, phone);
     }
 
-    public Map<String, Object> withdraw(UUID userId, String providerId, String destination, java.math.BigDecimal amount, String pin) {
+    public Map<String, Object> withdraw(UUID userId, String method, String providerId, String destination, java.math.BigDecimal amount, String pin) {
         requireApproved(userId);
         User u = users.findById(userId).orElseThrow(() -> new IllegalArgumentException("Agent account not found."));
-        return walletService.withdrawAgent(u, providerId, destination, amount, pin);
+        return walletService.withdrawAgent(u, method, providerId, destination, amount, pin);
     }
 
     @SuppressWarnings("unchecked")
@@ -103,6 +114,7 @@ public class AgentWalletService {
         m.put("todayCashInMinor", num(day[4]));
         m.put("commissionTotalMinor", num(commissionTotal));
         m.put("canWithdraw", monimeApi.agentConfigured());
+        m.put("withdrawFeePct", WalletService.withdrawFeePct());
         m.put("pendingWithdrawMinor", num(em.createNativeQuery("SELECT COALESCE(SUM(amount_value), 0) FROM wallet_withdrawals WHERE owner_user_id = :u AND status IN ('PENDING', 'REVIEW')").setParameter("u", userId).getSingleResult()));
         return m;
     }

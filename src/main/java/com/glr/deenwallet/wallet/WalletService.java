@@ -92,6 +92,11 @@ public class WalletService {
             java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm 'UTC'", java.util.Locale.ENGLISH)
                     .withZone(java.time.ZoneOffset.UTC);
 
+    /** The payout fee percent as a plain number for the agent screen (for example 1). */
+    public static String withdrawFeePct() {
+        return com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.WALLET_PAYOUT).stripTrailingZeros().toPlainString();
+    }
+
     /** Payout fee for an amount, in minor units: the wallet payout percent (1% by default), rounded half up. */
     static long feeOf(long minor) {
         return java.math.BigDecimal.valueOf(minor).multiply(com.glr.deenwallet.settings.PlatformSettings.fraction(com.glr.deenwallet.settings.PlatformSettings.WALLET_PAYOUT))
@@ -1345,7 +1350,7 @@ public class WalletService {
     }
 
     /**
-     * Keeps the agents account able to pay what agents are owed (plus Monime's payout charge). When it falls short, the
+     * Keeps the agents account able to pay what agents are owed. When it falls short, the
      * missing money is moved in from the main account's free money (never money held for admin wallets). It is an
      * ordinary account move: written under the platform lock, counted as money on its way, sent with a fixed key.
      * Called every 30 seconds by WalletReconcileJob.
@@ -1369,7 +1374,7 @@ public class WalletService {
         tx.executeWithoutResult(st -> {
             lockPlatform();
             long owed = scalarTx(AGENT_OWED_SQL);
-            long target = owed + feeOf(owed);
+            long target = owed;
             long incoming = scalarTx("SELECT COALESCE(SUM(amount_value), 0) FROM wallet_account_transfers WHERE status IN ('PENDING', 'REVIEW') AND to_account = 'AGENTS'");
             long have = agentsAvail - scalarTx(AGENTS_PENDING_SQL) + incoming;
             long shortfall = target - have;
@@ -1616,7 +1621,7 @@ public class WalletService {
      * debited and the PENDING row written in one transaction under the platform lock, then Monime is called with the
      * fixed key "wallet-wd-{id}"; a failed payout gives the money back.
      */
-    public Map<String, Object> withdrawAgent(User me, String providerId, String destination, BigDecimal amount, String pin) {
+    public Map<String, Object> withdrawAgent(User me, String method, String providerId, String destination, BigDecimal amount, String pin) {
         if (me == null || !"AGENT".equals(me.getRole())) throw new IllegalArgumentException("Only agents can withdraw here.");
         requireApprovedAgent(me.getId());
         safety.requireOpenForAdmins();
@@ -1626,10 +1631,10 @@ public class WalletService {
         long minor = toMinor(amount);
         requireWithinSingleLimit(me, minor);
         if (!monimeApi.agentConfigured()) throw new IllegalStateException("Withdrawals are not available yet. Please try again later.");
-        final Dest d = resolveDestination(me, "momo", providerId, destination);
+        final Dest d = resolveDestination(me, method, providerId, destination);
         final long monime = monimeApi.agentAvailableBalance(true);
         final UUID id = UUID.randomUUID();
-        final long reserve = feeOf(minor);   // Monime's own payout charge also comes out of the agents account: keep room for it
+        final long fee = feeOf(minor);   // paid by the agent: Monime's payout charge comes out of the agents account, never out of the main account
 
         tx.executeWithoutResult(st -> {
             lockPlatform();
@@ -1646,25 +1651,27 @@ public class WalletService {
             }
             ensureWallet(me.getId());
             long balance = lockedBalance(me.getId());
-            if (minor > balance) throw new IllegalArgumentException("Your wallet balance is " + money(balance) + ".");
+            if (minor + fee > balance) {
+                throw new IllegalArgumentException("Your wallet balance is " + money(balance) + ". You need " + money(minor + fee) + " (the amount plus the " + feePercentText() + " fee).");
+            }
             long pendingNow = scalarTx(AGENTS_PENDING_SQL);
-            if (minor + reserve > monime - pendingNow) {
+            if (minor + fee > monime - pendingNow) {
                 safety.alertOnce("agentfund", "AGENT_ACCOUNT_SHORT", "Agents account needs money",
                         "An agent tried to withdraw " + money(minor) + " but the agents account has only " + money(Math.max(0, monime - pendingNow))
                                 + " free. Move money from the main account to the agents account (Wallet > Move money).");
                 throw new IllegalStateException("Withdrawals are busy right now. Please try again in a little while.");
             }
-            long after = balance - minor;
+            long after = balance - minor - fee;
             em.createNativeQuery("UPDATE admin_wallets SET balance_value = :b, updated_at = now() WHERE user_id = :u")
                     .setParameter("b", after).setParameter("u", me.getId()).executeUpdate();
-            insertEntry(me.getId(), "WITHDRAWAL", minor, after, d.label(), null, null, id, me.getId());
+            insertEntry(me.getId(), "WITHDRAWAL", minor + fee, after, d.label() + (fee > 0 ? " (fee " + money(fee) + ")" : ""), null, null, id, me.getId());
             Map<String, Object> w = new LinkedHashMap<>();
             w.put("id", id);
             w.put("owner_user_id", me.getId());
             w.put("scope", "AGENT");
             w.put("account", "AGENTS");
             w.put("amount_value", minor);
-            w.put("fee_value", 0L);
+            w.put("fee_value", fee);
             w.put("method", d.method);
             w.put("provider_id", d.providerId);
             w.put("destination", d.destination);
@@ -1803,7 +1810,7 @@ public class WalletService {
         tx.executeWithoutResult(st -> {
             @SuppressWarnings("unchecked")
             List<Object[]> rows = em.createNativeQuery(
-                            "SELECT status, scope, owner_user_id, amount_value FROM wallet_withdrawals WHERE id = :id FOR UPDATE")
+                            "SELECT status, scope, owner_user_id, amount_value, fee_value FROM wallet_withdrawals WHERE id = :id FOR UPDATE")
                     .setParameter("id", id).getResultList();
             if (rows.isEmpty()) return;
             Object[] r = rows.get(0);
@@ -1814,7 +1821,7 @@ public class WalletService {
             changed.set(true);
             if ("ADMIN".equals(r[1]) || "AGENT".equals(r[1])) {
                 UUID owner = (UUID) r[2];
-                long amount = ((Number) r[3]).longValue();
+                long amount = ((Number) r[3]).longValue() + ("AGENT".equals(r[1]) && r[4] != null ? ((Number) r[4]).longValue() : 0L);
                 ensureWallet(owner);
                 lockedBalance(owner);
                 long after = credit(owner, amount);

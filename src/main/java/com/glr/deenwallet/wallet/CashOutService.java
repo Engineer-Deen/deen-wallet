@@ -259,11 +259,6 @@ public class CashOutService {
     }
 
     /** The agent's commission: a share of the cash amount (Fees and Limits), paid out of the fee and never more than the fee. */
-    private static long commissionFor(long amount, long fee) {
-        long c = BigDecimal.valueOf(amount).multiply(com.glr.deenwallet.settings.PlatformSettings.fraction(com.glr.deenwallet.settings.PlatformSettings.CASHOUT_AGENT))
-                .setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
-        return Math.max(0L, Math.min(c, fee));
-    }
 
     private static String cleanCode(String code) {
         String c = code == null ? "" : code.replaceAll("\\s", "");
@@ -321,7 +316,7 @@ public class CashOutService {
                     "Paid cash to " + cust.getFullName() + " (cash out)" + (superAgent ? " - kept in the main account" : ""),
                     cust.getId(), cust.getFullName(), null, me.getId());
             if ("AGENT".equals(me.getRole())) {
-                commission[0] = commissionFor(amount[0], fee);
+                commission[0] = fee;   // the agent who pays the cash keeps the whole fee
                 if (commission[0] > 0) {
                     long afterCommission = wallet.credit(me.getId(), commission[0]);
                     wallet.insertEntry(me.getId(), "CASHOUT_COMMISSION", commission[0], afterCommission, "Commission on a cash out of " + money(amount[0]),
