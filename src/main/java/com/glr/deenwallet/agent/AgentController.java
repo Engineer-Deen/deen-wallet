@@ -18,11 +18,11 @@ import java.util.UUID;
 @RequestMapping("/api/agent")
 public class AgentController {
 
-    public record LoginIn(String email, String password, String turnstileToken) { }
+    public record LoginIn(String email, String code) { }
     public record EmailIn(String email, String turnstileToken) { }
     public record ConfirmIn(String email, String code) { }
     public record TokenIn(String refreshToken) { }
-    public record RegisterBody(String fullName, String phone, String email, String password, String shopName, String address, String city,
+    public record RegisterBody(String fullName, String phone, String email, String shopName, String address, String city,
                                String idType, String idNumber, String idFront, String idBack, String selfie, String turnstileToken) { }
 
     private final AgentService service;
@@ -36,7 +36,7 @@ public class AgentController {
     @PostMapping("/auth/register")
     public ResponseEntity<Map<String, String>> register(@RequestBody RegisterBody b) {
         turnstile.verify(b.turnstileToken());
-        service.register(new AgentService.RegisterIn(b.fullName(), b.phone(), b.email(), b.password(), b.shopName(), b.address(), b.city(),
+        service.register(new AgentService.RegisterIn(b.fullName(), b.phone(), b.email(), b.shopName(), b.address(), b.city(),
                 b.idType(), b.idNumber(), b.idFront(), b.idBack(), b.selfie()));
         return ResponseEntity.ok(Map.of("message", "Application received. Enter the code we emailed you to confirm your email."));
     }
@@ -53,10 +53,16 @@ public class AgentController {
         return ResponseEntity.ok(Map.of("message", "Email confirmed. You can sign in now."));
     }
 
+    @PostMapping("/auth/email-code")
+    public ResponseEntity<Map<String, String>> emailCode(@RequestBody EmailIn b) {
+        turnstile.verify(b.turnstileToken());
+        service.requestLoginCode(b.email());
+        return ResponseEntity.ok(Map.of("message", "If this email belongs to an agent account, a 6-digit code is on its way."));
+    }
+
     @PostMapping("/auth/login")
     public ResponseEntity<AgentService.LoginOut> login(@RequestBody LoginIn b) {
-        turnstile.verify(b.turnstileToken());
-        return ResponseEntity.ok(service.login(b.email(), b.password()));
+        return ResponseEntity.ok(service.login(b.email(), b.code()));
     }
 
     @PostMapping("/auth/refresh")

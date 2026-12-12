@@ -22,7 +22,8 @@ import java.util.UUID;
 public class AgentWalletController {
 
     public record PayIn(String code, String pin) { }
-    public record PinIn(String password, String oldPin, String newPin) { }
+    public record PinIn(String code, String newPin) { }
+    public record PinCheckIn(String pin) { }
     public record CashInIn(String to, java.math.BigDecimal amount, String pin, String requestId) { }
     public record WithdrawIn(String method, String providerId, String destination, java.math.BigDecimal amount, String pin) { }
 
@@ -46,9 +47,21 @@ public class AgentWalletController {
         return ResponseEntity.ok(wallet.history(me().getId(), page));
     }
 
-    @PostMapping("/pin")
+    @PostMapping("/pin/code")
+    public ResponseEntity<Map<String, Boolean>> pinCode() {
+        wallet.sendPinCode(me().getId());
+        return ResponseEntity.ok(Map.of("ok", true));
+    }
+
+    @PostMapping("/pin/reset")
     public ResponseEntity<Map<String, Boolean>> pin(@RequestBody PinIn r) {
-        wallet.setPin(me().getId(), r.password(), r.oldPin(), r.newPin());
+        wallet.setPin(me().getId(), r.code(), r.newPin());
+        return ResponseEntity.ok(Map.of("ok", true));
+    }
+
+    @PostMapping("/pin/verify")
+    public ResponseEntity<Map<String, Boolean>> pinVerify(@RequestBody PinCheckIn r) {
+        wallet.checkPin(me().getId(), r.pin());
         return ResponseEntity.ok(Map.of("ok", true));
     }
 

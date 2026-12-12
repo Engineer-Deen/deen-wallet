@@ -43,7 +43,7 @@ public class AgentService {
     private static final int MAX_FAILS = 5;
     private static final long LOCK_MINUTES = 15;
 
-    public record RegisterIn(String fullName, String phone, String email, String password, String shopName, String address, String city,
+    public record RegisterIn(String fullName, String phone, String email, String shopName, String address, String city,
                              String idType, String idNumber, String idFront, String idBack, String selfie) { }
 
     public record LoginOut(String accessToken, String refreshToken, String firstName, String role, String status) { }
@@ -82,10 +82,8 @@ public class AgentService {
         if (!phone.matches("^\\+232\\d{8}$")) throw new IllegalArgumentException("Phone must be in the format +232XXXXXXXX.");
         String fullName = PersonName.require(r.fullName());
         if (fullName.length() > 100 || fullName.contains("<") || fullName.contains(">")) throw new IllegalArgumentException("Enter a valid full name.");
-        String password = r.password() == null ? "" : r.password();
-        if (password.length() < 8 || password.length() > 72 || !password.matches(".*[A-Za-z].*") || !password.matches(".*\\d.*")) {
-            throw new IllegalArgumentException("Password must be 8 to 72 characters with at least one letter and one number.");
-        }
+        // Agents sign in with a code sent to their email. The account still needs a password value, so a random one nobody knows is stored.
+        String password = UUID.randomUUID() + "-" + UUID.randomUUID();
         String shop = text(r.shopName(), "shop or business name", 2, 120);
         String address = text(r.address(), "address", 4, 250);
         String city = text(r.city(), "city or town", 2, 80);
@@ -163,26 +161,37 @@ public class AgentService {
 
     // ---------- sign in
 
-    public LoginOut login(String rawEmail, String password) {
+    /** Sends a 6-digit sign-in code. The answer is the same whether or not the address belongs to an agent. */
+    public void requestLoginCode(String rawEmail) {
         String email = clean(rawEmail).toLowerCase(Locale.ROOT);
         User u = users.findByEmailAndRole(email, "AGENT").orElse(null);
-        if (u == null) {
-            encoder.matches(password == null ? "" : password, "$2a$10$7EqJtq98hPqEX7fNZaFWoOa1yYQxKjH1QJ4xk6iQ1n3b8Y6w0oZ2e");
-            throw new IllegalArgumentException("Email or password is not correct.");
+        if (u == null || !u.isActive() || u.isLocked()) return;
+        if (u.getLoginLockedUntil() != null && u.getLoginLockedUntil().isAfter(Instant.now())) return;
+        try {
+            otp.sendUnlessRecent(email);
+        } catch (RuntimeException e) {
+            log.warn("Agent sign-in code was not sent: {}", e.toString());
         }
+    }
+
+    public LoginOut login(String rawEmail, String code) {
+        String email = clean(rawEmail).toLowerCase(Locale.ROOT);
+        User u = users.findByEmailAndRole(email, "AGENT").orElse(null);
+        if (u == null) throw new IllegalArgumentException("That code is not correct or has expired.");
         if (u.getLoginLockedUntil() != null && u.getLoginLockedUntil().isAfter(Instant.now())) {
-            throw new IllegalStateException("Too many wrong passwords. Try again in a few minutes.");
+            throw new IllegalStateException("Too many wrong codes. Try again in a few minutes.");
         }
-        if (password == null || !encoder.matches(password, u.getPasswordHash())) {
+        if (code == null || !code.trim().matches("\\d{4,10}") || !otp.verify(email, code.trim())) {
             int fails = u.getLoginFailedAttempts() + 1;
             u.setLoginFailedAttempts(fails >= MAX_FAILS ? 0 : fails);
             u.setLastLoginFailedAt(Instant.now());
             if (fails >= MAX_FAILS) u.setLoginLockedUntil(Instant.now().plusSeconds(LOCK_MINUTES * 60));
             users.save(u);
-            throw new IllegalArgumentException("Email or password is not correct.");
+            throw new IllegalArgumentException("That code is not correct or has expired.");
         }
         if (!u.isActive() || u.isLocked()) throw new IllegalStateException("This agent account is not active. Please contact support.");
-        if (!u.isEmailVerified()) throw new IllegalStateException("Please confirm your email first. Enter the code we emailed you.");
+        // A correct code proves the agent owns this email address.
+        if (!u.isEmailVerified()) u.setEmailVerified(true);
         u.setLoginFailedAttempts(0);
         u.setLoginLockedUntil(null);
         u.setPinAttempts(0);

@@ -1,5 +1,6 @@
 package com.glr.deenwallet.agent;
 
+import com.glr.deenwallet.otp.OtpService;
 import com.glr.deenwallet.user.User;
 import com.glr.deenwallet.user.UserRepository;
 import com.glr.deenwallet.wallet.WalletMonimeApi;
@@ -30,8 +31,10 @@ public class AgentWalletService {
 
     private final WalletMonimeApi monimeApi;
     private final WalletService walletService;
+    private final OtpService otp;
 
-    public AgentWalletService(UserRepository users, PasswordEncoder encoder, WalletMonimeApi monimeApi, WalletService walletService) {
+    public AgentWalletService(UserRepository users, PasswordEncoder encoder, WalletMonimeApi monimeApi, WalletService walletService, OtpService otp) {
+        this.otp = otp;
         this.users = users;
         this.encoder = encoder;
         this.monimeApi = monimeApi;
@@ -144,20 +147,31 @@ public class AgentWalletService {
         return out;
     }
 
-    /** First time: the account password and a new 4-digit PIN. Changing it later: the old PIN and a new one. */
-    public void setPin(UUID userId, String password, String oldPin, String newPin) {
+    /** Emails a 6-digit code for creating a PIN or for a forgotten PIN. */
+    public void sendPinCode(UUID userId) {
+        requireApproved(userId);
+        User u = users.findById(userId).orElseThrow(() -> new IllegalArgumentException("Agent account not found."));
+        otp.generateAndSend(u.getEmail());
+    }
+
+    /** Creates a PIN, or replaces a forgotten one, with the code that was emailed to the agent. */
+    public void setPin(UUID userId, String code, String newPin) {
         requireApproved(userId);
         if (newPin == null || !newPin.matches("^\\d{4}$")) throw new IllegalArgumentException("The PIN must be 4 digits.");
         if (newPin.matches("^(\\d)\\1{3}$") || "1234".equals(newPin) || "4321".equals(newPin)) throw new IllegalArgumentException("Choose a PIN that is harder to guess.");
         User u = users.findById(userId).orElseThrow(() -> new IllegalArgumentException("Agent account not found."));
-        boolean has = u.getPinHash() != null && !u.getPinHash().isEmpty();
-        if (has) {
-            if (oldPin == null || !encoder.matches(oldPin, u.getPinHash())) throw new IllegalArgumentException("The current PIN is not correct.");
-        } else if (password == null || !encoder.matches(password, u.getPasswordHash())) {
-            throw new IllegalArgumentException("Your password is not correct.");
+        if (code == null || !code.trim().matches("\\d{4,10}") || !otp.verify(u.getEmail(), code.trim())) {
+            throw new IllegalArgumentException("That code is not correct or has expired.");
         }
         u.setPinHash(encoder.encode(newPin));
         u.setPinAttempts(0);
         users.save(u);
+    }
+
+    /** Checks the PIN for the app lock screen. Wrong PINs count like on any transaction. */
+    public void checkPin(UUID userId, String pin) {
+        requireApproved(userId);
+        User u = users.findById(userId).orElseThrow(() -> new IllegalArgumentException("Agent account not found."));
+        walletService.verifyPin(u, pin);
     }
 }
