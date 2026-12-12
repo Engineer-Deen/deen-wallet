@@ -6665,9 +6665,34 @@
                 const m = Math.round(Number(raw) * 100);
                 return m > 0 ? m : null;
             }
+            // While the code is on screen, ask the server every 2 seconds so the screen switches the moment an agent pays or the code expires.
+            let cashPoll = null, cashTicking = false;
+            function cashPollStop() { clearInterval(cashPoll); cashPoll = null; }
+            function cashPollStart() { if (!cashPoll) cashPoll = setInterval(cashTick, 2000); }
+            async function cashTick() {
+                const panel = $('wl-cashdw');
+                if (!panel || panel.classList.contains('hidden') || !cashCfg || !cashCfg.open) { cashPollStop(); return; }
+                if (document.hidden || cashBusy || cashTicking) return;
+                cashTicking = true;
+                const prev = cashCfg;
+                try {
+                    const c = await apiRequest('/api/my-wallet/cashout');
+                    if (cashBusy || !prev.open) return;
+                    if (c.open && c.open.id === prev.open.id) return;
+                    cashCfg = c; cashPaint(); load(true);
+                    if (!c.open) {
+                        showToast(c.balanceMinor > prev.balanceMinor
+                            ? 'This cash out is closed. Your money is back in your balance.'
+                            : 'Cash out complete. The agent paid you ' + money(prev.open.amountMinor) + '.');
+                    }
+                } catch (e) {
+                    if (authFail(e)) cashPollStop();
+                } finally { cashTicking = false; }
+            }
+            document.addEventListener('visibilitychange', () => { if (!document.hidden && cashPoll) cashTick(); });
             function cashPaint() {
                 ['wl-cd-open', 'wl-cd-form', 'wl-cd-off'].forEach((id) => hide($(id)));
-                if (!cashCfg || !cashCfg.enabled) { show($('wl-cd-off')); return; }
+                if (!cashCfg || !cashCfg.enabled) { cashPollStop(); show($('wl-cd-off')); return; }
                 if (cashCfg.open) {
                     const o = cashCfg.open;
                     $('wl-cd-code').textContent = o.code;
@@ -6678,8 +6703,10 @@
                     try { until = 'Valid until ' + new Date(o.expiresAt).toLocaleString(); } catch (_) { }
                     $('wl-cd-expires').textContent = until;
                     show($('wl-cd-open'));
+                    cashPollStart();
                     return;
                 }
+                cashPollStop();
                 $('wl-cd-limits').textContent = 'Your balance: ' + money(cashCfg.balanceMinor) + '. You can cash out from ' + money(cashCfg.minMinor) + ' to ' + money(cashCfg.maxMinor) + ' at a time.'
                     + (Number(cashCfg.feePercent) > 0 ? ' Fee: ' + Number(cashCfg.feePercent) + '%.' : ' There is no fee.');
                 show($('wl-cd-form'));
