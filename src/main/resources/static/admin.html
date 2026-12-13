@@ -10993,13 +10993,24 @@
                 else if (visible === 'users') loadUsers();
                 else if (visible === 'errors') loadErrors();
                 else if (visible === 'audit') loadAudit();
+                else if (visible === 'metrics') loadMetrics();
+                else if (visible === 'wallet') loadWallet();
+                else if (visible === 'failed-payouts') loadFailedPayouts();
+                else if (visible === 'payment-links') loadPaymentLinks();
+                else if (visible === 'crypto') loadCryptoOrders();
+                else if (visible === 'fees') loadFees();
+                else if (visible === 'cashout') loadCashoutMenu();
+                else if (visible === 'agents') loadAgentsMenu();
+                else if (visible === 'xborder') loadXborder();
+                else if (visible === 'abroad') loadAbroadAdmin();
+                else if (visible === 'kyc') loadKyc();
+                else if (visible === 'waec-pins') loadWaecPins();
                 else if (visible === 'messaging') {
                     updateMessagingRecipientCount();
                     if (typeof mailViewVisible === 'function' && mailViewVisible()) { loadMailSummary(); mailLoad(false, true); }
                 }
             };
-            // Pull-to-refresh is only for Home, Users and Audit. Messaging, Wallet, Errors, Failed Payouts, KYC and
-            // WAEC PINs have their own Refresh buttons, and sub-screens / the menu never pull.
+            // Pull-to-refresh works on every main tab (the Support tab has nothing to refresh). Sub-screens and the menu never pull.
             window.dwPtrAllowed = function () {
                 var main = document.getElementById('screen-main');
                 if (!main || !main.classList.contains('active')) return false;
@@ -11007,7 +11018,7 @@
                 var vis = Object.keys(tabContents).find(function (key) {
                     return tabContents[key] && !tabContents[key].classList.contains('hidden');
                 }) || 'dashboard';
-                return vis === 'dashboard' || vis === 'users' || vis === 'audit';
+                return vis !== 'support';
             };
             (function () {
               var THRESHOLD = 60, MAX = 110;
