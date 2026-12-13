@@ -24,6 +24,7 @@ public final class AdminSections {
         LABELS.put("crypto", "Crypto Orders");
         LABELS.put("send-abroad", "Send Abroad");
         LABELS.put("abroad", "Receive Abroad");
+        LABELS.put("agents", "Agents");
     }
 
     /** Which section a request belongs to, or null when it is open to every admin. */
@@ -35,6 +36,7 @@ public final class AdminSections {
         if (path.startsWith("/api/admin/crypto")) return "crypto";
         if (path.startsWith("/api/admin/cross-border")) return "send-abroad";
         if (path.startsWith("/api/admin/abroad")) return "abroad";
+        if (path.equals("/api/admin/agents") || path.startsWith("/api/admin/agents/")) return "agents";
         if (path.startsWith("/api/admin/waec")) return "waec";
         if (path.startsWith("/api/admin/wallet")) return "wallet";
         if (path.startsWith("/api/admin/mail") || path.equals("/api/admin/notifications")) return "messaging";

@@ -301,7 +301,7 @@ public class AdminController {
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .fullName(request.getFullName())
                 .username(username)
-                .deniedSections("ADMIN".equals(role) ? "send-abroad" : "")
+                .deniedSections("ADMIN".equals(role) ? "send-abroad,agents" : "")
                 .accountNumber(accountNumberGenerator.generate())
                 .active(true)
                 .emailVerified(false)

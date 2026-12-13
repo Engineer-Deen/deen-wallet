@@ -97,6 +97,23 @@ public class WalletMailer {
         send(agent.getEmail(), title, wrap(title, body));
     }
 
+    /** Tells an agent their application was approved and how to start. */
+    @Async("emailTaskExecutor")
+    public void sendAgentApprovedEmail(User agent) {
+        String title = "Your agent account is approved";
+        StringBuilder rows = new StringBuilder();
+        rows.append(row("1", "Open the Agents app: agents.deenwallapp.com"));
+        rows.append(row("2", "Sign in with the 6-digit code we email you"));
+        rows.append(row("3", "Create your 4-digit PIN"));
+        rows.append(row("4", "Start cash in and cash out for customers"));
+        String body = "<h2 style=\"margin:0 0 14px 0;color:" + BRAND + ";font-size:22px;text-align:center;\">" + esc(title) + "</h2>"
+                + "<p style=\"margin:0 0 16px 0;color:" + MUTED + ";font-size:15px;line-height:1.6;\">Hello " + esc(agent.getFirstName())
+                + ", good news. We checked your details and your DeenWallet Transfer agent application is approved. Here is how to start:</p>"
+                + table(rows)
+                + "<p style=\"margin:0;color:" + MUTED + ";font-size:13px;text-align:center;\">Never share your PIN or sign-in code with anyone.</p>";
+        send(agent.getEmail(), title, wrap(title, body));
+    }
+
     private static String table(StringBuilder rows) {
         return "<div style=\"border:1px solid " + BORDER + ";border-radius:12px;overflow:hidden;margin-bottom:24px;\">"
                 + "<table cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;border-collapse:collapse;\">" + rows + "</table></div>";

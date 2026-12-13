@@ -2,7 +2,11 @@ package com.glr.deenwallet.agent;
 
 import com.glr.deenwallet.audit.AuditService;
 import com.glr.deenwallet.kyc.KycCrypto;
+import com.glr.deenwallet.admin.AdminService;
+import com.glr.deenwallet.user.PersonName;
 import com.glr.deenwallet.user.User;
+import com.glr.deenwallet.user.UserRepository;
+import com.glr.deenwallet.wallet.WalletMailer;
 import com.glr.deenwallet.wallet.WalletService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -18,7 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-/** The Agents menu of the Admin app: review sign-ups (details, ID number, ID photos) and approve, reject, suspend or reinstate. Super admins only. */
+/** The Agents menu of the Admin app: review sign-ups (details, ID number, ID photos), approve, reject, suspend or reinstate, and manage the account. */
 @Service
 public class AgentAdminService {
 
@@ -31,12 +35,74 @@ public class AgentAdminService {
     private final KycCrypto crypto;
     private final AuditService audit;
     private final WalletService wallet;
+    private final AdminService adminService;
+    private final UserRepository users;
+    private final WalletMailer mailer;
 
-    public AgentAdminService(TransactionTemplate tx, KycCrypto crypto, AuditService audit, WalletService wallet) {
+    public AgentAdminService(TransactionTemplate tx, KycCrypto crypto, AuditService audit, WalletService wallet,
+                             AdminService adminService, UserRepository users, WalletMailer mailer) {
         this.tx = tx;
         this.crypto = crypto;
         this.audit = audit;
         this.wallet = wallet;
+        this.adminService = adminService;
+        this.users = users;
+        this.mailer = mailer;
+    }
+
+    private static String iso(Object o) {
+        if (o == null) return null;
+        if (o instanceof Timestamp ts) return ts.toInstant().toString();
+        if (o instanceof java.time.Instant i) return i.toString();
+        if (o instanceof java.time.OffsetDateTime odt) return odt.toInstant().toString();
+        return String.valueOf(o);
+    }
+
+    private User agentUser(UUID id) {
+        User u = users.findById(id).orElseThrow(() -> new IllegalArgumentException("Agent not found."));
+        if (!"AGENT".equals(u.getRole())) throw new IllegalArgumentException("Agent not found.");
+        return u;
+    }
+
+    /** action: ACTIVATE, DEACTIVATE, UNLOCK, RESET_LOGIN or VERIFY_EMAIL. */
+    public Map<String, Object> account(User me, UUID id, String action) {
+        User u = agentUser(id);
+        String a = action == null ? "" : action.trim().toUpperCase(Locale.ROOT);
+        String what;
+        switch (a) {
+            case "ACTIVATE": adminService.toggleUserActive(id, true); what = "Activated an agent account"; break;
+            case "DEACTIVATE": adminService.toggleUserActive(id, false); what = "Deactivated an agent account"; break;
+            case "UNLOCK": adminService.unlockUser(id); what = "Unlocked an agent account"; break;
+            case "RESET_LOGIN": adminService.resetLoginProtection(id); what = "Reset an agent's login protection"; break;
+            case "VERIFY_EMAIL":
+                if (!u.isEmailVerified()) { u.setEmailVerified(true); users.save(u); }
+                what = "Verified an agent's email";
+                break;
+            default: throw new IllegalArgumentException("Unknown action.");
+        }
+        audit.record(me, "AGENTS", "AGENT_" + a, what, id, u.getFullName(), null, null);
+        return detail(id);
+    }
+
+    /** Changes an agent's name, email or phone. A new email has to be confirmed again (the agent signs in with a code sent to it). */
+    public Map<String, Object> contact(User me, UUID id, String fullName, String rawEmail, String rawPhone) {
+        User u = agentUser(id);
+        String email = rawEmail == null ? "" : rawEmail.trim().toLowerCase(Locale.ROOT);
+        if (!email.matches("^[^@\\s<>]+@[^@\\s<>]+\\.[^@\\s<>]+$") || email.length() > 150) throw new IllegalArgumentException("Enter a valid email address.");
+        String phone = rawPhone == null ? "" : rawPhone.trim();
+        if (!phone.matches("^\\+232\\d{8}$")) throw new IllegalArgumentException("Phone must be in the format +232XXXXXXXX.");
+        String name = PersonName.require(fullName);
+        if (name.length() > 100 || name.contains("<") || name.contains(">")) throw new IllegalArgumentException("Enter a valid full name.");
+        users.findByEmailAndRole(email, "AGENT").filter(x -> !x.getId().equals(id)).ifPresent(x -> { throw new IllegalArgumentException("Email already registered"); });
+        users.findByPhoneAndRole(phone, "AGENT").filter(x -> !x.getId().equals(id)).ifPresent(x -> { throw new IllegalArgumentException("Phone number already registered"); });
+        boolean emailChanged = !email.equalsIgnoreCase(u.getEmail());
+        u.setFullName(name);
+        u.setEmail(email);
+        u.setPhone(phone);
+        if (emailChanged) u.setEmailVerified(false);
+        users.save(u);
+        audit.record(me, "AGENTS", "AGENT_CONTACT", "Changed an agent's details", id, name, null, null);
+        return detail(id);
     }
 
     @SuppressWarnings("unchecked")
@@ -56,7 +122,7 @@ public class AgentAdminService {
         String needle = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
         boolean search = !needle.isEmpty();
         String like = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
-        StringBuilder sql = new StringBuilder("SELECT CAST(u.id AS text), u.full_name, u.phone, u.email, p.shop_name, p.city, p.status, p.created_at, u.email_verified "
+        StringBuilder sql = new StringBuilder("SELECT CAST(u.id AS text), u.full_name, u.phone, u.email, p.shop_name, p.city, p.status, p.created_at, u.email_verified, u.active, u.locked "
                 + "FROM agent_profiles p JOIN users u ON u.id = p.user_id WHERE 1 = 1");
         if (filter) sql.append(" AND p.status = :st");
         if (search) sql.append(" AND (lower(u.full_name) LIKE :q ESCAPE '\\' OR u.phone LIKE :q ESCAPE '\\' OR lower(u.email) LIKE :q ESCAPE '\\' OR lower(p.shop_name) LIKE :q ESCAPE '\\')");
@@ -80,6 +146,8 @@ public class AgentAdminService {
             m.put("status", r[6]);
             m.put("createdAt", r[7] instanceof Timestamp ts ? ts.toInstant().toString() : String.valueOf(r[7]));
             m.put("emailVerified", Boolean.TRUE.equals(r[8]));
+            m.put("active", !Boolean.FALSE.equals(r[9]));
+            m.put("locked", Boolean.TRUE.equals(r[10]));
             items.add(m);
         }
         Map<String, Object> out = new LinkedHashMap<>();
@@ -91,7 +159,7 @@ public class AgentAdminService {
     @SuppressWarnings("unchecked")
     public Map<String, Object> detail(UUID id) {
         List<Object[]> rows = em.createNativeQuery("SELECT p.status, p.shop_name, p.address, p.city, p.id_type, p.id_number_enc, p.reject_reason, rv.full_name, p.reviewed_at, p.created_at, "
-                + "u.full_name, u.phone, u.email, u.email_verified, u.account_number "
+                + "u.full_name, u.phone, u.email, u.email_verified, u.account_number, u.active, u.locked, u.login_failed_attempts, u.login_locked_until, u.pin_attempts "
                 + "FROM agent_profiles p JOIN users u ON u.id = p.user_id LEFT JOIN users rv ON rv.id = p.reviewed_by WHERE p.user_id = :id")
                 .setParameter("id", id).getResultList();
         if (rows.isEmpty()) throw new IllegalArgumentException("Agent application not found.");
@@ -119,6 +187,11 @@ public class AgentAdminService {
         m.put("email", r[12]);
         m.put("emailVerified", Boolean.TRUE.equals(r[13]));
         m.put("accountNumber", r[14]);
+        m.put("active", !Boolean.FALSE.equals(r[15]));
+        m.put("locked", Boolean.TRUE.equals(r[16]));
+        m.put("loginFailedAttempts", r[17] == null ? 0 : ((Number) r[17]).intValue());
+        m.put("loginLockedUntil", iso(r[18]));
+        m.put("pinAttempts", r[19] == null ? 0 : ((Number) r[19]).intValue());
         Object[] st = (Object[]) em.createNativeQuery("SELECT "
                 + "COALESCE((SELECT balance_value FROM admin_wallets WHERE user_id = :id), 0), "
                 + "COUNT(*) FILTER (WHERE kind = 'CASHOUT_PAID'), COALESCE(SUM(amount_value) FILTER (WHERE kind = 'CASHOUT_PAID'), 0), "
@@ -185,6 +258,13 @@ public class AgentAdminService {
         if (changed == null || changed == 0) throw new IllegalArgumentException("This application is no longer " + from.toLowerCase(Locale.ROOT) + ". Refresh and check.");
         String verb = a.equals("APPROVE") ? "Approved" : a.equals("REJECT") ? "Rejected" : a.equals("SUSPEND") ? "Suspended" : "Reinstated";
         audit.record(me, "AGENTS", "AGENT_" + a, verb + " an agent application", id, null, reasonText.isEmpty() ? null : reasonText, null);
+        if (a.equals("APPROVE")) {
+            try {
+                users.findById(id).ifPresent(mailer::sendAgentApprovedEmail);
+            } catch (RuntimeException ignored) {
+                // the approval stands even if the email cannot be queued
+            }
+        }
         return detail(id);
     }
 }

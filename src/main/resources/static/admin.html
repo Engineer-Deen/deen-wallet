@@ -5007,8 +5007,8 @@
             };
 
             function showMainSection(section) {
-                if ((section === 'audit' || section === 'metrics' || section === 'fees' || section === 'cashout' || section === 'agents') && !isSuperAdmin()) section = 'dashboard';
-                var amKey = { 'kyc': 'kyc', 'failed-payouts': 'failed-payouts', 'payment-links': 'payment-links', 'crypto': 'crypto', 'waec-pins': 'waec', 'users': 'users', 'errors': 'errors', 'wallet': 'wallet', 'messaging': 'messaging', 'xborder': 'send-abroad', 'abroad': 'abroad' }[section];
+                if ((section === 'audit' || section === 'metrics' || section === 'fees' || section === 'cashout') && !isSuperAdmin()) section = 'dashboard';
+                var amKey = { 'kyc': 'kyc', 'failed-payouts': 'failed-payouts', 'payment-links': 'payment-links', 'crypto': 'crypto', 'waec-pins': 'waec', 'users': 'users', 'errors': 'errors', 'wallet': 'wallet', 'messaging': 'messaging', 'xborder': 'send-abroad', 'abroad': 'abroad', 'agents': 'agents' }[section];
                 if (amKey && adminDeniedSections().indexOf(amKey) >= 0) { showToast('You do not have access to that section. Ask a super admin.'); section = 'dashboard'; }
                 applyRoleNav();
                 Object.keys(tabContents).forEach(function (key) {
@@ -5114,7 +5114,7 @@
             // Sections a super admin switched off for this admin are hidden (the server blocks them too).
             var AM_NAV = [['kyc', '[data-drawer-action="kyc"]'], ['failed-payouts', '[data-drawer-action="failed-payouts"]'], ['failed-payouts', '#card-failed-payouts'], ['payment-links', '[data-drawer-action="payment-links"]'], ['send-abroad', '#xbo-drawer-item'], ['abroad', '#abr-drawer-item'], ['crypto', '[data-drawer-action="crypto"]'],
                 ['waec', '[data-drawer-action="waec-pins"]'], ['users', '[data-drawer-action="users"]'], ['errors', '[data-drawer-action="errors"]'],
-                ['wallet', '[data-bottom-tab="wallet"]'], ['messaging', '[data-bottom-tab="messaging"]']];
+                ['wallet', '[data-bottom-tab="wallet"]'], ['messaging', '[data-bottom-tab="messaging"]'], ['agents', '[data-drawer-action="agents"]']];
             function adminDeniedSections() {
                 var u = currentAdminUser;
                 if (!u) { try { u = JSON.parse(sessionStorage.getItem('deenwallet_admin_profile') || 'null'); } catch (e) { u = null; } }
@@ -5130,11 +5130,11 @@
                 var cashItem = document.getElementById('cashout-drawer-item');
                 if (cashItem) cashItem.style.display = sup ? '' : 'none';
                 var agItem = document.getElementById('agents-drawer-item');
-                if (agItem) agItem.style.display = sup ? '' : 'none';
                 var feesItem = document.getElementById('fees-drawer-item');
                 if (feesItem) feesItem.style.display = sup ? '' : 'none';
                 var xboItem = document.getElementById('xbo-drawer-item');
                 var denied = adminDeniedSections();
+                if (agItem) agItem.style.display = (sup || (currentAdminUser && currentAdminUser.role === 'ADMIN' && denied.indexOf('agents') < 0)) ? '' : 'none';
                 var abrItem = document.getElementById('abr-drawer-item');
                 if (abrItem) abrItem.style.display = (sup || (currentAdminUser && currentAdminUser.role === 'ADMIN' && denied.indexOf('abroad') < 0)) ? '' : 'none';
                 if (xboItem) xboItem.style.display = (sup || (currentAdminUser && currentAdminUser.role === 'ADMIN' && denied.indexOf('send-abroad') < 0)) ? '' : 'none';
@@ -5353,7 +5353,7 @@
                     box.innerHTML = agItems.length ? agItems.map(function (a, i) {
                         return '<div class="audit-row" data-agi="' + i + '" style="cursor:pointer;"><div class="audit-main"><div class="audit-title">' + escapeHtml(a.fullName) + '</div>'
                             + '<div class="audit-sub">' + escapeHtml(a.shopName) + ' &middot; ' + escapeHtml(a.city) + '<br>' + escapeHtml(a.phone) + (a.emailVerified ? '' : ' &middot; email not confirmed') + '</div></div>'
-                            + '<div class="audit-time">' + agPill(a.status) + '<br>' + (wTime(a.createdAt) || '') + '</div></div>';
+                            + '<div class="audit-time">' + agPill(a.status) + (a.locked ? ' <span class="wallet-pill bad">Locked</span>' : (a.active === false ? ' <span class="wallet-pill bad">Deactivated</span>' : '')) + '<br>' + (wTime(a.createdAt) || '') + '</div></div>';
                     }).join('') : '<div class="wallet-note" style="margin:10px 0;">No agents found.</div>';
                     if (d.hasMore) show(more); else hide(more);
                 }).catch(function (e) {
@@ -5384,6 +5384,18 @@
                     var am = function (n) { return 'SLE ' + (Number(n || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
                     h += '<div class="fp-section-title">Money</div>' + agRow('Wallet balance', am(d.balanceMinor)) + agRow('Cash outs paid', (d.paidCount || 0) + ' (' + am(d.paidMinor) + ')') + agRow('Cash ins', (d.cashInCount || 0) + ' (' + am(d.cashInMinor) + ')') + agRow('Commission earned', am(d.commissionMinor)) + agRow('Withdrawn', am(d.withdrawnMinor));
                 }
+                h += '<div class="fp-section-title">Account</div>' + agRow('Account', d.locked ? 'Locked' : (d.active === false ? 'Deactivated' : 'Active'))
+                    + agRow('Login attempts', String(d.loginFailedAttempts || 0)) + (d.loginLockedUntil ? agRow('Login paused until', fpTime(d.loginLockedUntil)) : '') + agRow('PIN attempts', String(d.pinAttempts || 0));
+                h += '<div class="fp-actions" style="flex-wrap:wrap;">'
+                    + (d.locked ? '<button class="btn-primary" data-aga="UNLOCK">Unlock account</button>' : (d.active === false ? '<button class="btn-primary" data-aga="ACTIVATE">Activate account</button>' : '<button class="btn-danger" data-aga="DEACTIVATE">Deactivate account</button>'))
+                    + '<button class="btn-outline" data-aga="RESET_LOGIN">Reset login protection</button>'
+                    + (d.emailVerified ? '' : '<button class="btn-outline" data-aga="VERIFY_EMAIL">Verify email</button>')
+                    + '<button class="btn-outline" id="ag-edit-btn">Edit details</button></div>'
+                    + '<div class="fp-verify hidden" id="ag-edit"><span style="color:var(--muted);">Changing the email means the agent must confirm the new address when they sign in.</span>'
+                    + '<input id="ag-e-name" maxlength="100" placeholder="Full name" autocomplete="off" value="' + escapeHtml(d.fullName || '') + '" />'
+                    + '<input id="ag-e-email" maxlength="150" placeholder="Email" autocomplete="off" value="' + escapeHtml(d.email || '') + '" />'
+                    + '<input id="ag-e-phone" maxlength="12" placeholder="+232XXXXXXXX" autocomplete="off" value="' + escapeHtml(d.phone || '') + '" />'
+                    + '<div class="fp-actions"><button class="btn-primary" id="ag-e-save">Save details</button></div></div>';
                 h += '<div class="fp-section-title">Shop</div>' + agRow('Shop or business', d.shopName) + agRow('Address', d.address) + agRow('City or town', d.city);
                 h += '<div class="fp-section-title">Identity</div>' + agRow('Document', AG_ID[d.idType] || d.idType) + agRow('ID number', d.idNumber);
                 h += '<div class="fp-section-title">Photos</div><div id="ag-photos" style="display:flex;gap:8px;flex-wrap:wrap;">'
@@ -5410,6 +5422,28 @@
                     adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/photo/' + pb.getAttribute('data-agp')).then(function (p) {
                         view.innerHTML = '<img alt="" style="width:100%;border-radius:12px;border:1px solid var(--border);" src="data:' + escapeHtml(p.contentType) + ';base64,' + p.data + '" />';
                     }).catch(function (e) { view.innerHTML = '<div class="error-state">' + escapeHtml(e.message || 'Could not load the photo.') + '</div>'; });
+                    return;
+                }
+                var ab = ev.target.closest('[data-aga]');
+                if (ab && agCur) {
+                    var aact = ab.getAttribute('data-aga');
+                    var alabel = { UNLOCK: 'Unlock this account', ACTIVATE: 'Activate this account', DEACTIVATE: 'Deactivate this account', RESET_LOGIN: 'Reset login protection', VERIFY_EMAIL: 'Mark this email as verified' }[aact];
+                    showModal(alabel, alabel + ' (' + agCur.fullName + ')?', function () {
+                        ab.disabled = true;
+                        adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/account', { method: 'POST', body: { action: aact } }).then(function (u) {
+                            showToast('Done.'); renderAgent(u); loadAgentsMenu();
+                        }).catch(function (e) { showToast(e.message || 'Could not save.'); ab.disabled = false; });
+                    });
+                    return;
+                }
+                if (ev.target.closest('#ag-edit-btn')) { document.getElementById('ag-edit').classList.toggle('hidden'); return; }
+                if (ev.target.closest('#ag-e-save') && agCur) {
+                    var sv = ev.target.closest('#ag-e-save');
+                    sv.disabled = true;
+                    adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/contact', { method: 'PUT', body: {
+                        fullName: document.getElementById('ag-e-name').value.trim(), email: document.getElementById('ag-e-email').value.trim(), phone: document.getElementById('ag-e-phone').value.trim() } }).then(function (u) {
+                        showToast('Details saved.'); renderAgent(u); loadAgentsMenu();
+                    }).catch(function (e) { showToast(e.message || 'Could not save.'); sv.disabled = false; });
                     return;
                 }
                 var db = ev.target.closest('[data-agd]');
@@ -9602,7 +9636,10 @@
                     }).catch(function () { });
                 }
                 notifSheet(false);
-                if (r.type === 'KYC_SUBMITTED') {
+                if (r.type === 'AGENT_APPLICATION') {
+                    var agb = document.querySelector('[data-drawer-action="agents"]');
+                    if (agb) agb.click();
+                } else if (r.type === 'KYC_SUBMITTED') {
                     var k = document.querySelector('[data-drawer-action="kyc"]');
                     if (k) k.click();
                 } else if (r.type === 'PAYOUT_FAILED' || r.type === 'REFUND_REVIEW') {
@@ -10566,6 +10603,7 @@
             // ADMIN MANAGEMENT (Admins / Super admins, edit details, choose what an admin can open)
             var AM_SECTIONS = [
                 { key: 'users', label: 'Users', sub: 'See and manage customer accounts' },
+                { key: 'agents', label: 'Agents', sub: 'Review agent sign-ups and manage agent accounts' },
                 { key: 'kyc', label: 'KYC Verification', sub: 'Review customer ID documents' },
                 { key: 'failed-payouts', label: 'Failed Payouts', sub: 'Resend or refund failed transfers' },
                 { key: 'payment-links', label: 'Payment Links', sub: 'See customers\' payment links and close one' },

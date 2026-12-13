@@ -7,6 +7,7 @@ import com.glr.deenwallet.kyc.KycCrypto;
 import com.glr.deenwallet.otp.OtpService;
 import com.glr.deenwallet.user.AccountNumberGenerator;
 import com.glr.deenwallet.user.PersonName;
+import com.glr.deenwallet.notification.AdminAlertService;
 import com.glr.deenwallet.user.User;
 import com.glr.deenwallet.user.UserRepository;
 import jakarta.persistence.EntityManager;
@@ -59,9 +60,10 @@ public class AgentService {
     private final AccountNumberGenerator accountNumbers;
     private final JwtService jwt;
     private final RefreshTokenRepository refreshTokens;
+    private final AdminAlertService adminAlerts;
 
     public AgentService(TransactionTemplate tx, UserRepository users, PasswordEncoder encoder, KycCrypto crypto, OtpService otp,
-                        AccountNumberGenerator accountNumbers, JwtService jwt, RefreshTokenRepository refreshTokens) {
+                        AccountNumberGenerator accountNumbers, JwtService jwt, RefreshTokenRepository refreshTokens, AdminAlertService adminAlerts) {
         this.tx = tx;
         this.users = users;
         this.encoder = encoder;
@@ -70,6 +72,7 @@ public class AgentService {
         this.accountNumbers = accountNumbers;
         this.jwt = jwt;
         this.refreshTokens = refreshTokens;
+        this.adminAlerts = adminAlerts;
     }
 
     // ---------- registration
@@ -129,6 +132,8 @@ public class AgentService {
             storeDoc(id, "SELFIE", selfie);
         });
         log.info("Agent application received: {}", email);
+        adminAlerts.notifyAdmins(null, "agents", "AGENT_APPLICATION", "New agent application",
+                fullName + " (" + shop + ", " + city + ") sent their details to become an agent. Open Agents to review.");
         otp.generateAndSend(email);
     }
 
