@@ -143,6 +143,16 @@ public class MoneySafetyService {
         }
     }
 
+    /** Same as alertOnce, but at most once a day for the same key (for a waiting problem that is retried by itself). */
+    public void alertDaily(String key, String type, String title, String message) {
+        Instant now = Instant.now();
+        Instant last = alertSeen.get(key);
+        if (last != null && last.isAfter(now.minus(Duration.ofHours(24)))) return;
+        if (alertSeen.size() > 5000) alertSeen.clear();
+        alertSeen.put(key, now);
+        alert(type, title, message);
+    }
+
     /** Same, but the same key is only raised once an hour, so a retry loop cannot flood the admins. */
     public void alertOnce(String key, String type, String title, String message) {
         Instant now = Instant.now();

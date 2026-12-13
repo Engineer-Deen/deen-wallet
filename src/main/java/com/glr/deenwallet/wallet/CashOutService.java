@@ -88,7 +88,7 @@ public class CashOutService {
 
     // Money helpers
     /** The fee on an amount, in minor units, rounded to the nearest unit. */
-    static long feeOf(long amountMinor, BigDecimal fraction) {
+    public static long feeOf(long amountMinor, BigDecimal fraction) {
         return BigDecimal.valueOf(amountMinor).multiply(fraction).setScale(0, RoundingMode.HALF_UP).longValueExact();
     }
 

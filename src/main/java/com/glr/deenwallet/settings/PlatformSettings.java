@@ -58,6 +58,11 @@ public class PlatformSettings {
     public static final String CFEE_DEPOSIT = "cfg.cryptofee.deposit_pct";
     // DeenWallet Cash Out (cash paid by an agent): fee in percent, and the smallest / largest one request in leones.
     public static final String CASHOUT_FEE = "cfg.cashout.fee_pct";
+    // Crypto cash out: leones paid for one US dollar of USDT/USDC (0 = switched off), DeenWallet's conversion fee, and the coin limits.
+    public static final String CCO_RATE = "cfg.cryptocashout.rate_sle";
+    public static final String CCO_FEE = "cfg.cryptocashout.fee_pct";
+    public static final String CCO_MIN = "cfg.cryptocashout.min_usd";
+    public static final String CCO_MAX = "cfg.cryptocashout.max_usd";
     public static final String CASHOUT_MIN = "cfg.cashout.min_sle";
     public static final String CASHOUT_MAX = "cfg.cashout.max_sle";
     // DeenWallet Cash In (an agent takes cash and adds it to a customer's balance): fee in percent, smallest / largest one cash in, agent commission.
@@ -123,6 +128,15 @@ public class PlatformSettings {
                             new Def(CFEE_SEND, "crypto-fees", "Send fee", "Of the coin amount sent from the crypto account.", "%", d("0"), d("0"), d("10"), 2),
                             new Def(CFEE_WITHDRAW, "crypto-fees", "Withdraw fee", "Of the coin amount withdrawn to mobile money.", "%", d("0"), d("0"), d("10"), 2),
                             new Def(CFEE_DEPOSIT, "crypto-fees", "Deposit fee", "Of the coin amount deposited into the crypto account.", "%", d("0"), d("0"), d("10"), 2))),
+            new Section("crypto-cashout", "Crypto: cash out",
+                    "A customer turns USDT or USDC from their crypto account into cash paid by a DeenWallet agent. The coin goes to DeenWallet's own treasury wallet and the leones come from FREE money in the main account, "
+                            + "so keep money in Main. You set the rate yourself: USDT and USDC are worth about 1 US dollar. The leones the customer gets are the coin amount times the rate, minus the conversion fee; "
+                            + "the agent's Cash Out fee (see DeenWallet Cash Out) is taken from that. Leave the rate at 0 to switch crypto cash out off, and change it whenever the market moves.",
+                    List.of(
+                            new Def(CCO_RATE, "crypto-cashout", "Leones for 1 US dollar", "0 means crypto cash out is off. Update it when the dollar rate changes.", "SLE", d("0"), d("0"), d("1000"), 4),
+                            new Def(CCO_FEE, "crypto-cashout", "Conversion fee", "Your margin, taken from the leones the coin is worth.", "%", d("2"), d("0"), d("20"), 2),
+                            new Def(CCO_MIN, "crypto-cashout", "Smallest cash out", "In coins (USDT or USDC), one request.", "coins", d("5"), d("0.01"), d("1000000"), 2),
+                            new Def(CCO_MAX, "crypto-cashout", "Largest cash out", "In coins (USDT or USDC), one request.", "coins", d("500"), d("0.01"), d("1000000"), 2))),
             new Section("cashout", "DeenWallet Cash Out",
                     "A customer asks for cash from the balance and a DeenWallet agent pays it in person. The fee is taken from the balance on top of the amount; "
                             + "the agent who pays the cash is credited the amount and keeps the whole fee. The usual fee is 0, which means no fee. A request that is not collected within 24 hours is cancelled and the money returned.",
@@ -265,6 +279,9 @@ public class PlatformSettings {
             case "crypto-buy" -> {
                 if (v.get(BUY_MIN).compareTo(v.get(BUY_MAX)) > 0) throw new IllegalArgumentException("The smallest payment cannot be more than the largest payment.");
                 if (v.get(BUY_MAX).compareTo(v.get(BUY_DAY)) > 0) throw new IllegalArgumentException("The 24-hour limit cannot be less than the largest payment.");
+            }
+            case "crypto-cashout" -> {
+                if (v.get(CCO_MIN).compareTo(v.get(CCO_MAX)) > 0) throw new IllegalArgumentException("The smallest cash out cannot be more than the largest cash out.");
             }
             case "crypto-withdraw" -> {
                 if (v.get(WD_MIN).compareTo(v.get(WD_MAX)) > 0) throw new IllegalArgumentException("The smallest withdrawal cannot be more than the largest withdrawal.");

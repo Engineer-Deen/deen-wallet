@@ -154,6 +154,18 @@ public class UserWalletService {
     }
 
     /** Paying for services from the balance only needs the wallet account to be set, so a balance is never stranded if adding money is switched off. */
+    /** Adds the leones of a crypto cash out to the customer's balance, once (the reference is the cash out id). Run inside the caller's transaction. */
+    public boolean creditFromCrypto(UUID userId, UUID cashoutId, long amountMinor, String note) {
+        if (amountMinor <= 0) throw new IllegalArgumentException("Nothing to add.");
+        final String ref = "cc-" + cashoutId;
+        if (entries.findByReference(ref).isPresent()) return false;
+        wallets.ensure(userId);
+        wallets.credit(userId, amountMinor);
+        entries.save(WalletEntry.builder().id(UUID.randomUUID()).userId(userId).kind(RECEIVE).status(COMPLETED).method("CRYPTO")
+                .amountMinor(amountMinor).feeMinor(0L).reference(ref).note(note).completedAt(java.time.Instant.now()).build());
+        return true;
+    }
+
     public boolean canSpend() {
         return !walletAccount().isEmpty();
     }

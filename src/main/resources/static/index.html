@@ -2411,7 +2411,7 @@
         .cxa-bigbal { text-align:center; margin:14px 0 6px; }
         .cxa-bigbal b { display:block; font-size:32px; letter-spacing:-.5px; }
         .cxa-bigbal small { color:var(--muted); font-size:12px; }
-        .cxa-actions { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:14px 0; }
+        .cxa-actions { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin:14px 0; }
         .cxa-actions button { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 4px; border-radius:16px; border:1px solid var(--border); background:#fff; font:inherit; font-size:12px; font-weight:700; color:var(--primary); cursor:pointer; }
         .cxa-actions button[aria-pressed="true"] { background:#F1F8FA; border-color:var(--primary); }
         .cxa-actions svg { width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
@@ -5047,6 +5047,7 @@
             <div class="cxa-actions" id="cxa-actions">
                 <button type="button" data-act="send"><svg viewBox="0 0 24 24"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>Send</button>
                 <button type="button" data-act="withdraw"><svg viewBox="0 0 24 24"><path d="M12 4v12"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>Withdraw</button>
+                <button type="button" data-act="cashout"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="2"/><circle cx="12" cy="12.5" r="2.5"/><path d="M6 10.5h.01M18 14.5h.01"/></svg>Cash out</button>
                 <button type="button" data-act="deposit" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M12 20V8"/><path d="M7 13l5-5 5 5"/><path d="M5 4h14"/></svg>Deposit</button>
                 <button type="button" data-act="scan"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3"/><path d="M16 4h3a1 1 0 011 1v3"/><path d="M20 16v3a1 1 0 01-1 1h-3"/><path d="M8 20H5a1 1 0 01-1-1v-3"/><path d="M4 12h16"/></svg>Scan Pay</button>
             </div>
@@ -5104,6 +5105,21 @@
                     <div class="pl-help">It must be registered in your own name.</div>
                     <div id="cxw-err" class="inline-error hidden"><span><i class="ic ic-warn" aria-hidden="true"></i></span><span id="cxw-err-text"></span></div>
                     <button type="button" class="btn-fill" id="cxw-next" style="width:100%;margin-top:16px;padding:14px;font-size:15px;">Review</button>
+                </div>
+            </div>
+            <div id="cxa-co" class="hidden">
+                <div id="cxc-off" class="pl-empty hidden"><b>Not available</b>Cash out from your crypto account is not available right now.</div>
+                <div id="cxc-form">
+                    <div class="pl-fee" id="cxc-info"></div>
+                    <div class="section-label">Network</div>
+                    <div class="cxa-nets" id="cxc-nets" role="tablist" aria-label="Network"></div>
+                    <div id="cxc-none" class="pl-fee hidden">You have no balance on any network. Deposit first.</div>
+                    <div class="pl-help" id="cxc-avail"></div>
+                    <div class="section-label">Amount to cash out</div>
+                    <div class="cxa-amtrow"><input class="pl-inp" id="cxc-amt" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" /><button type="button" class="btn-outline" id="cxc-max">Max</button></div>
+                    <div class="pl-help" id="cxc-quote"></div>
+                    <div id="cxc-err" class="inline-error hidden"><span><i class="ic ic-warn" aria-hidden="true"></i></span><span id="cxc-err-text"></span></div>
+                    <button type="button" class="btn-fill" id="cxc-next" style="width:100%;margin-top:16px;padding:14px;font-size:15px;">Review</button>
                 </div>
             </div>
             <div id="cxa-rev" class="hidden">
@@ -13448,7 +13464,7 @@
         }
         function cxaShort(a) { return a && a.length > 14 ? a.slice(0, 6) + '...' + a.slice(-4) : (a || ''); }
         function cxaPanel(name) {
-            ['dep', 'send', 'wd', 'rev', 'res', 'scan'].forEach((p) => plEl('cxa-' + p).classList.toggle('hidden', p !== name));
+            ['dep', 'send', 'wd', 'co', 'rev', 'res', 'scan'].forEach((p) => plEl('cxa-' + p).classList.toggle('hidden', p !== name));
         }
         function cxaTab(act) {
             plEl('cxa-actions').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.getAttribute('data-act') === act ? 'true' : 'false'));
@@ -13456,6 +13472,7 @@
             if (act === 'deposit') cxaPanel('dep');
             else if (act === 'send') { cxaPanel('send'); cxsOpen(); }
             else if (act === 'withdraw') { cxaPanel('wd'); cxwOpen(); }
+            else if (act === 'cashout') { cxaPanel('co'); cxcOpen(); }
             else { cxaPanel('scan'); cxaErrAt('cxa-scan-err', ''); }
         }
         function cxaChainList(mode) {
@@ -13579,7 +13596,9 @@
             cxaErrAt('cxa-rev-err', '');
             const body = d.mode === 'send'
                 ? { chain: d.chain, to: d.to, amount: d.amount, pin, requestId: d.requestId }
-                : { chain: d.chain, amount: d.amount, operator: d.operator, phone: d.phone, pin, requestId: d.requestId };
+                : d.mode === 'cashout'
+                    ? { chain: d.chain, amount: d.amount, cashMinor: d.cashMinor, pin, requestId: d.requestId }
+                    : { chain: d.chain, amount: d.amount, operator: d.operator, phone: d.phone, pin, requestId: d.requestId };
             try {
                 const r = await apiRequest('/api/crypto/accounts/' + encodeURIComponent(d.asset) + '/' + d.mode, { method: 'POST', timeoutMs: 60000, body });
                 cxaDraft = null;
@@ -13592,7 +13611,105 @@
                 plEl('cxa-pin').value = '';
             }
         }
+        // ---- Cash out: coin from this account becomes cash paid by a DeenWallet agent (same code screen as Cash Out in the wallet)
+        let cxcCfg = null;
+        let cxcChain = '';
+        let cxcQ = null;
+        let cxcQT = null;
+        function cxcNets() {
+            const list = ((cxaShown && cxaShown.chains) || []).filter((c) => c.hasAddress);
+            if (!list.some((c) => c.id === cxcChain)) {
+                const best = list.slice().sort((x, y) => (parseFloat(y.balance) || 0) - (parseFloat(x.balance) || 0))[0];
+                cxcChain = best ? best.id : '';
+            }
+            plEl('cxc-nets').innerHTML = list.map((c) => '<button type="button" data-v="' + escapeHtml(c.id) + '" class="' + (c.id === cxcChain ? 'on' : '') + '"' +
+                ((parseFloat(c.balance) || 0) > 0 ? '' : ' disabled') + '>' + escapeHtml(c.name) + ' &middot; ' + escapeHtml(c.balance) + '</button>').join('');
+            plEl('cxc-none').classList.toggle('hidden', list.some((c) => (parseFloat(c.balance) || 0) > 0));
+            const c = list.find((x) => x.id === cxcChain);
+            plEl('cxc-avail').textContent = c ? 'Available on ' + c.name + ': ' + c.balance + ' ' + cxaShown.asset : '';
+        }
+        async function cxcOpen() {
+            cxaErrAt('cxc-err', '');
+            plEl('cxc-quote').textContent = '';
+            plEl('cxc-amt').value = '';
+            cxcQ = null;
+            try { cxcCfg = await apiRequest('/api/crypto/accounts/cashout/config'); }
+            catch (e) { if (plAuthFail(e)) return; cxcCfg = { enabled: false }; }
+            const on = !!cxcCfg.enabled;
+            plEl('cxc-off').classList.toggle('hidden', on);
+            plEl('cxc-form').classList.toggle('hidden', !on);
+            if (!on) return;
+            const a = cxaShown ? cxaShown.asset : 'USDT';
+            plEl('cxc-info').textContent = '1 ' + a + ' = SLE ' + cxcCfg.rate + '. DeenWallet fee ' + cxcCfg.feePercent + '%'
+                + (parseFloat(cxcCfg.agentFeePercent) > 0 ? ' and the agent fee ' + cxcCfg.agentFeePercent + '%' : '') + '. You get a code and collect the cash from a DeenWallet agent.';
+            cxcNets();
+        }
+        function cxcQuote() {
+            clearTimeout(cxcQT);
+            const q = plEl('cxc-quote');
+            const amt = cxaAmount('cxc-amt');
+            cxcQ = null;
+            if (!amt) { q.textContent = ''; return; }
+            cxcQT = setTimeout(async () => {
+                try {
+                    const r = await apiRequest('/api/crypto/accounts/cashout/quote?amount=' + encodeURIComponent(amt));
+                    if (cxaAmount('cxc-amt') !== amt) return;
+                    cxcQ = Object.assign({ amount: amt }, r);
+                    q.textContent = 'You collect ' + plMoney(r.cashMinor) + ' in cash.';
+                } catch (e) { cxcQ = null; q.textContent = (e && e.message) || ''; }
+            }, 400);
+        }
+        function cxcReview() {
+            const a = cxaShown;
+            const amt = cxaAmount('cxc-amt');
+            const bal = parseFloat(((a.chains || []).find((x) => x.id === cxcChain) || {}).balance) || 0;
+            let err = !cxcChain ? 'Choose a network where you have a balance.' : !amt ? 'Enter a valid amount.' : parseFloat(amt) > bal + 1e-9 ? 'Your balance on this network is too low for this amount.'
+                : (!cxcQ || cxcQ.amount !== amt) ? 'Please wait a moment while we check the amount.' : '';
+            if (err) { cxaErrAt('cxc-err', err); return; }
+            cxaErrAt('cxc-err', '');
+            cxaDraft = { mode: 'cashout', asset: a.asset, chain: cxcChain, amount: amt, cashMinor: cxcQ.cashMinor, requestId: cxaUuid() };
+            const rows = [['You cash out', amt + ' ' + a.asset], ['Rate', '1 ' + a.asset + ' = SLE ' + cxcQ.rate], ['Coin is worth', plMoney(cxcQ.grossMinor)],
+                ['DeenWallet fee (' + cxcQ.feePercent + '%)', plMoney(cxcQ.conversionFeeMinor)]];
+            if (cxcQ.cashFeeMinor > 0) rows.push(['Agent fee', plMoney(cxcQ.cashFeeMinor)]);
+            rows.push(['Cash you collect', plMoney(cxcQ.cashMinor)], ['From network', cxaChainName(cxcChain)]);
+            cxaReviewRows(rows);
+            plEl('cxa-rev-warn').textContent = 'Your coin is taken now and you get a cash out code to show a DeenWallet agent. The code works for 24 hours; if it is not used, the leones return to your DeenWallet balance.';
+            cxaOpenReview();
+        }
+        function cxcPaint(r) {
+            const title = r.phase === 'done' ? (r.code ? 'Your cash out code' : 'Done') : r.phase === 'failed' ? 'Not completed' : r.phase === 'review' ? 'Checking' : 'Processing';
+            let h = '<b>' + escapeHtml(title) + '</b><br>' + escapeHtml(r.amount + ' ' + r.asset) + '<br>' + escapeHtml(r.message || '');
+            if (r.phase === 'done' && r.code) {
+                h += '<div style="font-size:36px;font-weight:800;letter-spacing:8px;text-align:center;margin:14px 0 6px;">' + escapeHtml(r.code) + '</div>'
+                    + '<div style="text-align:center;">Cash: <b>' + escapeHtml(plMoney(r.cashMinor)) + '</b>. Show this code to a DeenWallet agent.</div>';
+            }
+            plEl('cxa-res-box').innerHTML = h;
+        }
+        function cxcWatch(id) {
+            cxaWatchStop();
+            cxaWatchId = id;
+            let tries = 0;
+            const tick = async () => {
+                if (cxaWatchId !== id || !plEl('screen-cryptoacct').classList.contains('active') || plEl('cxa-res').classList.contains('hidden')) return;
+                tries++;
+                try {
+                    const o = await apiRequest('/api/crypto/accounts/cashout/' + encodeURIComponent(id));
+                    if (cxaWatchId !== id) return;
+                    cxcPaint(o);
+                    if (o.phase !== 'processing') { cxaRefresh(); return; }
+                } catch (_) { /* keep watching */ }
+                if (tries < 100) cxaWatchT = setTimeout(tick, 3000);
+            };
+            cxaWatchT = setTimeout(tick, 2500);
+        }
         function cxaResult(r) {
+            if (r && r.cashMinor !== undefined) {   // a crypto cash out
+                cxaPanel('res');
+                cxcPaint(r);
+                cxaRefresh();
+                if (r.phase === 'processing') cxcWatch(r.id);
+                return;
+            }
             cxaPanel('res');
             const title = r.phase === 'done' ? 'Sent' : r.phase === 'failed' ? 'Not completed' : 'Processing';
             plEl('cxa-res-box').innerHTML = '<b>' + escapeHtml(title) + '</b><br>' + escapeHtml(r.amount + ' ' + r.asset) + '<br>' + escapeHtml(r.message || '');
@@ -13843,7 +13960,7 @@
                 const h = a.history || [];
                 plEl('cxa-hist').innerHTML = h.length ? h.map((x) => {
                     const out = x.credit === undefined ? x.kind !== 'DEPOSIT' : !x.credit;
-                    const label = x.kind === 'SEND' ? 'Sent' + (x.to ? ' to ' + cxaShort(x.to) : '') : x.kind === 'WITHDRAW' ? 'Withdrawal to mobile money'
+                    const label = x.kind === 'SEND' ? 'Sent' + (x.to ? ' to ' + cxaShort(x.to) : '') : x.kind === 'WITHDRAW' ? 'Withdrawal to mobile money' : x.kind === 'CASHOUT' ? 'Cash out at an agent'
                         : x.kind === 'SEND_FEE' || x.kind === 'WITHDRAW_FEE' ? (x.credit ? 'Fee given back' : 'Fee')
                         : x.kind === 'DEPOSIT_FEE' ? (x.credit ? 'Deposit fee given back' : 'Deposit fee') : 'Deposit';
                     const st = x.status === 'FAILED' ? ' · Failed' : (x.status === 'PENDING' || x.status === 'REVIEW') ? ' · Processing' : '';
@@ -13853,6 +13970,7 @@
                     : '<div class="pl-empty"><b>No activity yet</b>Deposit ' + escapeHtml(a.asset) + ' with your address above. Deposits, sends and withdrawals show here.</div>';
                 if (!plEl('cxa-send').classList.contains('hidden')) cxaNets('send');
                 if (!plEl('cxa-wd').classList.contains('hidden') && cxaWdCfg) cxaNets('withdraw');
+                if (!plEl('cxa-co').classList.contains('hidden') && cxcCfg && cxcCfg.enabled) cxcNets();
             } catch (e) {
                 if (!plAuthFail(e)) { plEl('cxa-sub').textContent = (e && e.message) || 'Could not load this account.'; }
             }
@@ -13934,7 +14052,22 @@
         plEl('cxa-scan-pick').addEventListener('click', () => plEl('cxa-scan-file').click());
         plEl('cxa-scan-file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; cxaScanPhoto(f); });
         plEl('cxa-rev-go').addEventListener('click', cxaConfirm);
-        plEl('cxa-rev-back').addEventListener('click', () => cxaPanel(cxaDraft && cxaDraft.mode === 'withdraw' ? 'wd' : 'send'));
+        plEl('cxa-rev-back').addEventListener('click', () => cxaPanel(cxaDraft && cxaDraft.mode === 'withdraw' ? 'wd' : cxaDraft && cxaDraft.mode === 'cashout' ? 'co' : 'send'));
+        plEl('cxc-next').addEventListener('click', cxcReview);
+        plEl('cxc-amt').addEventListener('input', cxcQuote);
+        plEl('cxc-nets').addEventListener('click', (e) => {
+            const b = e.target.closest('button[data-v]');
+            if (!b || b.disabled) return;
+            cxcChain = b.getAttribute('data-v');
+            cxcNets();
+        });
+        plEl('cxc-max').addEventListener('click', () => {
+            const c = ((cxaShown && cxaShown.chains) || []).find((x) => x.id === cxcChain);
+            const bal = c ? parseFloat(c.balance) || 0 : 0;
+            const cap = cxcCfg ? parseFloat(cxcCfg.maxUsd) || bal : bal;
+            plEl('cxc-amt').value = String(Math.floor(Math.min(bal, cap) * 1e6) / 1e6);
+            cxcQuote();
+        });
         plEl('cxa-res-done').addEventListener('click', () => { cxaWatchStop(); cxaTab('deposit'); });
         plEl('cxa-list').addEventListener('click', (e) => {
             const b = e.target.closest('button[data-v]');

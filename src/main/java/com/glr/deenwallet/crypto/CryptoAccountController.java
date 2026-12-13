@@ -20,10 +20,32 @@ public class CryptoAccountController {
 
     private final CryptoAccountService accounts;
     private final CryptoAccountTransferService transfers;
+    private final CryptoCashOutService cashOut;
 
-    public CryptoAccountController(CryptoAccountService accounts, CryptoAccountTransferService transfers) {
+    public CryptoAccountController(CryptoAccountService accounts, CryptoAccountTransferService transfers, CryptoCashOutService cashOut) {
         this.accounts = accounts;
         this.transfers = transfers;
+        this.cashOut = cashOut;
+    }
+
+    @GetMapping("/cashout/config")
+    public ResponseEntity<Map<String, Object>> cashOutConfig() {
+        return ResponseEntity.ok(cashOut.config(me()));
+    }
+
+    @GetMapping("/cashout/quote")
+    public ResponseEntity<Map<String, Object>> cashOutQuote(@RequestParam("amount") String amount) {
+        return ResponseEntity.ok(cashOut.quoteView(me(), amount));
+    }
+
+    @GetMapping("/cashout/{id}")
+    public ResponseEntity<Map<String, Object>> cashOutStatus(@PathVariable UUID id) {
+        return ResponseEntity.ok(cashOut.viewById(me(), id));
+    }
+
+    @PostMapping("/{asset}/cashout")
+    public ResponseEntity<Map<String, Object>> cashOutStart(@PathVariable String asset, @RequestBody CryptoCashOutService.StartRequest body) {
+        return ResponseEntity.ok(cashOut.start(me(), asset, body));
     }
 
     @GetMapping

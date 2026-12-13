@@ -186,6 +186,21 @@ public class CryptoAccountTransferService {
         return transferOut(userId, entryId, p, addr, exact, withdrawalId);
     }
 
+    // ---------- crypto cash out ----------
+
+    /**
+     * Holds the coin and sends it to the DeenWallet treasury wallet. No fee is taken here (the conversion fee is in the rate) and the customer is not told
+     * "you sent": CryptoCashOutService reads the ledger row and carries on from there.
+     */
+    public void cashOutSend(UUID userId, String assetId, String chain, BigDecimal amount, UUID requestId, String treasury, String pin) {
+        Plan p = plan(userId, assetId, chain, amount, requestId.toString(), null);
+        if (existing(userId, p.requestId()) != null) return;
+        auth.verifyPin(userId, pin);
+        final UUID entryId = hold(userId, p, "CASHOUT", treasury);
+        if (entryId == null) return;
+        transferOut(userId, entryId, p, treasury, p.amount(), null, false);
+    }
+
     // ---------- shared steps ----------
 
     /** Checks everything that does not need the PIN: the service is on, the customer may use it, the coin, the network, the amount and the request id. */
@@ -210,7 +225,7 @@ public class CryptoAccountTransferService {
         Object[] w = accounts.walletRow(userId, chain);
         if (w == null) throw new IllegalArgumentException("You have no " + CryptoAccountService.chainLabel(chain) + " balance. Choose a network where you have " + asset + ".");
         long micro = amount.movePointRight(6).longValueExact();
-        return new Plan(asset, chain, amount, micro, requestId, UUID.fromString(String.valueOf(w[0])), String.valueOf(w[1]), String.valueOf(w[2]), CryptoAccountService.feeMicro(feeKey, micro));
+        return new Plan(asset, chain, amount, micro, requestId, UUID.fromString(String.valueOf(w[0])), String.valueOf(w[1]), String.valueOf(w[2]), feeKey == null ? 0L : CryptoAccountService.feeMicro(feeKey, micro));
     }
 
     /**
@@ -225,7 +240,7 @@ public class CryptoAccountTransferService {
             long balance = count("SELECT COALESCE(SUM(amount_micro), 0) FROM crypto_account_entries WHERE wallet_id = :w AND asset = :a AND status <> 'FAILED'",
                     "w", p.walletId(), "a", p.asset());
             if (balance < p.micro() + p.feeMicro()) return "BALANCE";   // the amount plus the DeenWallet fee (usual value 0)
-            long day = count("SELECT COALESCE(SUM(-amount_micro), 0) FROM crypto_account_entries WHERE user_id = :u AND kind IN ('SEND', 'WITHDRAW') "
+            long day = count("SELECT COALESCE(SUM(-amount_micro), 0) FROM crypto_account_entries WHERE user_id = :u AND kind IN ('SEND', 'WITHDRAW', 'CASHOUT') "
                     + "AND status <> 'FAILED' AND created_at > now() - interval '24 hours'", "u", userId, null, null);
             if (day + p.micro() > maxDay().movePointRight(6).longValueExact()) return "DAY";
             em.createNativeQuery("INSERT INTO crypto_account_entries (id, user_id, wallet_id, asset, kind, amount_micro, provider_tx_id, to_address, request_id, status) "
@@ -253,12 +268,16 @@ public class CryptoAccountTransferService {
 
     /** Sends the held amount from the customer's wallet and records the outcome. */
     private Map<String, Object> transferOut(UUID userId, UUID entryId, Plan p, String to, BigDecimal amount, UUID withdrawalId) {
+        return transferOut(userId, entryId, p, to, amount, withdrawalId, true);
+    }
+
+    private Map<String, Object> transferOut(UUID userId, UUID entryId, Plan p, String to, BigDecimal amount, UUID withdrawalId, boolean notify) {
         try {
             HoneyCoinClient.WalletTransfer t = honey.transfer(p.providerWalletId(), to, amount, p.asset(), p.chain());
             tx.executeWithoutResult(st -> em.createNativeQuery("UPDATE crypto_account_entries SET status = 'SENT', provider_ref = CAST(:r AS text), chain_tx_hash = CAST(:h AS text), updated_at = now() "
                             + "WHERE id = :i AND status IN ('PENDING', 'REVIEW')")
                     .setParameter("r", clip(t.transactionId(), 120)).setParameter("h", clip(t.hash(), 140)).setParameter("i", entryId).executeUpdate());
-            if (withdrawalId == null) {
+            if (withdrawalId == null && notify) {
                 tell(userId, "CRYPTO_SENT", "Crypto sent", "You sent " + CryptoAccountService.fmt(p.micro()) + " " + p.asset() + " to " + shortAddress(to) + ".", clip(t.transactionId(), 24));
             }
         } catch (HoneyCoinClient.HoneyCoinException e) {
@@ -385,7 +404,7 @@ public class CryptoAccountTransferService {
         try {
             // The server stopped between holding the money and sending (or lost the answer): the transfer may or may not have gone out.
             List<Object> stuck = em.createNativeQuery("SELECT CAST(id AS text) FROM crypto_account_entries "
-                    + "WHERE status = 'PENDING' AND kind IN ('SEND', 'WITHDRAW') AND created_at < now() - interval '3 minutes' ORDER BY created_at LIMIT 50").getResultList();
+                    + "WHERE status = 'PENDING' AND kind IN ('SEND', 'WITHDRAW', 'CASHOUT') AND created_at < now() - interval '3 minutes' ORDER BY created_at LIMIT 50").getResultList();
             for (Object id : stuck) {
                 Integer moved = tx.execute(st -> em.createNativeQuery("UPDATE crypto_account_entries SET status = 'REVIEW', updated_at = now() WHERE id = :i AND status = 'PENDING'")
                         .setParameter("i", UUID.fromString(String.valueOf(id))).executeUpdate());

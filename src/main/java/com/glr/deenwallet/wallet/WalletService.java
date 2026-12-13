@@ -244,6 +244,21 @@ public class WalletService {
         return scalar(NON_AGENT_HELD_SQL) + Math.max(0L, scalar(AGENT_OWED_SQL) - agentsFree);
     }
 
+    /** Free leones in the MAIN account: its balance minus what is held for admin wallets and agents and what is already on its way out. Null when it cannot be read. */
+    public Long mainFreeMinor() {
+        try {
+            long monime = monimeApi.availableBalance(true);
+            long agentsFree = 0L;
+            if (monimeApi.agentConfigured()) {
+                agentsFree = Math.max(0L, monimeApi.agentAvailableBalance(true) - scalar(AGENTS_PENDING_SQL));
+            }
+            return Math.max(0L, monime - heldInMain(agentsFree) - scalar(MAIN_PENDING_SQL));
+        } catch (RuntimeException e) {
+            log.warn("Could not read the free money in the main account: {}", e.toString());
+            return null;
+        }
+    }
+
     private long heldInMainTx(long agentsFree) {
         return scalarTx(NON_AGENT_HELD_SQL) + Math.max(0L, scalarTx(AGENT_OWED_SQL) - agentsFree);
     }

@@ -39,6 +39,8 @@ public class WalletSweepService {
     public static final String MAIN = "MAIN";
     public static final String WAEC = "WAEC";
     private static final String CUR = "SLE";
+    /** A fee move may be at most this many minor units (5 = SLE 0.05) above what is really spare; the cents come from provider rounding. */
+    private static final long ROUNDING_TOLERANCE_MINOR = 5L;
 
     private static final ExecutorService POOL = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "wallet-sweep");
@@ -150,7 +152,7 @@ public class WalletSweepService {
         final String main = clean(props.defaultFinancialAccountId());
         final String waec = clean(props.waecFinancialAccountId());
         final String dst = WAEC.equals(r[1]) ? waec : main;   // WAEC money only ever goes to the WAEC account
-        final long amount = ((Number) r[2]).longValue();
+        long amount = ((Number) r[2]).longValue();
         final String ref = String.valueOf(r[5]);
         if (src.isEmpty() || dst.isEmpty()) {
             log.warn("Wallet sweep {} waits: an account is not set up on the server", ref);
@@ -174,12 +176,27 @@ public class WalletSweepService {
             return;
         }
         Number owed = (Number) em.createNativeQuery("SELECT COALESCE(SUM(balance_minor), 0) FROM customer_wallets").getSingleResult();
+        // The provider rounds each of its charges on its own, so over many movements a fee can end up a few cents above what is really spare.
+        // Customers' money is never touched: the move is sent for what is truly spare (and only when it is at most a few cents short);
+        // the difference is written in short_minor. Anything bigger waits and is reported.
+        final long spare = balance - owed.longValue();
+        if (spare > 0 && spare < amount && amount - spare <= ROUNDING_TOLERANCE_MINOR) {
+            final long gap = amount - spare;
+            final long reduced = spare;
+            Integer changed = tx.execute(st -> em.createNativeQuery("UPDATE wallet_sweeps SET amount_minor = :a, short_minor = :g, updated_at = now() "
+                            + "WHERE id = :id AND status = 'PENDING' AND monime_transfer_id IS NULL")
+                    .setParameter("a", reduced).setParameter("g", gap).setParameter("id", id).executeUpdate());
+            if (changed != null && changed > 0) {
+                log.info("Wallet sweep {}: sent for {} instead of {} (provider rounding, {} short)", ref, reduced, amount, gap);
+                amount = reduced;
+            }
+        }
         if (balance - amount < owed.longValue()) {
             int tries = ((Number) r[4]).intValue();
             tx.executeWithoutResult(st -> em.createNativeQuery("UPDATE wallet_sweeps SET attempts = attempts + 1, updated_at = now() WHERE id = :id")
                     .setParameter("id", id).executeUpdate());
             if (tries >= 20) {
-                safety.alertOnce("sweep-guard:" + java.time.LocalDate.now(), "WALLET_SWEEP_WAITING", "Wallet fees are waiting",
+                safety.alertDaily("sweep-guard", "WALLET_SWEEP_WAITING", "Wallet fees are waiting",
                         "Fees cannot be moved to the main account because the DeenWallet account would then hold less than the customers' balances. "
                                 + "The wallet account holds SLE " + java.math.BigDecimal.valueOf(balance, 2).toPlainString()
                                 + " and customers are owed SLE " + java.math.BigDecimal.valueOf(owed.longValue(), 2).toPlainString()
