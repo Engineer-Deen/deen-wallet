@@ -71,11 +71,6 @@ public class KycLimitService {
         return isVerified(userId) ? maxBalanceVerifiedMinor : maxBalanceBasicMinor;
     }
 
-    /** The general daily limit that applies to this customer. */
-    public long dailyLimitMinor(UUID userId) {
-        return limitFor(isVerified(userId));
-    }
-
     /** True when adding addMinor to a balance of currentMinor stays within the most this customer's balance may hold. */
     public boolean hasRoom(UUID userId, long currentMinor, long addMinor) {
         return currentMinor + addMinor <= maxBalanceMinor(userId);

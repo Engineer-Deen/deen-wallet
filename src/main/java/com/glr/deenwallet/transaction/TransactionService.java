@@ -1518,7 +1518,6 @@ public class TransactionService {
             }
             log.error("Monime rejected payout for transaction {}: status={} body={}",
                     job.transactionCode(), status, e.getResponseBodyAsString());
-            BankTransferService.learnPayoutBanks(e.getResponseBodyAsString());
             return new PayoutOutcome(null, "The recipient payout was rejected by the payment provider.");
         }
     }
@@ -1572,7 +1571,6 @@ public class TransactionService {
             }
             log.error("Monime rejected payout for transaction {}: status={} body={}",
                     transaction.getTransactionCode(), status, e.getResponseBodyAsString());
-            BankTransferService.learnPayoutBanks(e.getResponseBodyAsString());
             moveToPayoutFailed(transaction, "The recipient payout was rejected by the payment provider.");
             return;
         }

@@ -4534,7 +4534,6 @@
                 </div>
                 <div class="wl-balance" id="wl-balance">SLE 0.00</div>
                 <div class="wl-note" id="wl-balance-note">Loading&hellip;</div>
-                <div class="wl-note" id="wl-limits"></div>
                 <button type="button" class="wl-add-btn hidden" id="wl-add-btn">+ Add money</button>
             </div>
             </div>
@@ -5920,15 +5919,14 @@
                 paintEye();
                 const btn = $('wl-add-btn');
                 const note = $('wl-balance-note');
-                $('wl-limits').textContent = cfg.maxBalanceMinor
-                    ? 'Daily limit ' + money(cfg.dailyLimitMinor) + ' \u00B7 Most your balance can hold ' + money(cfg.maxBalanceMinor) + (cfg.kycVerified ? '' : ' \u00B7 Verify your KYC to raise these') : '';
                 if (!cfg.enabled) {
                     hide(btn);
                     note.textContent = 'Adding money is not available right now. Please try again later.';
                 } else {
                     show(btn);
-                    note.textContent = cfg.firstTopupDone ? 'Your DeenWallet balance.' : 'Add money by card, bank or mobile money to start using your wallet.';
+                    note.textContent = '';
                 }
+                note.classList.toggle('hidden', cfg.enabled);   // the note is only for "adding money is not available"
                 const ready = !!(cfg.canSpend && cfg.firstTopupDone);
                 $('wl-services').classList.remove('hidden');   // the service boxes are always shown
                 $('wl-services-hint').classList.toggle('hidden', ready);

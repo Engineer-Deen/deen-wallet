@@ -228,45 +228,13 @@ public class BankTransferService {
         return providerId.trim();
     }
 
-    /**
-     * The banks Monime really accepts as a payout destination. Its bank list can say canPayTo for banks that the payout step then
-     * refuses ("providerId: value must be one of ..."), so a transfer to them would fail after the customer had paid.
-     * Nothing is fixed in advance: every bank Monime lists as active and canPayTo is offered (so a bank Monime adds, such as Zenith, appears
-     * by itself). When a refusal names the accepted banks, that list is used for the next 30 minutes and then forgotten, so banks Monime
-     * adds later come back without a restart.
-     */
-    private static volatile java.util.Set<String> payoutBanks = java.util.Set.of();
-    private static volatile long payoutBanksAt = 0L;
-    private static final long PAYOUT_BANKS_TTL_MS = 30L * 60L * 1000L;
-
-    private static final java.util.regex.Pattern ACCEPTED_BANKS =
-            java.util.regex.Pattern.compile("value must be one of ((?:\\\\?\"slb\\d+\\\\?\"(?:, )?)+)");
-
-    /** Reads Monime's refusal text; when it lists the accepted banks, remembers them so other banks are shown as unavailable. */
-    static void learnPayoutBanks(String monimeBody) {
-        if (monimeBody == null) return;
-        java.util.regex.Matcher m = ACCEPTED_BANKS.matcher(monimeBody);
-        if (!m.find()) return;
-        java.util.Set<String> found = new java.util.HashSet<>();
-        java.util.regex.Matcher id = java.util.regex.Pattern.compile("slb\\d+").matcher(m.group(1));
-        while (id.find()) found.add(id.group());
-        if (!found.isEmpty()) { payoutBanks = java.util.Set.copyOf(found); payoutBanksAt = System.currentTimeMillis(); }
-    }
-
-    /** A bank can receive transfers when Monime says it is active and canPayTo and its payout step accepts it. Name lookup support is not required. */
+    /** A bank can receive transfers when Monime says it is active and canPayTo. Name lookup support is not required. Whatever Monime lists is shown, so a bank it adds appears by itself. */
     private boolean canReceiveTransfers(BankResult bank) {
         return bank != null
-                && acceptedByPayout(bank.providerId())
                 && bank.status() != null && bank.status().active()
                 && bank.featureSet() != null
                 && bank.featureSet().payout() != null
                 && bank.featureSet().payout().canPayTo();
-    }
-
-    private static boolean acceptedByPayout(String providerId) {
-        java.util.Set<String> learned = payoutBanks;
-        if (learned.isEmpty() || System.currentTimeMillis() - payoutBanksAt > PAYOUT_BANKS_TTL_MS) return true;
-        return learned.contains(providerId);
     }
 
     /** True when Monime supports account name lookup for this bank. Only used for logging. */
