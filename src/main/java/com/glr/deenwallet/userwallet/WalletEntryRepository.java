@@ -30,6 +30,10 @@ public interface WalletEntryRepository extends JpaRepository<WalletEntry, UUID> 
 
     long countByUserIdAndKindAndStatusAndCreatedAtAfter(UUID userId, String kind, String status, Instant after);
 
+    /** Money in top-ups that were started but not paid yet (so several open top-ups cannot together pass the balance maximum). */
+    @Query("SELECT COALESCE(SUM(e.amountMinor), 0) FROM WalletEntry e WHERE e.userId = :u AND e.kind = :k AND e.status = :s AND e.createdAt > :after")
+    long sumByUserIdAndKindAndStatusAndCreatedAtAfter(@Param("u") UUID userId, @Param("k") String kind, @Param("s") String status, @Param("after") Instant after);
+
     /** Card and bank top-ups (any method but the given one) that have no checkout page attached yet. */
     long countByKindAndStatusAndMethodNotAndCheckoutSessionIdIsNull(String kind, String status, String method);
 

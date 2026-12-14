@@ -273,7 +273,7 @@ public class CryptoAccountTransferService {
 
     private Map<String, Object> transferOut(UUID userId, UUID entryId, Plan p, String to, BigDecimal amount, UUID withdrawalId, boolean notify) {
         try {
-            HoneyCoinClient.WalletTransfer t = honey.transfer(p.providerWalletId(), to, amount, p.asset(), p.chain());
+            HoneyCoinClient.WalletTransfer t = honey.transfer(p.providerWalletId(), to, amount, p.asset(), p.chain(), "dw-xfer-" + entryId);
             tx.executeWithoutResult(st -> em.createNativeQuery("UPDATE crypto_account_entries SET status = 'SENT', provider_ref = CAST(:r AS text), chain_tx_hash = CAST(:h AS text), updated_at = now() "
                             + "WHERE id = :i AND status IN ('PENDING', 'REVIEW')")
                     .setParameter("r", clip(t.transactionId(), 120)).setParameter("h", clip(t.hash(), 140)).setParameter("i", entryId).executeUpdate());

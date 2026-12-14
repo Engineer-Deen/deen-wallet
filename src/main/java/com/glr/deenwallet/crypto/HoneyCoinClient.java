@@ -134,11 +134,16 @@ public class HoneyCoinClient {
      * (the provider refused it); timeouts, 5xx and unreadable answers leave the outcome unknown.
      */
     private JsonNode call(HttpMethod method, String url, Object body, boolean authed) {
+        return call(method, url, body, authed, null);
+    }
+
+    private JsonNode call(HttpMethod method, String url, Object body, boolean authed, String idempotencyKey) {
         try {
             RestClient.RequestBodySpec spec = client().method(method).uri(URI.create(url))
                     .contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON);
             if (authed) spec = spec.header("Authorization", "Bearer " + token());
             else spec = spec.header("api-key", apiKey);
+            if (idempotencyKey != null) spec = spec.header("X-Idempotency-Key", idempotencyKey);   // 16-255 chars of A-Z a-z 0-9 _ -
             if (body != null) spec = spec.body(body);
             String raw = spec.retrieve().body(String.class);
             return raw == null || raw.isBlank() ? mapper.createObjectNode() : mapper.readTree(raw);
@@ -168,11 +173,15 @@ public class HoneyCoinClient {
 
     /** Authenticated call that signs in again once if the token was refused. */
     private JsonNode authed(HttpMethod method, String url, Object body) {
+        return authed(method, url, body, null);
+    }
+
+    private JsonNode authed(HttpMethod method, String url, Object body, String idempotencyKey) {
         try {
-            return call(method, url, body, true);
+            return call(method, url, body, true, idempotencyKey);
         } catch (HoneyCoinException e) {
             if (e.status() != 401) throw e;
-            return call(method, url, body, true);
+            return call(method, url, body, true, idempotencyKey);
         }
     }
 
@@ -320,9 +329,10 @@ public class HoneyCoinClient {
     /** Indicative rate between leones and a stablecoin, or null when unavailable. Never used to move money. */
     public Double fxRate(String asset) {
         try {
-            JsonNode r = authed(HttpMethod.GET, b2b() + "/fx/rate?from=SLE&to=" + URLEncoder.encode(asset, StandardCharsets.UTF_8), null);
+            // HoneyCoin's current rate call (GET /b2b/utilities/rates). It takes 3-letter codes, so USDT and USDC are priced as 1 USD.
+            JsonNode r = authed(HttpMethod.GET, trim(apiBase) + "/b2b/utilities/rates?from=USD&to=SLE", null);
             JsonNode d = r.has("data") ? r.get("data") : r;
-            for (String k : new String[]{"rate", "exchangeRate", "price"}) {
+            for (String k : new String[]{"conversionRate", "rate", "exchangeRate", "price"}) {
                 JsonNode n = d.get(k);
                 if (n != null && n.isNumber() && n.asDouble() > 0) return n.asDouble();
                 if (n != null && n.isTextual()) {
@@ -401,14 +411,14 @@ public class HoneyCoinClient {
      * Sends a token from a customer wallet to an address. A refusal is "definite" (nothing was sent); a timeout or an answer we cannot read
      * is not, because the transfer may have gone out.
      */
-    public WalletTransfer transfer(String walletId, String to, java.math.BigDecimal amount, String token, String chain) {
+    public WalletTransfer transfer(String walletId, String to, java.math.BigDecimal amount, String token, String chain, String idempotencyKey) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("walletId", walletId);
         body.put("to", to);
         body.put("amount", amount);
         body.put("token", token);
         body.put("chain", chain);
-        JsonNode r = authed(HttpMethod.POST, wallets() + "/transactions/transfer", body);
+        JsonNode r = authed(HttpMethod.POST, wallets() + "/transactions/transfer", body, idempotencyKey);
         JsonNode d = r.has("data") ? r.get("data") : r;
         String id = firstText(d, "transactionId", "id");
         String hash = firstText(d, "transactionHash", "txHash", "hash");

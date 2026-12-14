@@ -50,6 +50,10 @@ public class AbroadRates {
     @Value("${ABROAD_RATE_URL:https://open.er-api.com/v6/latest/USD}")
     private String feedUrl;
 
+    /** Optional AllRatesToday key (env ALLRATES_API_KEY). When set, its live rates are used first; the free feed above fills any gap. */
+    @Value("${ALLRATES_API_KEY:}")
+    private String allRatesKey;
+
     private volatile String lastError = null;
     private volatile Instant lastAttempt = null;
 
@@ -143,15 +147,32 @@ public class AbroadRates {
     public synchronized int refresh() {
         lastAttempt = Instant.now();
         try {
-            HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NORMAL).build();
-            HttpResponse<String> res = http.send(HttpRequest.newBuilder(URI.create(feedUrl)).timeout(Duration.ofSeconds(12)).GET().build(),
-                    HttpResponse.BodyHandlers.ofString());
-            if (res.statusCode() != 200) throw new IllegalStateException("The rate feed answered HTTP " + res.statusCode());
-            JsonNode root = mapper.readTree(res.body());
-            JsonNode rates = root.has("rates") ? root.get("rates") : root.path("conversion_rates");
-            BigDecimal sle = unit(rates, "SLE");
+            // Units of each currency per 1 USD. The free feed gives the base; AllRatesToday (when a key is set) replaces what it has.
+            java.util.Map<String, BigDecimal> perUsdMap = new java.util.HashMap<>();
+            Set<String> ask = new HashSet<>();
+            for (AbroadCatalog.Option o : catalog.options()) ask.add(o.currency());
+            for (AbroadRate r : repo.findAll()) ask.add(r.getCurrency());
+            ask.add("SLE");
+            ask.remove("USD");
+            String used = "";
+            try {
+                readOpenFeed(perUsdMap);
+                used = "free feed";
+            } catch (Exception e) {
+                log.warn("The free rate feed could not be read: {}", e.toString());
+            }
+            if (allRatesKey != null && !allRatesKey.isBlank()) {
+                try {
+                    int n = readAllRates(perUsdMap, ask);
+                    if (n > 0) used = "AllRatesToday" + (used.isEmpty() ? "" : " + free feed");
+                } catch (Exception e) {
+                    log.warn("AllRatesToday could not be read, using the free feed: {}", e.toString());
+                }
+            }
+            if (perUsdMap.isEmpty()) throw new IllegalStateException("No rate feed could be read");
+            BigDecimal sle = perUsdMap.get("SLE");
             if (sle == null) {
-                BigDecimal sll = unit(rates, "SLL");
+                BigDecimal sll = perUsdMap.get("SLL");
                 if (sll != null) sle = sll.divide(BigDecimal.valueOf(1000), 8, RoundingMode.HALF_UP);   // 1 SLE = 1000 old leones
             }
             if (sle == null) throw new IllegalStateException("The rate feed has no Sierra Leone rate");
@@ -162,7 +183,7 @@ public class AbroadRates {
             Instant now = Instant.now();
             int updated = 0;
             for (String cur : wanted) {
-                BigDecimal perUsd = "USD".equals(cur) ? BigDecimal.ONE : unit(rates, cur);
+                BigDecimal perUsd = "USD".equals(cur) ? BigDecimal.ONE : perUsdMap.get(cur);
                 if (perUsd == null) continue;
                 BigDecimal market = sle.divide(perUsd, 8, RoundingMode.HALF_UP);
                 if (market.signum() <= 0) continue;
@@ -178,13 +199,63 @@ public class AbroadRates {
                 updated++;
             }
             lastError = null;
-            log.info("Receive from Abroad rates refreshed: {} currencies", updated);
+            log.info("Receive from Abroad rates refreshed: {} currencies (from {})", updated, used);
             return updated;
         } catch (Exception e) {
             lastError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             log.warn("Could not refresh the Receive from Abroad rates: {}", e.toString());
             return 0;
         }
+    }
+
+    /** The free USD-based feed: fills the map with units of each currency per 1 USD. */
+    private void readOpenFeed(java.util.Map<String, BigDecimal> out) throws Exception {
+        HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NORMAL).build();
+        HttpResponse<String> res = http.send(HttpRequest.newBuilder(URI.create(feedUrl)).timeout(Duration.ofSeconds(12)).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        if (res.statusCode() != 200) throw new IllegalStateException("The rate feed answered HTTP " + res.statusCode());
+        JsonNode root = mapper.readTree(res.body());
+        JsonNode rates = root.has("rates") ? root.get("rates") : root.path("conversion_rates");
+        java.util.Iterator<String> names = rates.fieldNames();
+        while (names.hasNext()) {
+            String code = names.next();
+            BigDecimal v = unit(rates, code);
+            if (v != null) out.put(code, v);
+        }
+    }
+
+    /**
+     * AllRatesToday: one request (one call of the monthly quota) for every currency needed. Its value replaces the free feed's, unless the two differ
+     * by more than 25 percent, which is treated as a bad reading and skipped. Returns how many currencies were taken from it.
+     */
+    private int readAllRates(java.util.Map<String, BigDecimal> out, Set<String> codes) throws Exception {
+        if (codes.isEmpty()) return 0;
+        String url = "https://allratestoday.com/api/v1/rates?source=USD&target=" + String.join(",", new java.util.TreeSet<>(codes));
+        HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+        HttpResponse<String> res = http.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(12))
+                .header("Authorization", "Bearer " + allRatesKey.trim()).header("Accept", "application/json").GET().build(), HttpResponse.BodyHandlers.ofString());
+        if (res.statusCode() != 200) throw new IllegalStateException("AllRatesToday answered HTTP " + res.statusCode());
+        JsonNode arr = mapper.readTree(res.body());
+        if (!arr.isArray()) throw new IllegalStateException("AllRatesToday gave an unexpected answer");
+        int taken = 0;
+        for (JsonNode n : arr) {
+            String target = n.path("target").asText("");
+            JsonNode rate = n.path("rate");
+            if (target.isEmpty() || !rate.isNumber()) continue;
+            BigDecimal v = rate.decimalValue();
+            if (v.signum() <= 0) continue;
+            BigDecimal old = out.get(target);
+            if (old != null && old.signum() > 0) {
+                BigDecimal ratio = v.divide(old, 6, RoundingMode.HALF_UP);
+                if (ratio.compareTo(new BigDecimal("0.75")) < 0 || ratio.compareTo(new BigDecimal("1.25")) > 0) {
+                    log.warn("AllRatesToday {} differs by more than 25% from the free feed; skipped", target);
+                    continue;
+                }
+            }
+            out.put(target, v);
+            taken++;
+        }
+        return taken;
     }
 
     private static BigDecimal unit(JsonNode rates, String code) {

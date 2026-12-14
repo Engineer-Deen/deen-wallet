@@ -2,7 +2,6 @@ package com.glr.deenwallet.userwallet;
 
 import com.glr.deenwallet.email.EmailService;
 import com.glr.deenwallet.kyc.KycLimitService;
-import com.glr.deenwallet.kyc.KycRequiredException;
 import com.glr.deenwallet.monime.CheckoutSessionResult;
 import com.glr.deenwallet.monime.CreateCheckoutSessionRequest;
 import com.glr.deenwallet.monime.CreatePaymentCodeRequest;
@@ -79,7 +78,8 @@ public class UserWalletService {
                             String reference, Instant createdAt, Instant completedAt, String note) { }
 
     public record Summary(boolean enabled, long balanceMinor, boolean firstTopupDone, long minTopupMinor, long maxTopupMinor,
-                          java.math.BigDecimal topupFeePercent, boolean kycVerified, List<EntryView> entries, boolean canSpend) { }
+                          java.math.BigDecimal topupFeePercent, boolean kycVerified, List<EntryView> entries, boolean canSpend,
+                          long maxBalanceMinor, long dailyLimitMinor) { }
 
     /** redirectUrl is the hosted page (card, bank); ussdCode is the code to dial (mobile money). Only one of them is set. */
     public record Started(EntryView entry, String redirectUrl, String ussdCode) { }
@@ -166,6 +166,15 @@ public class UserWalletService {
         return true;
     }
 
+    /** For an agent or admin paying money into a customer's balance: refuses when it would take the balance above its maximum. */
+    public void requireRoomToReceive(UUID userId, long addMinor) {
+        long balance = wallets.findById(userId).map(UserWallet::getBalanceMinor).orElse(0L);
+        if (!kyc.hasRoom(userId, balance, addMinor)) {
+            throw new IllegalArgumentException("This customer's DeenWallet cannot hold that much. It would go above the most the account can hold (SLE "
+                    + BigDecimal.valueOf(kyc.maxBalanceMinor(userId), 2).toPlainString() + ").");
+        }
+    }
+
     public boolean canSpend() {
         return !walletAccount().isEmpty();
     }
@@ -187,7 +196,7 @@ public class UserWalletService {
                 .map(UserWalletService::view).toList();
         return new Summary(enabled(), w == null ? 0L : w.getBalanceMinor(), w != null && w.getFirstTopupAt() != null,
                 minSle * 100L, 0L, com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.TRANSFER_COLLECT), kyc.isVerified(userId), recent,
-                w != null && w.getFirstTopupAt() != null && canSpend());
+                w != null && w.getFirstTopupAt() != null && canSpend(), kyc.maxBalanceMinor(userId), kyc.dailyLimitMinor(userId));
     }
 
     // Add money
@@ -206,13 +215,13 @@ public class UserWalletService {
 
         String m = method == null ? "" : method.trim().toUpperCase(Locale.ROOT);
         if (!m.equals("CARD") && !m.equals("BANK") && !m.equals("MOMO")) throw new IllegalArgumentException("Choose card, bank or mobile money.");
-        if (!kyc.isVerified(userId)) {
-            throw new KycRequiredException("Adding money is only available after you complete your KYC identity verification. Please verify your identity first.");
-        }
 
         long minor = toMinor(amount);
         if (minor < minSle * 100L) throw new IllegalArgumentException("The smallest amount you can add is SLE " + minSle + ".");
-        kyc.enforceGeneral(userId, minor);   // the customer's KYC daily limit is the only limit
+        kyc.enforceGeneral(userId, minor);   // the daily limit for this customer (not verified or verified)
+        long held = wallets.findById(userId).map(UserWallet::getBalanceMinor).orElse(0L)
+                + entries.sumByUserIdAndKindAndStatusAndCreatedAtAfter(userId, TOPUP, PENDING, Instant.now().minus(30, ChronoUnit.MINUTES));
+        kyc.enforceBalance(userId, held, minor);   // and the most the balance may hold
         long fee = topupFee(minor);
 
         long open = entries.countByUserIdAndKindAndStatusAndCreatedAtAfter(userId, TOPUP, PENDING, Instant.now().minus(30, ChronoUnit.MINUTES));
@@ -661,6 +670,9 @@ public class UserWalletService {
         Long balance = tx.execute(s -> {
             wallets.ensure(senderId);
             wallets.ensure(rid);
+            if (!kyc.hasRoom(rid, wallets.findById(rid).map(UserWallet::getBalanceMinor).orElse(0L), minor)) {
+                throw new IllegalArgumentException("This person's DeenWallet cannot receive that amount right now.");
+            }
             if (senderId.compareTo(rid) < 0) {
                 if (wallets.debit(senderId, minor) != 1) throw new IllegalArgumentException(low);
                 wallets.credit(rid, minor);

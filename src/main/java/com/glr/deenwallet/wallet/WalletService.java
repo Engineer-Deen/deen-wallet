@@ -954,6 +954,7 @@ public class WalletService {
             throw new IllegalStateException("Sending to customers is not set up on the server yet.");
         }
         final User customer = customerWallet.findCustomerByNumber(to);
+        customerWallet.requireRoomToReceive(customer.getId(), minor);
         String n = note == null ? "" : note.replaceAll("[\\p{Cntrl}<>]", " ").trim();
         if (n.length() > 150) n = n.substring(0, 150);
         final String cleanNote = n;
@@ -1068,6 +1069,7 @@ public class WalletService {
         if (customer.getId().equals(me.getId())) throw new IllegalArgumentException("You cannot cash in to your own account.");
         final CashInQuote q = quoteCashIn(minor);
         if (q.customerGetsMinor() < MIN_MINOR) throw new IllegalArgumentException("This amount is too small after the fee.");
+        customerWallet.requireRoomToReceive(customer.getId(), q.customerGetsMinor());
         @SuppressWarnings("unchecked")
         List<Object> shopRows = em.createNativeQuery("SELECT shop_name FROM agent_profiles WHERE user_id = :u").setParameter("u", me.getId()).getResultList();
         String shopName = shopRows.isEmpty() ? "" : String.valueOf(shopRows.get(0)).replaceAll("[\\p{Cntrl}<>]", " ").trim();

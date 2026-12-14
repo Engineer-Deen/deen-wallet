@@ -4534,6 +4534,7 @@
                 </div>
                 <div class="wl-balance" id="wl-balance">SLE 0.00</div>
                 <div class="wl-note" id="wl-balance-note">Loading&hellip;</div>
+                <div class="wl-note" id="wl-limits"></div>
                 <button type="button" class="wl-add-btn hidden" id="wl-add-btn">+ Add money</button>
             </div>
             </div>
@@ -5919,6 +5920,8 @@
                 paintEye();
                 const btn = $('wl-add-btn');
                 const note = $('wl-balance-note');
+                $('wl-limits').textContent = cfg.maxBalanceMinor
+                    ? 'Daily limit ' + money(cfg.dailyLimitMinor) + ' \u00B7 Most your balance can hold ' + money(cfg.maxBalanceMinor) + (cfg.kycVerified ? '' : ' \u00B7 Verify your KYC to raise these') : '';
                 if (!cfg.enabled) {
                     hide(btn);
                     note.textContent = 'Adding money is not available right now. Please try again later.';
@@ -5943,12 +5946,6 @@
                     const s = await apiRequest('/api/my-wallet');
                     if (seq !== loadSeq) return s;
                     cfg = s;
-                    if (!cfg.kycVerified) {
-                        // The wallet is only for customers whose KYC identity verification was approved.
-                        showGate('kyc');
-                        if (!silent) askKyc();
-                        return s;
-                    }
                     showGate(null);
                     render();
                     return s;
@@ -5962,11 +5959,7 @@
                 const g = $('wl-gate'), body = $('wl-body'), btn = $('wl-gate-btn');
                 if (!mode) { hide(g); show(body); show($('wl-top')); return; }
                 hide(body); hide($('wl-top')); show(g);
-                if (mode === 'kyc') {
-                    $('wl-gate-title').textContent = 'Verify your identity first';
-                    $('wl-gate-text').textContent = 'Your DeenWallet is only for users who have completed KYC identity verification. Verify your identity, then come back.';
-                    btn.textContent = 'Verify now';
-                } else if (mode === 'error') {
+                if (mode === 'error') {
                     $('wl-gate-title').textContent = 'Could not open your wallet';
                     $('wl-gate-text').textContent = msg || 'Please check your connection and try again.';
                     btn.textContent = 'Try again';
@@ -5977,22 +5970,14 @@
                 btn.classList.toggle('hidden', mode === 'loading');
                 btn.dataset.mode = mode;
             }
-            let kycAsking = false;
-            async function askKyc() {
-                if (kycAsking || !$('screen-wallet').classList.contains('active')) return;
-                kycAsking = true;
-                try {
-                    const go = await showConfirmModal('\uD83D\uDD12', 'KYC verification required',
-                        'Your DeenWallet is only for users who have completed KYC identity verification. Verify your identity first, then come back.',
-                        'Verify now', false);
-                    if (go) { openCustomerSubScreen('screen-kyc'); loadKycScreen(); }
-                    else if ($('screen-wallet').classList.contains('active')) { showPrimaryScreen('home'); }
-                } finally { kycAsking = false; }
+            // Sending and receiving money abroad are only for ID-verified customers: everyone else gets this pop-up.
+            async function walletKycPopup(what) {
+                const go = await showConfirmModal('\uD83D\uDD12', 'KYC verification required',
+                    what + ' is only for users who have completed KYC identity verification. Verify your identity first, then come back.',
+                    'Verify now', false);
+                if (go) { openCustomerSubScreen('screen-kyc'); loadKycScreen(); }
             }
-            $('wl-gate-btn').addEventListener('click', () => {
-                if ($('wl-gate-btn').dataset.mode === 'kyc') { openCustomerSubScreen('screen-kyc'); loadKycScreen(); }
-                else { showGate('loading'); load(false); }
-            });
+            $('wl-gate-btn').addEventListener('click', () => { showGate('loading'); load(false); });
             $('wl-eye').addEventListener('click', () => {
                 hideBal = !hideBal;
                 try { localStorage.setItem('dw_wallet_hide_balance', hideBal ? '1' : '0'); } catch (_) { /* ignore */ }
@@ -6069,13 +6054,6 @@
 
             $('wl-add-btn').addEventListener('click', async () => {
                 if (!cfg || !cfg.enabled) { showToast('Adding money is not available right now. Please try again later.'); return; }
-                if (!cfg.kycVerified) {
-                    const go = await showConfirmModal('\uD83D\uDD12', 'KYC verification required',
-                        'Adding money is only for users who have completed KYC identity verification. Verify your identity first, then come back.',
-                        'Verify now', false);
-                    if (go) { openCustomerSubScreen('screen-kyc'); loadKycScreen(); }
-                    return;
-                }
                 openAdd();
             });
             $('wl-m-card').addEventListener('click', () => setMethod('CARD'));
@@ -6309,7 +6287,6 @@
                     if (r.redirectUrl) openPage(r.redirectUrl);
                 } catch (e) {
                     if (authFail(e)) return;
-                    if (/KYC/i.test(e.message || '')) { leaveAdd(); if (cfg) cfg.kycVerified = false; showToast('Please verify your identity first.'); return; }
                     const box = $('wl-add-error');
                     box.textContent = e.message || 'Could not start the payment. Please try again.';
                     show(box);
@@ -6846,6 +6823,7 @@
                 }
             }
             function openAb() {
+                if (cfg && !cfg.kycVerified) { walletKycPopup('Receiving money from abroad'); return; }
                 if (watching) { showToast('Finish or close the payment that is open first.'); return; }
                 closeAdd(); hide($('wl-done')); clearTimeout(doneTimer);
                 hide($('wl-pay')); hide($('wl-air')); hide($('wl-edsa')); hide($('wl-data')); hide($('wl-remit'));
@@ -6928,6 +6906,7 @@
                 return true;
             }
             function openAbroad() {
+                if (cfg && !cfg.kycVerified) { walletKycPopup('Sending money abroad'); return; }
                 if (blockedNoMoney()) return;
                 if (watching) { showToast('Finish or close the payment that is open first.'); return; }
                 if (typeof window.openXbFromWallet === 'function') window.openXbFromWallet();

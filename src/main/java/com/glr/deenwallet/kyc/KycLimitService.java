@@ -20,7 +20,8 @@ import java.util.UUID;
  *
  * One general daily transaction limit is shared by all services (mobile money, bank transfer, send abroad, crypto):
  * - Not ID-verified: SLE 1,000 per day in total.
- * - ID-verified (KYC): SLE 200,000 per day in total.
+ * - ID-verified (KYC): SLE 100,000 per day in total.
+ * - The DeenWallet balance can hold at most SLE 20,000 (not verified) or SLE 200,000 (verified).
  * - WAEC result pins: never limited here, verified or not.
  *
  * A "day" is the calendar day in Freetown (UTC+0), so the limit resets at midnight.
@@ -35,8 +36,14 @@ public class KycLimitService {
     @Value("${KYC_DAILY_LIMIT_BASIC_MINOR:100000}")
     private long basicMinor;
 
-    @Value("${KYC_DAILY_LIMIT_VERIFIED_MINOR:20000000}")
+    @Value("${KYC_DAILY_LIMIT_VERIFIED_MINOR:10000000}")
     private long verifiedMinor;
+
+    @Value("${KYC_MAX_BALANCE_BASIC_MINOR:2000000}")
+    private long maxBalanceBasicMinor;
+
+    @Value("${KYC_MAX_BALANCE_VERIFIED_MINOR:20000000}")
+    private long maxBalanceVerifiedMinor;
 
     @PersistenceContext
     private EntityManager em;
@@ -57,6 +64,36 @@ public class KycLimitService {
 
     public long verifiedDailyLimitMinor() {
         return verifiedMinor;
+    }
+
+    /** The most a DeenWallet balance may hold for this customer. */
+    public long maxBalanceMinor(UUID userId) {
+        return isVerified(userId) ? maxBalanceVerifiedMinor : maxBalanceBasicMinor;
+    }
+
+    /** The general daily limit that applies to this customer. */
+    public long dailyLimitMinor(UUID userId) {
+        return limitFor(isVerified(userId));
+    }
+
+    /** True when adding addMinor to a balance of currentMinor stays within the most this customer's balance may hold. */
+    public boolean hasRoom(UUID userId, long currentMinor, long addMinor) {
+        return currentMinor + addMinor <= maxBalanceMinor(userId);
+    }
+
+    /** Throws KycLimitExceededException (clear message) when adding addMinor would take the customer's own balance above its maximum. */
+    public void enforceBalance(UUID userId, long currentMinor, long addMinor) {
+        boolean verified = isVerified(userId);
+        long max = verified ? maxBalanceVerifiedMinor : maxBalanceBasicMinor;
+        if (currentMinor + addMinor <= max) return;
+        long room = Math.max(0L, max - currentMinor);
+        StringBuilder msg = new StringBuilder("This would take your balance above the most your account can hold, SLE ")
+                .append(sle(max)).append(". You can add up to SLE ").append(sle(room)).append(" now.");
+        if (!verified) {
+            msg.append(" Verify your identity under \"Verify your KYC\" to raise the most your balance can hold to SLE ")
+                    .append(sle(maxBalanceVerifiedMinor)).append(".");
+        }
+        throw new KycLimitExceededException(msg.toString());
     }
 
     /** The general limit and today's usage for the KYC screen (mobileMoney and bank both carry the same general numbers). */
