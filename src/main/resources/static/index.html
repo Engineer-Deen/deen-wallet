@@ -2596,6 +2596,41 @@
         }
 
         .support-card { margin-top:18px; padding:22px 18px; }
+        .tk-row { width:100%; display:flex; align-items:center; gap:10px; margin-top:10px; padding:12px; border:1px solid #EEF3F5; border-radius:14px; background:#F7FAFB; font:inherit; text-align:left; color:inherit; cursor:pointer; }
+        .tk-row:active { transform:scale(.99); }
+        .tk-row-main { min-width:0; flex:1; }
+        .tk-row-main strong { display:block; font-size:13px; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .tk-row-main small { display:block; margin-top:3px; font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .tk-row-side { text-align:right; flex:0 0 auto; font-size:11px; color:var(--muted); }
+        .tk-pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:800; background:#FFF4DC; color:#8A5A00; }
+        .tk-pill.answered { background:#E3F6EA; color:#1B7F46; }
+        .tk-pill.closed { background:#EEF2F4; color:var(--muted); }
+        .tk-dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--primary); margin-left:6px; }
+        .tk-field { display:block; margin-top:12px; }
+        .tk-field span { display:block; font-size:12px; font-weight:800; color:var(--muted); margin-bottom:5px; }
+        .tk-field input, .tk-field select, .tk-field textarea { width:100%; box-sizing:border-box; padding:12px 13px; border:1px solid #DCE6EA; border-radius:12px; background:#fff; color:var(--text); font:inherit; font-size:15px; }
+        .tk-field textarea { min-height:110px; resize:vertical; }
+        .tk-err { margin-top:10px; padding:10px 12px; border-radius:12px; background:#FDE8E8; color:#B42318; font-size:13px; }
+        .tk-thread { max-height:46dvh; overflow-y:auto; margin:10px 0 4px; padding:0 2px 4px; }
+        .tk-msg { width:88%; margin-top:10px; padding:10px 12px; border-radius:14px; background:#F3F6F8; font-size:14px; line-height:1.45; white-space:pre-wrap; word-break:break-word; }
+        .tk-msg.admin { margin-right:auto; border-top-left-radius:4px; }
+        .tk-msg.user { margin-left:auto; background:#E3F3F6; border-top-right-radius:4px; }
+        .tk-msg small { display:block; margin-top:5px; font-size:11px; color:var(--muted); }
+        .tk-actions { display:flex; gap:10px; margin-top:12px; }
+        .tk-actions > button { flex:1; margin-top:0; }
+        .tk-more { width:100%; margin-top:10px; padding:11px 12px; border:1px dashed var(--primary); border-radius:12px; background:transparent; color:var(--primary); font:inherit; font-size:13px; font-weight:800; cursor:pointer; }
+        .tk-attach { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; }
+        .tk-add { padding:9px 12px; border-radius:12px; border:1px solid var(--primary); background:transparent; color:var(--primary); font:inherit; font-size:13px; font-weight:800; cursor:pointer; }
+        .tk-thumb { position:relative; width:56px; height:56px; border-radius:10px; overflow:hidden; border:1px solid #DCE6EA; }
+        .tk-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+        .tk-thumb button { position:absolute; top:2px; right:2px; width:18px; height:18px; padding:0; border:0; border-radius:50%; background:rgba(0,0,0,.65); color:#fff; font-size:11px; line-height:18px; cursor:pointer; }
+        .tk-img { display:block; max-width:100%; max-height:190px; min-width:90px; min-height:60px; margin-top:8px; border-radius:10px; background:rgba(127,127,127,.18); cursor:pointer; }
+        .tk-viewer { position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,.9); display:flex; align-items:center; justify-content:center; padding:14px; }
+        .tk-viewer img { max-width:100%; max-height:100%; border-radius:8px; }
+        .app-nav-item .nav-icon { position:relative; }
+        .nav-count, .tk-count { min-width:16px; height:16px; padding:0 4px; border-radius:999px; background:#E85D5D; color:#fff; font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center; box-sizing:border-box; }
+        .nav-count { position:absolute; top:-3px; right:-5px; }
+        .tk-count { margin-left:auto; margin-right:6px; }
         .support-card-icon { width:54px; height:54px; border-radius:16px; background:#EAF6F8; color:var(--primary); display:flex; align-items:center; justify-content:center; font-size:25px; font-weight:800; margin-bottom:16px; }
         .support-card h2 { margin:0 0 8px; font-size:20px; }
         .support-card p { margin:0; color:var(--muted); font-size:14px; line-height:1.55; }
@@ -2631,6 +2666,20 @@
         #screen-support .support-channel:hover { background:#1B3C49; border-color:#2E9FB0; }
         #screen-support .support-channel-arrow { color:#7FD6E3; }
         #screen-support .support-contact-row { background:#16323D; border-color:#24485A; }
+        #screen-support .tk-row { background:#16323D; border-color:#24485A; color:#EAF4F6; }
+        #screen-support .tk-row-main strong { color:#EAF4F6; }
+        #screen-support .tk-row-main small, #screen-support .tk-row-side, #screen-support .tk-field span, #screen-support .tk-msg small { color:#8FB0B9; }
+        #screen-support .tk-field input, #screen-support .tk-field select, #screen-support .tk-field textarea { background:#0B1F27; border-color:#24485A; color:#EAF4F6; }
+        #screen-support .tk-field input::placeholder, #screen-support .tk-field textarea::placeholder { color:#6F8D96; }
+        #screen-support .tk-msg { background:#1B3C49; color:#EAF4F6; }
+        #screen-support .tk-msg.user { background:#17566A; }
+        #screen-support .tk-err { background:#3A1D1D; color:#FFB4B4; }
+        #screen-support .tk-actions .btn-outline { background:transparent; border:1px solid #2E9FB0; color:#7FD6E3; }
+        #screen-support .tk-dot { background:#7FD6E3; }
+        #screen-support .tk-more { border-color:#2E9FB0; color:#7FD6E3; }
+        #screen-support .tk-add { background:transparent; border:1px solid #2E9FB0; color:#7FD6E3; }
+        #screen-support .tk-thumb { border-color:#24485A; }
+        #screen-support .support-card p, #screen-support .tk-th-sub { color:#8FB0B9; }
 
         /* Profile */
         #screen-profile .profile-info-card, #screen-profile .profile-edit-card, #screen-profile .profile-security-card { background:#122B35; border-color:#1F3C48; box-shadow:none; }
@@ -3049,6 +3098,8 @@
         #screen-profile .account-eyebrow { display:none; }
         #screen-profile .account-hero-name { margin:0; font-size:26px; font-weight:800; letter-spacing:-.4px; max-width:100%; }
         #screen-profile .account-chips { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:10px; margin-top:12px; }
+        .account-verified-badge.unverified { color:#FFE3A8; }
+        #screen-profile .account-verified-badge.unverified { background:rgba(255,184,77,.12); border:1px solid rgba(255,184,77,.32); color:#FFB84D; }
         #screen-profile .account-verified-badge { position:static; padding:6px 13px; border-radius:999px; background:rgba(95,211,141,.14); border:1px solid rgba(95,211,141,.28); color:#5fd38d; font-size:13px; font-weight:700; }
         #screen-profile .account-hero-account { margin:0; padding:6px 14px; border-radius:999px; background:#12303b; border:1px solid #1c4654; font-size:13px; color:#c6d8dd; }
         #screen-profile .dw-ph-link { margin:12px 7px 0; color:#7fd6e3; font-size:14px; font-weight:700; text-decoration:none; opacity:1; }
@@ -4190,7 +4241,7 @@
                     <span class="account-eyebrow">DeenWallet Transfer account</span>
                     <h1 class="account-hero-name" id="profile-name">—</h1>
                     <div class="account-chips">
-                        <span class="account-verified-badge hidden" id="profile-email-badge">&#10003; Verified</span>
+                        <span class="account-verified-badge unverified" id="profile-email-badge">Unverified</span>
                         <p class="account-hero-account">Account <strong id="profile-account">—</strong></p>
                     </div>
                 </div>
@@ -5418,6 +5469,44 @@
                 </div>
             </div>
 
+            <div class="support-card hidden" id="tk-new">
+                <h2>New ticket</h2>
+                <label class="tk-field"><span>What is it about?</span>
+                    <select id="tk-cat">
+                        <option value="GENERAL">General question</option>
+                        <option value="TRANSACTION">A transaction</option>
+                        <option value="WALLET">My DeenWallet balance</option>
+                        <option value="ACCOUNT">My account</option>
+                        <option value="KYC">ID verification (KYC)</option>
+                        <option value="OTHER">Something else</option>
+                    </select></label>
+                <label class="tk-field"><span>Subject</span><input id="tk-subject" maxlength="120" autocomplete="off" placeholder="A few words"></label>
+                <label class="tk-field"><span>Transaction reference (if any)</span><input id="tk-ref" maxlength="60" autocomplete="off" placeholder="For example DW-20261214-ABCDEFGH"></label>
+                <label class="tk-field"><span>Your message</span><textarea id="tk-msg" maxlength="2000" placeholder="Tell us what happened"></textarea></label>
+                <div class="tk-attach" id="tk-new-pics"></div>
+                <div class="tk-err hidden" id="tk-new-err"></div>
+                <div class="tk-actions"><button type="button" class="btn-outline" id="tk-new-cancel">Cancel</button><button type="button" class="btn-primary" id="tk-new-send">Send</button></div>
+            </div>
+
+            <div class="support-card hidden" id="tk-thread">
+                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+                    <div style="min-width:0;"><h2 id="tk-th-title" style="margin:0 0 4px;word-break:break-word;"></h2><small id="tk-th-sub" style="color:var(--muted);"></small></div>
+                    <span class="tk-pill" id="tk-th-pill"></span>
+                </div>
+                <div class="tk-thread" id="tk-th-body"></div>
+                <div id="tk-th-reply">
+                    <label class="tk-field"><span>Your reply</span><textarea id="tk-reply" maxlength="2000" placeholder="Write your reply"></textarea></label>
+                    <div class="tk-attach" id="tk-reply-pics"></div>
+                    <div class="tk-err hidden" id="tk-reply-err"></div>
+                </div>
+                <p class="support-note hidden" id="tk-th-closed">This ticket is closed. Open a new ticket if you still need help.</p>
+                <div class="tk-actions">
+                    <button type="button" class="btn-outline" id="tk-th-back">Back</button>
+                    <button type="button" class="btn-outline" id="tk-th-close">Close ticket</button>
+                    <button type="button" class="btn-primary" id="tk-th-send">Send</button>
+                </div>
+            </div>
+
             <div class="support-card support-main-card">
                 <div class="support-card-icon">?</div>
                 <h2>Need help?</h2>
@@ -5435,12 +5524,25 @@
                     <span class="support-channel-arrow">&#8250;</span>
                 </a>
 
+                <button type="button" class="support-channel" id="tk-new-btn" style="width:100%;font:inherit;text-align:left;cursor:pointer;">
+                    <span class="support-channel-icon">&#128172;</span>
+                    <span class="support-channel-copy"><strong>Message Support</strong><small>Write to us here and we reply in the app</small></span>
+                    <span class="tk-count hidden" id="tk-chan-count"></span>
+                    <span class="support-channel-arrow">&#8250;</span>
+                </button>
+
                 <p class="support-note">For transaction issues, include your transaction reference so the admin team can assist you faster.</p>
+            </div>
+
+            <div class="support-card hidden" id="tk-home">
+                <h2>Your messages</h2>
+                <div id="tk-list"></div>
+                <button type="button" class="tk-more hidden" id="tk-more"></button>
             </div>
 
             <div class="support-hours-card">
                 <div class="support-hours-icon" aria-hidden="true"><i class="ic ic-clock" aria-hidden="true"></i></div>
-                <div><strong>Support contact</strong><p>Choose WhatsApp for a direct conversation or email for written support.</p></div>
+                <div><strong>Support contact</strong><p>Choose WhatsApp for a direct conversation, email for written support, or message us here in the app.</p></div>
             </div>
         </div>
     </div>
@@ -5487,6 +5589,7 @@
           <path d="M20 13a2 2 0 0 0-2-2h-1v6h1a2 2 0 0 0 2-2z"/>
           <path d="M15 20h2a3 3 0 0 0 3-3"/>
         </svg>
+        <span class="nav-count hidden" id="nav-support-count"></span>
       </span>
             <span class="nav-label">Support</span>
         </button>
@@ -5590,7 +5693,7 @@
 <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-messaging-compat.js"></script>
 
-<script src="deenwallet-client.js?v=xb2"></script>
+<script src="deenwallet-client.js?v=xb3"></script>
 <script src="qr.js"></script>
 <script>
     // SECURITY: escape any server-supplied string (holder names, error
@@ -5789,6 +5892,7 @@
             if (navName === 'payment' && typeof window.loadBankInConfig === 'function') window.loadBankInConfig();
             if (navName === 'payment' && typeof window.loadXbConfig === 'function') window.loadXbConfig();
             if (navName === 'wallet' && typeof window.loadWalletScreen === 'function') window.loadWalletScreen();
+            if (navName === 'support' && typeof window.loadTickets === 'function') window.loadTickets();
         }
 
         function hidePrimaryNav() {
@@ -6018,6 +6122,10 @@
                 show($('wl-fee'));
                 let bad = '';
                 if (minor < cfg.minTopupMinor) bad = 'The smallest amount you can add is ' + money(cfg.minTopupMinor) + '.';
+                if (!bad && cfg.maxBalanceMinor > 0 && cfg.balanceMinor + minor > cfg.maxBalanceMinor) {
+                    const room = Math.max(0, cfg.maxBalanceMinor - cfg.balanceMinor);
+                    bad = 'Your balance can hold up to ' + money(cfg.maxBalanceMinor) + '. You can add up to ' + money(room) + ' now.' + (cfg.kycVerified ? '' : ' Verify your ID from the menu (Verify your KYC) to raise it.');
+                }
                 if (bad) { err.textContent = bad; show(err); }
                 $('wl-add-go').disabled = !!bad;
             }
@@ -6336,6 +6444,22 @@
                 if (svc === 'dw') { const n = payAmount(); return n === null ? null : toMinor(n); }   // free: nothing is added on top
                 return spendFee ? toMinor(spendFee.total) : null;
             }
+            // How much of today's daily transaction limit is left (from the KYC status), so the screen can say so before the PIN.
+            let daily = null;
+            async function loadDaily() {
+                try {
+                    const d = await kycFetchStatus(true);
+                    daily = d && d.mobileMoney ? { left: d.mobileMoney.remainingMinor, cap: d.mobileMoney.dailyLimitMinor, verified: d.level === 'VERIFIED' } : null;
+                } catch (e) { daily = null; }
+                refreshPay();
+            }
+            function overDailyMsg() {
+                if (!daily || (svc !== 'mm' && svc !== 'bank' && svc !== 'waec')) return '';
+                const amt = svc === 'waec' ? (quote ? toMinor(quote.subtotal) : 0) : (spendFee ? toMinor(spendFee.amount) : 0);
+                if (!amt || amt <= daily.left) return '';
+                return 'This is above your daily transaction limit. You have ' + money(daily.left) + ' left of your ' + money(daily.cap) + ' limit today.' +
+                    (daily.verified ? ' It resets at midnight.' : ' Verify your ID from the menu (Verify your KYC) to raise it.');
+            }
             function refreshPay() {
                 if (!svc || !cfg) return;
                 updateSaveLinks();
@@ -6363,16 +6487,19 @@
                     $('wl-p-f-after').textContent = balText(Math.max(0, cfg.balanceMinor - total));
                     show(fee);
                 }
-                let low = false;
+                let low = false, over = false;
                 if (total !== null && total > cfg.balanceMinor) {
                     low = true;
                     perr('Your balance is too low for this. You need ' + money(total - cfg.balanceMinor) + ' more.', true);
+                } else if (overDailyMsg()) {
+                    over = true;
+                    perr(overDailyMsg());
                 } else if (svc === 'waec' && quoteMsg) {
                     perr(quoteMsg);
                 } else {
                     perr('');
                 }
-                $('wl-p-go').disabled = paying || low || !ready || total === null;
+                $('wl-p-go').disabled = paying || low || over || !ready || total === null;
             }
 
             async function fetchFee() {
@@ -6926,6 +7053,7 @@
             }
             function openPay(which) {
                 if (blockedNoMoney()) return;
+                loadDaily();
                 if (watching) { showToast('Finish or close the payment that is open first.'); return; }
                 closeAdd(); hide($('wl-wait')); hide($('wl-done')); clearTimeout(doneTimer);
                 svc = which; spendFee = null; quote = null; quoteMsg = ''; holder = null; paying = false;
@@ -7215,6 +7343,15 @@
             toast.classList.add('show');
             setTimeout(() => toast.classList.remove('show'), 2200);
         }
+
+        // Called by the app library whenever the server says a daily limit or balance limit was reached.
+        let lastLimitAt = 0;
+        window.dwShowLimit = function (message) {
+            const now = Date.now();
+            if (now - lastLimitAt < 1500) return;
+            lastLimitAt = now;
+            showModal('\uD83D\uDEE1\uFE0F', /balance/i.test(message || '') ? 'Balance limit reached' : 'Daily limit reached', message || 'You have reached your limit.');
+        };
 
         function showModal(icon, title, message, buttonText = 'OK', isDanger = false) {
             setGlyph(modalIcon, icon || '⚠️');
@@ -8918,12 +9055,221 @@
         let notificationsLoaded = false;
         let notificationsLoading = false;
 
+        // ---- Support tickets: write to DeenWallet Transfer from the Support screen and read the replies
+        (function () {
+            const $ = (id) => document.getElementById(id);
+            const LABEL = { OPEN: 'Waiting for support', ANSWERED: 'Support replied', CLOSED: 'Closed' };
+            const st = { id: null, timer: null, busy: false, closed: false, has: false, newPics: [], replyPics: [], files: new Map(), expanded: false };
+            function authBad(e) {
+                if (e && (e.status === 401 || e.status === 403) && typeof showAuthRequiredModal === 'function') { showAuthRequiredModal(e.message || 'Session expired. Please log in again.'); return true; }
+                return false;
+            }
+            function when(v) {
+                const d = v ? new Date(v) : null;
+                if (!d || isNaN(d.getTime())) return '';
+                return d.toDateString() === new Date().toDateString()
+                    ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            }
+            function pill(el, status) {
+                el.textContent = LABEL[status] || status;
+                el.className = 'tk-pill' + (status === 'ANSWERED' ? ' answered' : status === 'CLOSED' ? ' closed' : '');
+            }
+            function mode(m) {
+                document.querySelectorAll('#screen-support .support-main-card, #screen-support .support-hours-card').forEach((e) => e.classList.toggle('hidden', m !== 'list'));
+                $('tk-home').classList.toggle('hidden', m !== 'list' || !st.has);
+                $('tk-new').classList.toggle('hidden', m !== 'new');
+                $('tk-thread').classList.toggle('hidden', m !== 'thread');
+                if (m !== 'thread') { clearInterval(st.timer); st.timer = null; st.id = null; }
+            }
+            function showErr(id, msg) { const el = $(id); el.textContent = msg || ''; el.classList.toggle('hidden', !msg); }
+            // The number on the Support tab and on "Message Support": tickets with a reply the customer has not opened yet.
+            function setCount(n) {
+                n = Number(n) || 0; const t = n > 99 ? '99+' : String(n);
+                ['nav-support-count', 'tk-chan-count'].forEach((id) => { const e = $(id); if (!e) return; e.textContent = t; e.classList.toggle('hidden', n <= 0); });
+            }
+            async function pollUnread() { try { const r = await apiRequest('/api/tickets/unread'); setCount(r.unread); } catch (e) { /* quiet: the badge just stays as it was */ } }
+            // Makes a phone photo small enough to send (at most about 700 KB, longest side 1280).
+            function shrink(file) {
+                return new Promise((resolve, reject) => {
+                    const url = URL.createObjectURL(file); const img = new Image();
+                    img.onload = () => {
+                        try {
+                            let w = img.naturalWidth, h = img.naturalHeight; if (!w || !h) throw new Error('empty');
+                            let side = 1280, out = '';
+                            for (let round = 0; round < 3; round++) {
+                                const k = Math.min(1, side / Math.max(w, h));
+                                const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+                                const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+                                for (let q = 0.8; q >= 0.4; q -= 0.1) { out = c.toDataURL('image/jpeg', q); if (out.length * 3 / 4 < 700000) break; }
+                                if (out.length * 3 / 4 < 700000) break;
+                                side = Math.round(side * 0.75);
+                            }
+                            URL.revokeObjectURL(url);
+                            if (out.length * 3 / 4 >= 800000) reject(new Error('That photo is too large. Please choose another.')); else resolve(out);
+                        } catch (e) { URL.revokeObjectURL(url); reject(new Error('That file is not a photo we can read.')); }
+                    };
+                    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That file is not a photo we can read.')); };
+                    img.src = url;
+                });
+            }
+            function renderPics(boxId, list) {
+                const box = $(boxId); if (!box) return; box.textContent = '';
+                list.forEach((p, i) => {
+                    const t = document.createElement('div'); t.className = 'tk-thumb';
+                    const im = document.createElement('img'); im.src = p.data; im.alt = '';
+                    const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Remove photo'); x.textContent = '\u00D7';
+                    x.addEventListener('click', () => { list.splice(i, 1); renderPics(boxId, list); });
+                    t.appendChild(im); t.appendChild(x); box.appendChild(t);
+                });
+                if (list.length < 3) {
+                    const b = document.createElement('button'); b.type = 'button'; b.className = 'tk-add';
+                    b.textContent = list.length ? '+ Add another photo' : '+ Add photo';
+                    b.addEventListener('click', () => {
+                        const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*'; input.style.display = 'none';
+                        input.addEventListener('change', async () => {
+                            const f = input.files && input.files[0]; input.remove(); if (!f) return;
+                            try { const data = await shrink(f); list.push({ name: (f.name || 'photo').replace(/\.[^.]*$/, '') + '.jpg', data }); renderPics(boxId, list); }
+                            catch (e) { showToast((e && e.message) || 'Could not add that photo.'); }
+                        });
+                        document.body.appendChild(input); input.click();
+                    });
+                    box.appendChild(b);
+                }
+            }
+            function filesOf(list) { return list.map((p) => ({ name: p.name, data: p.data })); }
+            function viewPhoto(url) {
+                const v = document.createElement('div'); v.className = 'tk-viewer';
+                const im = document.createElement('img'); im.src = url; im.alt = 'Photo'; v.appendChild(im);
+                v.addEventListener('click', () => v.remove()); document.body.appendChild(v);
+            }
+            async function loadPhoto(img, fid) {
+                try {
+                    let url = st.files.get(fid);
+                    if (!url) { const r = await apiRequest('/api/tickets/files/' + encodeURIComponent(fid)); url = 'data:' + r.contentType + ';base64,' + r.data; st.files.set(fid, url); }
+                    img.src = url; img.addEventListener('click', () => viewPhoto(url));
+                } catch (e) { img.alt = 'Photo could not be loaded'; }
+            }
+            async function loadList() {
+                try {
+                    const r = await apiRequest('/api/tickets');
+                    const box = $('tk-list'); box.textContent = '';
+                    const rows = r.tickets || [];
+                    setCount(r.unread);
+                    st.has = rows.length > 0;
+                    $('tk-home').classList.toggle('hidden', !st.has);
+                    const SHOWN = 2;
+                    const more = $('tk-more');
+                    more.classList.toggle('hidden', rows.length <= SHOWN);
+                    more.textContent = st.expanded ? 'Show fewer' : 'Show all ' + rows.length + ' tickets';
+                    more.onclick = () => { st.expanded = !st.expanded; loadList(); };
+                    rows.forEach((t, idx) => {
+                        const b = document.createElement('button'); b.type = 'button'; b.className = 'tk-row';
+                        if (idx >= SHOWN && !st.expanded) b.classList.add('hidden');
+                        const main = document.createElement('div'); main.className = 'tk-row-main';
+                        const s = document.createElement('strong'); s.textContent = t.subject;
+                        if (t.unread) { const d = document.createElement('i'); d.className = 'tk-dot'; s.appendChild(d); }
+                        const sm = document.createElement('small'); sm.textContent = t.code + ' \u00B7 ' + (t.preview || '');
+                        main.appendChild(s); main.appendChild(sm);
+                        const side = document.createElement('div'); side.className = 'tk-row-side';
+                        const p = document.createElement('span'); pill(p, t.status);
+                        const w = document.createElement('div'); w.style.marginTop = '4px'; w.textContent = when(t.updatedAt);
+                        side.appendChild(p); side.appendChild(w);
+                        b.appendChild(main); b.appendChild(side);
+                        b.addEventListener('click', () => openThread(t.id));
+                        box.appendChild(b);
+                    });
+                } catch (e) { if (!authBad(e)) showToast(e.message || 'Could not load your tickets.'); }
+            }
+            function paintThread(t) {
+                $('tk-th-title').textContent = t.subject;
+                $('tk-th-sub').textContent = t.code + (t.reference ? ' \u00B7 ' + t.reference : '');
+                pill($('tk-th-pill'), t.status);
+                const box = $('tk-th-body'); const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+                box.textContent = '';
+                (t.messages || []).forEach((m) => {
+                    const d = document.createElement('div'); d.className = 'tk-msg ' + (m.from === 'ADMIN' ? 'admin' : 'user');
+                    if (m.body) d.appendChild(document.createTextNode(m.body));
+                    (m.files || []).forEach((f) => {
+                        const im = document.createElement('img'); im.className = 'tk-img'; im.alt = f.name || 'Photo';
+                        d.appendChild(im); loadPhoto(im, f.id);
+                    });
+                    const sm = document.createElement('small'); sm.textContent = (m.from === 'ADMIN' ? 'DeenWallet Transfer support' : 'You') + ' \u00B7 ' + when(m.at);
+                    d.appendChild(sm); box.appendChild(d);
+                });
+                if (atEnd || !st.painted) box.scrollTop = box.scrollHeight;
+                st.painted = true;
+                st.closed = t.status === 'CLOSED';
+                $('tk-th-reply').classList.toggle('hidden', st.closed);
+                $('tk-th-send').classList.toggle('hidden', st.closed);
+                $('tk-th-close').classList.toggle('hidden', st.closed);
+                $('tk-th-closed').classList.toggle('hidden', !st.closed);
+            }
+            async function openThread(id) {
+                st.id = id; st.painted = false; $('tk-reply').value = ''; showErr('tk-reply-err', '');
+                st.replyPics = []; renderPics('tk-reply-pics', st.replyPics);
+                mode('thread'); $('tk-th-body').textContent = ''; $('tk-th-title').textContent = 'Loading...';
+                await refreshThread();
+                clearInterval(st.timer);
+                pollUnread();
+                st.timer = setInterval(() => { if (!document.hidden && st.id && !st.busy) refreshThread(); }, 10000);
+            }
+            async function refreshThread() {
+                const id = st.id; if (!id) return;
+                try { const t = await apiRequest('/api/tickets/' + encodeURIComponent(id)); if (st.id === id) paintThread(t); }
+                catch (e) { if (!authBad(e) && st.id === id && !st.painted) { mode('list'); loadList(); showToast(e.message || 'Could not open this ticket.'); } }
+            }
+            window.loadTickets = function () { st.expanded = false; mode('list'); loadList(); };
+            setTimeout(pollUnread, 1500);
+            setInterval(() => { if (!document.hidden) pollUnread(); }, 30000);
+            $('tk-new-btn').addEventListener('click', () => {
+                $('tk-subject').value = ''; $('tk-ref').value = ''; $('tk-msg').value = ''; $('tk-cat').value = 'GENERAL'; showErr('tk-new-err', '');
+                st.newPics = []; renderPics('tk-new-pics', st.newPics);
+                mode('new');
+            });
+            $('tk-new-cancel').addEventListener('click', () => { mode('list'); loadList(); });
+            $('tk-new-send').addEventListener('click', async () => {
+                if (st.busy) return;
+                st.busy = true; const b = $('tk-new-send'); const label = b.textContent; b.disabled = true; b.textContent = 'Sending...';
+                showErr('tk-new-err', '');
+                try {
+                    const r = await apiRequest('/api/tickets', { method: 'POST', body: { subject: $('tk-subject').value, category: $('tk-cat').value, reference: $('tk-ref').value, message: $('tk-msg').value, files: filesOf(st.newPics) } });
+                    showToast('Your ticket ' + r.code + ' was sent.');
+                    st.busy = false; await openThread(r.id);
+                } catch (e) { if (!authBad(e)) showErr('tk-new-err', e.message || 'Could not send your ticket. Please try again.'); }
+                finally { st.busy = false; b.disabled = false; b.textContent = label; }
+            });
+            $('tk-th-back').addEventListener('click', () => { mode('list'); loadList(); });
+            $('tk-th-send').addEventListener('click', async () => {
+                if (st.busy || !st.id) return;
+                const text = $('tk-reply').value.trim();
+                if (!text && !st.replyPics.length) { showErr('tk-reply-err', 'Please write your reply or add a photo.'); return; }
+                st.busy = true; const b = $('tk-th-send'); const label = b.textContent; b.disabled = true; b.textContent = 'Sending...';
+                showErr('tk-reply-err', '');
+                try {
+                    const t = await apiRequest('/api/tickets/' + encodeURIComponent(st.id) + '/messages', { method: 'POST', body: { message: text, files: filesOf(st.replyPics) } });
+                    $('tk-reply').value = ''; st.replyPics = []; renderPics('tk-reply-pics', st.replyPics); st.painted = false; paintThread(t);
+                } catch (e) { if (!authBad(e)) showErr('tk-reply-err', e.message || 'Could not send your reply. Please try again.'); }
+                finally { st.busy = false; b.disabled = false; b.textContent = label; }
+            });
+            $('tk-th-close').addEventListener('click', async () => {
+                if (st.busy || !st.id) return;
+                const go = await showConfirmModal('\u2705', 'Close this ticket?', 'You will not be able to reply to it afterwards. You can open a new ticket any time.', 'Close ticket', false);
+                if (!go) return;
+                st.busy = true;
+                try { const t = await apiRequest('/api/tickets/' + encodeURIComponent(st.id) + '/close', { method: 'POST', body: {} }); paintThread(t); }
+                catch (e) { if (!authBad(e)) showToast(e.message || 'Could not close the ticket.'); }
+                finally { st.busy = false; }
+            });
+        })();
+
         function notificationTypeLabel(type) {
             const labels = {
                 TRANSACTION_COMPLETED: 'Transaction',
                 TRANSACTION_FAILED: 'Transaction',
                 TRANSACTION_CANCELED: 'Transaction',
-                ADMIN_MESSAGE: 'Message'
+                ADMIN_MESSAGE: 'Message',
+                SUPPORT_REPLY: 'Support'
             };
             return labels[type] || 'Notification';
         }
@@ -9123,7 +9469,16 @@
                 document.getElementById('profile-name-text').textContent = profile.fullName || '—';
                 document.getElementById('profile-phone').textContent = profile.phone || '—';
                 document.getElementById('profile-email-text').textContent = profile.email || '—';
-                document.getElementById('profile-email-badge').classList.toggle('hidden', !profile.emailVerified);
+                // "Verified" means the customer's ID verification (KYC) was approved; everyone else is Unverified.
+                (async () => {
+                    try {
+                        const k = await kycFetchStatus(true);
+                        const ok = !!k && k.level === 'VERIFIED';
+                        const bd = document.getElementById('profile-email-badge');
+                        bd.classList.toggle('unverified', !ok);
+                        bd.textContent = ok ? '\u2713 Verified' : 'Unverified';
+                    } catch (e) { /* keeps what it showed before */ }
+                })();
                 document.getElementById('profile-note').textContent = '';
             } catch (error) {
                 console.error('Profile load error:', error);

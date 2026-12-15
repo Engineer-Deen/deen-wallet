@@ -39,7 +39,7 @@ public final class AdminSections {
         if (path.equals("/api/admin/agents") || path.startsWith("/api/admin/agents/")) return "agents";
         if (path.startsWith("/api/admin/waec")) return "waec";
         if (path.startsWith("/api/admin/wallet")) return "wallet";
-        if (path.startsWith("/api/admin/mail") || path.equals("/api/admin/notifications")) return "messaging";
+        if (path.startsWith("/api/admin/mail") || path.startsWith("/api/admin/tickets") || path.equals("/api/admin/notifications")) return "messaging";
         if (path.startsWith("/api/admin/errors") && !"POST".equals(method)) return "errors";
         if (path.equals("/api/admin/users") || path.startsWith("/api/admin/users/") || path.startsWith("/api/support/")) return "users";
         return null;

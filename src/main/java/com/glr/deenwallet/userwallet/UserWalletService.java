@@ -78,7 +78,8 @@ public class UserWalletService {
                             String reference, Instant createdAt, Instant completedAt, String note) { }
 
     public record Summary(boolean enabled, long balanceMinor, boolean firstTopupDone, long minTopupMinor, long maxTopupMinor,
-                          java.math.BigDecimal topupFeePercent, boolean kycVerified, List<EntryView> entries, boolean canSpend) { }
+                          java.math.BigDecimal topupFeePercent, boolean kycVerified, List<EntryView> entries, boolean canSpend,
+                          long maxBalanceMinor) { }
 
     /** redirectUrl is the hosted page (card, bank); ussdCode is the code to dial (mobile money). Only one of them is set. */
     public record Started(EntryView entry, String redirectUrl, String ussdCode) { }
@@ -195,7 +196,7 @@ public class UserWalletService {
                 .map(UserWalletService::view).toList();
         return new Summary(enabled(), w == null ? 0L : w.getBalanceMinor(), w != null && w.getFirstTopupAt() != null,
                 minSle * 100L, 0L, com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.TRANSFER_COLLECT), kyc.isVerified(userId), recent,
-                w != null && w.getFirstTopupAt() != null && canSpend());
+                w != null && w.getFirstTopupAt() != null && canSpend(), kyc.maxBalanceMinor(userId));
     }
 
     // Add money

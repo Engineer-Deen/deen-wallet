@@ -129,7 +129,7 @@ public class TransactionService {
                     }
                     return existing; // idempotent replay: caller sees a payment code and returns it
                 }
-                // KYC daily limits (email-only customers: small caps; ID-verified: higher cap; WAEC exempt)
+                // KYC daily limits (email-only customers: small caps; ID-verified: higher cap; WAEC pins count too)
                 kycLimits.enforce(userId, type, minorUnits);
                 if (transactionRepository.countByUserIdAndStatus(userId, TransactionStatus.AWAITING_PAYMENT) >= MAX_PENDING_PER_USER) {
                     throw new TooManyRequestsException("You have too many unpaid transfers. Complete them or wait up to 15 minutes for them to expire.");

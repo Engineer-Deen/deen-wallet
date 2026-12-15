@@ -1,0 +1,433 @@
+package com.glr.deenwallet.support;
+
+import com.glr.deenwallet.audit.AuditService;
+import com.glr.deenwallet.notification.AdminAlertService;
+import com.glr.deenwallet.notification.NotificationService;
+import com.glr.deenwallet.notification.PushNotificationService;
+import com.glr.deenwallet.user.User;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.sql.Timestamp;
+import java.util.Base64;
+import java.util.HashMap;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Support tickets. A customer opens a ticket from the Support screen of the user app and writes to DeenWallet Transfer; admins read and answer it
+ * from Admin Messaging. Each ticket is a thread of messages with a status: OPEN (waiting for an admin), ANSWERED (an admin replied) or CLOSED.
+ */
+@Service
+public class SupportTicketService {
+
+    private static final Logger log = LoggerFactory.getLogger(SupportTicketService.class);
+
+    static final Set<String> CATEGORIES = Set.of("GENERAL", "TRANSACTION", "ACCOUNT", "KYC", "WALLET", "OTHER");
+    private static final int MAX_OPEN_PER_USER = 3;
+    private static final int MAX_NEW_PER_DAY = 10;
+    private static final int MAX_MESSAGES_PER_HOUR = 20;
+    private static final int PAGE = 20;
+    private static final int MAX_FILES = 3;
+    private static final int MAX_FILE_BYTES = 900_000;
+
+    /** One photo sent by an app: its name and the picture as base64 (a data: address is accepted too). */
+    public record FileIn(String name, String data) { }
+
+    private record Stored(String name, String type, byte[] bytes) { }
+
+    private final JdbcTemplate jdbc;
+    private final TransactionTemplate tx;
+    private final NotificationService notifications;
+    private final PushNotificationService push;
+    private final AdminAlertService adminAlerts;
+    private final AuditService audit;
+
+    public SupportTicketService(JdbcTemplate jdbc, TransactionTemplate tx, NotificationService notifications, PushNotificationService push,
+                                AdminAlertService adminAlerts, AuditService audit) {
+        this.jdbc = jdbc;
+        this.tx = tx;
+        this.notifications = notifications;
+        this.push = push;
+        this.adminAlerts = adminAlerts;
+        this.audit = audit;
+    }
+
+    // ------------------------------------------------------------------ customer
+
+    public Map<String, Object> create(UUID userId, String subject, String category, String reference, String message, List<FileIn> files) {
+        String subj = clean(subject, 120);
+        String body = clean(message, 2000);
+        if (subj.length() < 3) throw new IllegalArgumentException("Please write a short subject (at least 3 letters).");
+        if (body.length() < 3) throw new IllegalArgumentException("Please write your message.");
+        String cat = category == null ? "GENERAL" : category.trim().toUpperCase();
+        if (!CATEGORIES.contains(cat)) cat = "GENERAL";
+        String ref = clean(reference, 60);
+        final List<Stored> pics = decodeFiles(files);
+        Integer open = jdbc.queryForObject("SELECT COUNT(*) FROM support_tickets WHERE user_id = ? AND status <> 'CLOSED'", Integer.class, userId);
+        if (open != null && open >= MAX_OPEN_PER_USER) {
+            throw new IllegalArgumentException("You already have " + MAX_OPEN_PER_USER + " open tickets. Please wait for a reply or close one first.");
+        }
+        Integer today = jdbc.queryForObject("SELECT COUNT(*) FROM support_tickets WHERE user_id = ? AND created_at > now() - interval '24 hours'", Integer.class, userId);
+        if (today != null && today >= MAX_NEW_PER_DAY) throw new IllegalArgumentException("You have sent many tickets today. Please try again tomorrow.");
+        final UUID id = UUID.randomUUID();
+        final String c = cat;
+        final String code = tx.execute(s -> {
+            Long n = jdbc.queryForObject("SELECT nextval('support_ticket_seq')", Long.class);
+            String tc = "TK-" + n;
+            jdbc.update("INSERT INTO support_tickets (id, code, user_id, subject, category, reference) VALUES (?, ?, ?, ?, ?, ?)",
+                    id, tc, userId, subj, c, ref.isEmpty() ? null : ref);
+            addMessage(id, "USER", userId, body, pics);
+            return tc;
+        });
+        alertAdmins("New support ticket " + code, subj);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", id);
+        out.put("code", code);
+        return out;
+    }
+
+    public Map<String, Object> listForUser(UUID userId) {
+        List<Map<String, Object>> rows = jdbc.query(
+                "SELECT t.id, t.code, t.subject, t.category, t.status, t.user_unread, t.updated_at, "
+                        + "(SELECT m.body FROM support_ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_body "
+                        + "FROM support_tickets t WHERE t.user_id = ? ORDER BY t.updated_at DESC LIMIT 50",
+                (rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", rs.getObject("id", UUID.class));
+                    m.put("code", rs.getString("code"));
+                    m.put("subject", rs.getString("subject"));
+                    m.put("category", rs.getString("category"));
+                    m.put("status", rs.getString("status"));
+                    m.put("unread", rs.getBoolean("user_unread"));
+                    m.put("updatedAt", ts(rs.getTimestamp("updated_at")));
+                    m.put("preview", previewText(rs.getString("last_body")));
+                    return m;
+                }, userId);
+        long unread = rows.stream().filter(r -> Boolean.TRUE.equals(r.get("unread"))).count();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("tickets", rows);
+        out.put("unread", unread);
+        return out;
+    }
+
+    /** How many of the customer's tickets have a reply they have not opened yet (the number on the Support tab). */
+    public Map<String, Object> unreadForUser(UUID userId) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM support_tickets WHERE user_id = ? AND user_unread", Integer.class, userId);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("unread", n == null ? 0 : n);
+        return out;
+    }
+
+    /** One attached photo of the customer's own ticket, as base64. */
+    public Map<String, Object> fileForUser(UUID userId, UUID fileId) {
+        return loadFile("SELECT f.name, f.content_type, f.data FROM support_ticket_files f JOIN support_tickets t ON t.id = f.ticket_id WHERE f.id = ? AND t.user_id = ?", fileId, userId);
+    }
+
+    public Map<String, Object> fileForAdmin(UUID fileId) {
+        return loadFile("SELECT f.name, f.content_type, f.data FROM support_ticket_files f WHERE f.id = ?", fileId);
+    }
+
+    public Map<String, Object> detailForUser(UUID userId, UUID id) {
+        Map<String, Object> t = ownTicket(userId, id);
+        jdbc.update("UPDATE support_tickets SET user_unread = FALSE WHERE id = ? AND user_unread", id);
+        t.put("unread", false);
+        t.put("messages", messages(id));
+        return t;
+    }
+
+    public Map<String, Object> userReply(UUID userId, UUID id, String message, List<FileIn> files) {
+        Map<String, Object> t = ownTicket(userId, id);
+        if ("CLOSED".equals(t.get("status"))) throw new IllegalArgumentException("This ticket is closed. Please open a new ticket.");
+        String body = clean(message, 2000);
+        final List<Stored> pics = decodeFiles(files);
+        if (body.isEmpty() && pics.isEmpty()) throw new IllegalArgumentException("Please write your message or add a photo.");
+        Integer recent = jdbc.queryForObject("SELECT COUNT(*) FROM support_ticket_messages WHERE sender_id = ? AND sender_role = 'USER' AND created_at > now() - interval '1 hour'",
+                Integer.class, userId);
+        if (recent != null && recent >= MAX_MESSAGES_PER_HOUR) throw new IllegalArgumentException("You have sent many messages. Please wait a little before sending more.");
+        tx.executeWithoutResult(s -> {
+            addMessage(id, "USER", userId, body, pics);
+            jdbc.update("UPDATE support_tickets SET status = 'OPEN', admin_unread = TRUE, updated_at = now() WHERE id = ?", id);
+        });
+        alertAdmins("Reply on support ticket " + t.get("code"), body.isEmpty() ? "Sent a photo." : snippet(body, 100));
+        return detailForUser(userId, id);
+    }
+
+    public Map<String, Object> userClose(UUID userId, UUID id) {
+        ownTicket(userId, id);
+        jdbc.update("UPDATE support_tickets SET status = 'CLOSED', closed_at = now(), updated_at = now() WHERE id = ? AND status <> 'CLOSED'", id);
+        return detailForUser(userId, id);
+    }
+
+    // ------------------------------------------------------------------ admin
+
+    public Map<String, Object> summary() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("open", count("status = 'OPEN'"));
+        out.put("answered", count("status = 'ANSWERED'"));
+        out.put("closed", count("status = 'CLOSED'"));
+        out.put("unread", count("admin_unread AND status <> 'CLOSED'"));
+        return out;
+    }
+
+    public Map<String, Object> adminList(String status, String q, int page) {
+        String st = status == null ? "OPEN" : status.trim().toUpperCase();
+        List<Object> args = new ArrayList<>();
+        StringBuilder where = new StringBuilder(" WHERE 1 = 1");
+        if (Set.of("OPEN", "ANSWERED", "CLOSED").contains(st)) { where.append(" AND t.status = ?"); args.add(st); }
+        String needle = q == null ? "" : q.trim();
+        if (!needle.isEmpty()) {
+            String like = "%" + needle.toLowerCase().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+            where.append(" AND (LOWER(t.code) LIKE ? OR LOWER(t.subject) LIKE ? OR LOWER(u.full_name) LIKE ? OR LOWER(u.email) LIKE ? OR u.phone LIKE ?)");
+            args.add(like); args.add(like); args.add(like); args.add(like); args.add(like);
+        }
+        int p = Math.max(0, page);
+        List<Object> listArgs = new ArrayList<>(args);
+        listArgs.add(PAGE + 1);
+        listArgs.add(p * PAGE);
+        List<Map<String, Object>> rows = jdbc.query(
+                "SELECT t.id, t.code, t.subject, t.category, t.status, t.admin_unread, t.updated_at, u.full_name, "
+                        + "(SELECT m.body FROM support_ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_body "
+                        + "FROM support_tickets t JOIN users u ON u.id = t.user_id" + where
+                        + " ORDER BY t.admin_unread DESC, t.updated_at DESC LIMIT ? OFFSET ?",
+                (rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", rs.getObject("id", UUID.class));
+                    m.put("code", rs.getString("code"));
+                    m.put("subject", rs.getString("subject"));
+                    m.put("category", rs.getString("category"));
+                    m.put("status", rs.getString("status"));
+                    m.put("unread", rs.getBoolean("admin_unread"));
+                    m.put("updatedAt", ts(rs.getTimestamp("updated_at")));
+                    m.put("customer", rs.getString("full_name"));
+                    m.put("preview", previewText(rs.getString("last_body")));
+                    return m;
+                }, listArgs.toArray());
+        boolean more = rows.size() > PAGE;
+        if (more) rows = new ArrayList<>(rows.subList(0, PAGE));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("tickets", rows);
+        out.put("more", more);
+        out.put("summary", summary());
+        return out;
+    }
+
+    public Map<String, Object> adminDetail(UUID id) {
+        Map<String, Object> t = jdbc.query(
+                "SELECT t.id, t.code, t.subject, t.category, t.reference, t.status, t.created_at, t.updated_at, u.id AS uid, u.full_name, u.email, u.phone, u.account_number "
+                        + "FROM support_tickets t JOIN users u ON u.id = t.user_id WHERE t.id = ?",
+                rs -> {
+                    if (!rs.next()) return null;
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", rs.getObject("id", UUID.class));
+                    m.put("code", rs.getString("code"));
+                    m.put("subject", rs.getString("subject"));
+                    m.put("category", rs.getString("category"));
+                    m.put("reference", rs.getString("reference"));
+                    m.put("status", rs.getString("status"));
+                    m.put("createdAt", ts(rs.getTimestamp("created_at")));
+                    m.put("updatedAt", ts(rs.getTimestamp("updated_at")));
+                    m.put("customerId", rs.getObject("uid", UUID.class));
+                    m.put("customer", rs.getString("full_name"));
+                    m.put("email", rs.getString("email"));
+                    m.put("phone", rs.getString("phone"));
+                    m.put("accountNumber", rs.getString("account_number"));
+                    return m;
+                }, id);
+        if (t == null) throw new IllegalArgumentException("This ticket was not found.");
+        jdbc.update("UPDATE support_tickets SET admin_unread = FALSE WHERE id = ? AND admin_unread", id);
+        t.put("messages", messages(id));
+        return t;
+    }
+
+    public Map<String, Object> adminReply(User admin, UUID id, String message, List<FileIn> files) {
+        Map<String, Object> t = adminDetail(id);
+        if ("CLOSED".equals(t.get("status"))) throw new IllegalArgumentException("This ticket is closed. Reopen it first to reply.");
+        String body = clean(message, 2000);
+        final List<Stored> pics = decodeFiles(files);
+        if (body.isEmpty() && pics.isEmpty()) throw new IllegalArgumentException("Please write your reply or add a photo.");
+        tx.executeWithoutResult(s -> {
+            addMessage(id, "ADMIN", admin.getId(), body, pics);
+            jdbc.update("UPDATE support_tickets SET status = 'ANSWERED', user_unread = TRUE, admin_unread = FALSE, updated_at = now() WHERE id = ?", id);
+        });
+        tellCustomer((UUID) t.get("customerId"), "Support replied to " + t.get("code"), body.isEmpty() ? "Support sent you a photo." : snippet(body, 140));
+        audit.record(admin, "SUPPORT", "TICKET_REPLY", "Replied to support ticket " + t.get("code"), id, String.valueOf(t.get("customer")), null, null);
+        return adminDetail(id);
+    }
+
+    /** status: CLOSED or OPEN (reopen). */
+    public Map<String, Object> adminSetStatus(User admin, UUID id, String status) {
+        Map<String, Object> t = adminDetail(id);
+        boolean close = "CLOSED".equalsIgnoreCase(status);
+        if (!close && !"OPEN".equalsIgnoreCase(status)) throw new IllegalArgumentException("Unknown status.");
+        if (close) {
+            jdbc.update("UPDATE support_tickets SET status = 'CLOSED', closed_at = now(), updated_at = now(), user_unread = TRUE WHERE id = ? AND status <> 'CLOSED'", id);
+            tellCustomer((UUID) t.get("customerId"), "Support ticket " + t.get("code") + " closed", "Your ticket was closed. If you still need help, open a new ticket.");
+        } else {
+            jdbc.update("UPDATE support_tickets SET status = 'OPEN', closed_at = NULL, updated_at = now() WHERE id = ? AND status = 'CLOSED'", id);
+        }
+        audit.record(admin, "SUPPORT", close ? "TICKET_CLOSED" : "TICKET_REOPENED", (close ? "Closed" : "Reopened") + " support ticket " + t.get("code"),
+                id, String.valueOf(t.get("customer")), null, null);
+        return adminDetail(id);
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private Map<String, Object> ownTicket(UUID userId, UUID id) {
+        Map<String, Object> t = jdbc.query("SELECT id, code, subject, category, reference, status, created_at, updated_at FROM support_tickets WHERE id = ? AND user_id = ?",
+                rs -> {
+                    if (!rs.next()) return null;
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", rs.getObject("id", UUID.class));
+                    m.put("code", rs.getString("code"));
+                    m.put("subject", rs.getString("subject"));
+                    m.put("category", rs.getString("category"));
+                    m.put("reference", rs.getString("reference"));
+                    m.put("status", rs.getString("status"));
+                    m.put("createdAt", ts(rs.getTimestamp("created_at")));
+                    m.put("updatedAt", ts(rs.getTimestamp("updated_at")));
+                    return m;
+                }, id, userId);
+        if (t == null) throw new IllegalArgumentException("This ticket was not found.");
+        return t;
+    }
+
+    private List<Map<String, Object>> messages(UUID ticketId) {
+        Map<UUID, List<Map<String, Object>>> pics = new HashMap<>();
+        jdbc.query("SELECT id, message_id, name, content_type, size_bytes FROM support_ticket_files WHERE ticket_id = ? ORDER BY created_at, name",
+                (RowCallbackHandler) rs -> {
+                    Map<String, Object> f = new LinkedHashMap<>();
+                    f.put("id", rs.getObject("id", UUID.class));
+                    f.put("name", rs.getString("name"));
+                    f.put("type", rs.getString("content_type"));
+                    f.put("size", rs.getInt("size_bytes"));
+                    pics.computeIfAbsent(rs.getObject("message_id", UUID.class), k -> new ArrayList<>()).add(f);
+                }, ticketId);
+        return jdbc.query("SELECT id, sender_role, body, created_at FROM support_ticket_messages WHERE ticket_id = ? ORDER BY created_at, id",
+                (rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", rs.getObject("id", UUID.class));
+                    m.put("from", rs.getString("sender_role"));
+                    m.put("body", rs.getString("body"));
+                    m.put("at", ts(rs.getTimestamp("created_at")));
+                    m.put("files", pics.getOrDefault(rs.getObject("id", UUID.class), List.of()));
+                    return m;
+                }, ticketId);
+    }
+
+    private void addMessage(UUID ticketId, String role, UUID senderId, String body, List<Stored> pics) {
+        UUID mid = UUID.randomUUID();
+        jdbc.update("INSERT INTO support_ticket_messages (id, ticket_id, sender_role, sender_id, body) VALUES (?, ?, ?, ?, ?)", mid, ticketId, role, senderId, body);
+        for (Stored f : pics) {
+            jdbc.update("INSERT INTO support_ticket_files (id, message_id, ticket_id, name, content_type, size_bytes, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    UUID.randomUUID(), mid, ticketId, f.name(), f.type(), f.bytes().length, f.bytes());
+        }
+    }
+
+    private Map<String, Object> loadFile(String sql, Object... args) {
+        List<Map<String, Object>> rows = jdbc.query(sql, (rs, i) -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("name", rs.getString("name"));
+            m.put("contentType", rs.getString("content_type"));
+            m.put("data", Base64.getEncoder().encodeToString(rs.getBytes("data")));
+            return m;
+        }, args);
+        if (rows.isEmpty()) throw new IllegalArgumentException("This photo was not found.");
+        return rows.get(0);
+    }
+
+    /** Photos only (JPEG, PNG, WebP), at most 3 per message, each at most 900 KB. The kind is read from the bytes, not from what the app says. */
+    private static List<Stored> decodeFiles(List<FileIn> in) {
+        List<Stored> out = new ArrayList<>();
+        if (in == null || in.isEmpty()) return out;
+        if (in.size() > MAX_FILES) throw new IllegalArgumentException("You can add up to " + MAX_FILES + " photos to one message.");
+        for (FileIn f : in) {
+            if (f == null || f.data() == null || f.data().isBlank()) continue;
+            String d = f.data().trim();
+            int comma = d.indexOf(',');
+            if (d.startsWith("data:") && comma > 0) d = d.substring(comma + 1);
+            if (d.length() > MAX_FILE_BYTES * 4L / 3 + 16) throw new IllegalArgumentException("A photo is too large. Please choose a smaller one.");
+            byte[] b;
+            try {
+                b = Base64.getMimeDecoder().decode(d);
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("A photo could not be read. Please try again.");
+            }
+            if (b.length > MAX_FILE_BYTES) throw new IllegalArgumentException("A photo is too large. Please choose a smaller one.");
+            String type = imageType(b);
+            if (type == null) throw new IllegalArgumentException("Only photos (JPEG, PNG or WebP) can be added.");
+            out.add(new Stored(fileName(f.name(), type), type, b));
+        }
+        return out;
+    }
+
+    private static String imageType(byte[] b) {
+        if (b == null || b.length < 12) return null;
+        if ((b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) return "image/jpeg";
+        if ((b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') return "image/png";
+        if (b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') return "image/webp";
+        return null;
+    }
+
+    private static String fileName(String name, String type) {
+        String ext = "image/png".equals(type) ? ".png" : "image/webp".equals(type) ? ".webp" : ".jpg";
+        String n = name == null ? "" : name;
+        int slash = Math.max(n.lastIndexOf('/'), n.lastIndexOf('\\'));
+        if (slash >= 0) n = n.substring(slash + 1);
+        n = n.replaceAll("[^A-Za-z0-9._ -]", "_").trim();
+        if (n.length() > 60) n = n.substring(0, 60);
+        return n.isEmpty() ? "photo" + ext : n;
+    }
+
+    private static String previewText(String body) {
+        String s = snippet(body, 80);
+        return s.isEmpty() ? "Photo" : s;
+    }
+
+    private long count(String cond) {
+        Long n = jdbc.queryForObject("SELECT COUNT(*) FROM support_tickets WHERE " + cond, Long.class);
+        return n == null ? 0L : n;
+    }
+
+    private void alertAdmins(String title, String text) {
+        try {
+            adminAlerts.notifyAdmins(null, "messaging", "SUPPORT_TICKET", title, text);
+        } catch (RuntimeException e) {
+            log.warn("Could not alert admins about a support ticket: {}", e.toString());
+        }
+    }
+
+    private void tellCustomer(UUID userId, String title, String text) {
+        try {
+            notifications.create(userId, "SUPPORT_REPLY", title, text, null, null);
+            push.sendToUser(userId, title, text, Map.of("type", "SUPPORT_REPLY"));
+        } catch (RuntimeException e) {
+            log.warn("Could not notify a customer about a support ticket: {}", e.toString());
+        }
+    }
+
+    private static String clean(String s, int max) {
+        if (s == null) return "";
+        String t = s.replace("\r\n", "\n").replaceAll("[\\p{Cntrl}&&[^\n]]", " ").replaceAll("\n{3,}", "\n\n").trim();
+        return t.length() > max ? t.substring(0, max).trim() : t;
+    }
+
+    private static String snippet(String s, int max) {
+        if (s == null) return "";
+        String t = s.replaceAll("\\s+", " ").trim();
+        return t.length() > max ? t.substring(0, max - 1).trim() + "…" : t;
+    }
+
+    private static Instant ts(Timestamp t) {
+        return t == null ? null : t.toInstant();
+    }
+}

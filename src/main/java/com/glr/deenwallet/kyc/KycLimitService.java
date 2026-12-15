@@ -18,11 +18,11 @@ import java.util.UUID;
 /**
  * Daily conversion limits that depend on the customer's identity verification.
  *
- * One general daily transaction limit is shared by all services (mobile money, bank transfer, send abroad, crypto):
+ * One general daily transaction limit is shared by all services (mobile money, bank transfer, WAEC result pins, send abroad, crypto):
  * - Not ID-verified: SLE 1,000 per day in total.
  * - ID-verified (KYC): SLE 100,000 per day in total.
  * - The DeenWallet balance can hold at most SLE 20,000 (not verified) or SLE 200,000 (verified).
- * - WAEC result pins: never limited here, verified or not.
+ * - WAEC result pins count toward the limit (the pin price), verified or not.
  *
  * A "day" is the calendar day in Freetown (UTC+0), so the limit resets at midnight.
  * Cancelled, failed and refunded transfers do not use up the limit. All amounts are minor units (SLE x 100).
@@ -104,8 +104,8 @@ public class KycLimitService {
      */
     public void enforce(UUID userId, TransactionServiceType type, long minorUnits) {
         if (type != TransactionServiceType.MOBILE_MONEY && type != TransactionServiceType.BANK_TRANSFER
-                && type != TransactionServiceType.WALLET_RECEIVE) {
-            return; // WAEC pins are allowed whether verified or not.
+                && type != TransactionServiceType.WALLET_RECEIVE && type != TransactionServiceType.WAEC_RESULT_PIN) {
+            return;
         }
         enforceGeneral(userId, minorUnits);
     }
@@ -148,12 +148,13 @@ public class KycLimitService {
         return verified ? verifiedMinor : basicMinor;
     }
 
-    /** Everything counted today across all services except WAEC: mobile money, bank, send abroad and crypto. */
+    /** Everything counted today across all services: mobile money, bank, WAEC pins, send abroad and crypto. */
     private long usedToday(UUID userId) {
         Instant since = startOfToday();
         long used = transactions.sumKycCountedAmountSince(userId, TransactionServiceType.MOBILE_MONEY, since)
                 + transactions.sumKycCountedAmountSince(userId, TransactionServiceType.BANK_TRANSFER, since)
-                + transactions.sumKycCountedAmountSince(userId, TransactionServiceType.WALLET_RECEIVE, since);
+                + transactions.sumKycCountedAmountSince(userId, TransactionServiceType.WALLET_RECEIVE, since)
+                + transactions.sumKycCountedAmountSince(userId, TransactionServiceType.WAEC_RESULT_PIN, since);
         java.sql.Timestamp ts = java.sql.Timestamp.from(since);
         used += scalar("SELECT CAST(COALESCE(SUM(ROUND(send_amount * 100)), 0) AS BIGINT) FROM cross_border_transfers "
                 + "WHERE user_id = :u AND created_at >= :s AND status NOT IN ('FAILED','REFUNDED','REFUNDING')", userId, ts);

@@ -195,6 +195,16 @@ public class GlobalExceptionHandler {
                 .body(body(ex.getMessage()));
     }
 
+    /** A daily-limit or balance-limit answer: same 400 and message, plus a code so the apps can show a clear pop-up. */
+    @ExceptionHandler(com.glr.deenwallet.kyc.KycLimitExceededException.class)
+    public ResponseEntity<Map<String, String>> handleLimit(
+            com.glr.deenwallet.kyc.KycLimitExceededException ex) {
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("message", ex.getMessage() == null || ex.getMessage().isBlank() ? "You have reached your limit." : ex.getMessage(),
+                        "code", "LIMIT_REACHED"));
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handle(
             IllegalArgumentException ex) {

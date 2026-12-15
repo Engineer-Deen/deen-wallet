@@ -1699,6 +1699,14 @@
         .mail-thread::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
         .mail-thread::-webkit-scrollbar-thumb { background: #C5D0D6; border-radius: 6px; }
         .mail-who { font-size: 12.5px; color: var(--muted); margin: -2px 0 6px; word-break: break-all; }
+        .tk-attach { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+        .tk-add { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--primary, #0B7285); background: transparent; color: var(--primary, #0B7285); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+        .tk-thumb { position: relative; width: 56px; height: 56px; border-radius: 10px; overflow: hidden; border: 1px solid #DCE6EA; }
+        .tk-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .tk-thumb button { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; font-size: 11px; line-height: 18px; cursor: pointer; }
+        .tk-img { display: block; max-width: 100%; max-height: 190px; min-width: 90px; min-height: 60px; margin-top: 8px; border-radius: 10px; background: rgba(127,127,127,.18); cursor: pointer; }
+        .tk-viewer { position: fixed; inset: 0; z-index: 99999; background: rgba(0,0,0,.9); display: flex; align-items: center; justify-content: center; padding: 14px; }
+        .tk-viewer img { max-width: 100%; max-height: 100%; border-radius: 8px; }
         .mail-msg { width: 92%; padding: 12px 14px; margin-top: 10px; border-radius: 14px; background: #F3F6F8; }
         .mail-msg.in { margin-right: auto; border-top-left-radius: 4px; }
         .mail-msg.out { margin-left: auto; background: #E3F3F6; border-top-right-radius: 4px; }
@@ -1783,6 +1791,9 @@
             line-height: 1;
         }
 
+        .bottom-nav-btn .bottom-nav-icon { position: relative; }
+        .bottom-nav-count { position: absolute; top: -5px; right: -9px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #E85D5D; color: #fff; font-size: 10px; font-weight: 800; line-height: 16px; text-align: center; box-sizing: border-box; }
+        .bottom-nav-count.hidden { display: none; }
         .bottom-nav-btn small {
             font-size: 9px;
             line-height: 1;
@@ -3028,6 +3039,15 @@
                             <span class="mail-dot hidden" id="mail-card-badge"></span>
                             <span class="channel-go">&#8250;</span>
                         </button>
+                        <button type="button" class="channel-card" id="messaging-ch-tickets">
+                            <span class="channel-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg></span>
+                            <span class="channel-copy">
+                                <span class="channel-title">Support Tickets</span>
+                                <span class="channel-sub" style="display:block;">Messages customers send from the Support screen. Reply here.</span>
+                            </span>
+                            <span class="mail-dot hidden" id="tk-card-badge"></span>
+                            <span class="channel-go">&#8250;</span>
+                        </button>
                         <button type="button" class="channel-card soon" id="messaging-ch-sms">
                             <span class="channel-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg></span>
                             <span class="channel-copy">
@@ -3073,6 +3093,39 @@
                 <div id="messaging-result" class="messaging-result hidden"></div>
                 <button type="button" class="btn-primary" id="messaging-send-btn" style="margin-top:12px;">Send In-App Notification</button>
             </div>
+            </div>
+
+            <div id="messaging-tickets-view" class="hidden">
+                <button type="button" class="messaging-back" id="tk-back-btn">&#8592; All channels</button>
+                <div class="admin-card messaging-card" style="margin-top:4px;padding:12px 12px 10px;">
+                    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+                        <div style="min-width:0;"><p class="admin-card-title" style="margin:0;">Support Tickets</p><p class="admin-card-sub" id="tk-sub" style="margin:2px 0 0;"></p></div>
+                        <div style="display:flex;gap:6px;flex-shrink:0;"><button type="button" class="btn-sm refresh" id="tk-refresh">Refresh</button></div>
+                    </div>
+                    <div id="tk-error" class="error-state hidden"></div>
+                    <div class="wallet-tabs" id="tk-tabs" style="margin-top:10px;">
+                        <button type="button" class="mail-tab active" data-ttab="OPEN">Open <span class="mail-dot hidden" id="tk-tab-open"></span></button>
+                        <button type="button" class="mail-tab" data-ttab="ANSWERED">Answered</button>
+                        <button type="button" class="mail-tab" data-ttab="CLOSED">Closed</button>
+                    </div>
+                    <div class="wallet-search-wrap" style="margin-top:8px;"><input id="tk-search" name="tk_filter_q" class="wallet-input" type="text" inputmode="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search by ticket, subject, name, email or phone" /></div>
+                    <div id="tk-loading" class="loading-state hidden"><div class="spinner"></div>Loading&hellip;</div>
+                    <div id="tk-list"></div>
+                    <button type="button" class="btn-sm refresh hidden" id="tk-more" style="margin:10px 0 4px;width:100%;">Load more</button>
+                </div>
+
+                <div class="wallet-sheet-overlay" id="tk-thread-overlay" aria-hidden="true">
+                    <div class="wallet-sheet">
+                        <div class="wallet-sheet-head"><strong id="tk-thread-title">Ticket</strong><button type="button" class="wallet-sheet-close" id="tk-thread-close" aria-label="Close">&times;</button></div>
+                        <div id="tk-thread-who" class="mail-who"></div>
+                        <div id="tk-thread-body" class="mail-thread"></div>
+                        <div id="tk-reply-wrap" class="wallet-field"><label for="tk-reply-text">Your reply</label><textarea id="tk-reply-text" class="messaging-textarea" maxlength="2000" placeholder="Write your reply..."></textarea></div>
+                        <div class="tk-attach" id="tk-reply-pics"></div>
+                        <div class="wallet-note bad hidden" id="tk-reply-error"></div>
+                        <button type="button" class="btn-primary" id="tk-reply-send" style="margin-top:12px;">Send reply</button>
+                        <button type="button" class="btn-outline" id="tk-status-btn" style="margin-top:8px;width:100%;"></button>
+                    </div>
+                </div>
             </div>
 
             <div id="messaging-email-view" class="hidden">
@@ -3702,7 +3755,7 @@
                 <span>Audit</span>
             </button>
             <button type="button" class="bottom-nav-btn" data-bottom-tab="messaging" aria-label="Admin Messaging">
-                <span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8.5h8M8 12h5"/></svg></span>
+                <span class="bottom-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8.5h8M8 12h5"/></svg><span class="bottom-nav-count hidden" id="msg-tab-count"></span></span>
                 <span>Messaging</span>
             </button>
         </nav>
@@ -8916,6 +8969,9 @@
                 if (inapp) inapp.classList.toggle('hidden', view !== 'inapp');
                 var emailView = document.getElementById('messaging-email-view');
                 if (emailView) emailView.classList.toggle('hidden', view !== 'email');
+                var tkView = document.getElementById('messaging-tickets-view');
+                if (tkView) tkView.classList.toggle('hidden', view !== 'tickets');
+                if (view === 'hub' && typeof tkSummary === 'function') tkSummary();
                 var scroller = document.getElementById('tab-admin-messaging');
                 if (scroller) scroller.scrollTop = 0;
             }
@@ -8930,6 +8986,217 @@
                 if (smsCard) smsCard.addEventListener('click', function () { showToast('SMS notifications are coming soon.'); });
                 if (backBtn) backBtn.addEventListener('click', function () { showMessagingView('hub'); });
             })();
+
+            // SUPPORT TICKETS (customers write from the Support screen of the user app; admins answer here)
+            var tkState = { tab: 'OPEN', q: '', page: 0, rows: [], more: false, seq: 0, openId: null, status: '', busy: false };
+            function tkError(id, msg) { var el = document.getElementById(id); if (!el) return; if (!msg) { hide(el); return; } el.textContent = msg; show(el); }
+            function tkVisible() { var v = document.getElementById('messaging-tickets-view'); return !!v && !v.classList.contains('hidden'); }
+            // The number on the Messaging tab: support tickets waiting for a reply, plus unread emails once the inbox has been loaded.
+            var msgCounts = { tk: 0, mail: 0 };
+            function msgTabCount() {
+                var n = (msgCounts.tk || 0) + (msgCounts.mail || 0);
+                var b = document.getElementById('msg-tab-count'); if (!b) return;
+                b.textContent = n > 99 ? '99+' : (n > 0 ? String(n) : '');
+                b.classList.toggle('hidden', !(n > 0));
+            }
+            function tkSummary() {
+                return adminApiRequest('/api/admin/tickets/summary').then(function (s) {
+                    var n = (s && s.unread) || 0;
+                    msgCounts.tk = n; msgTabCount();
+                    var b = document.getElementById('tk-card-badge');
+                    if (b) { b.textContent = n > 0 ? String(n) : ''; b.classList.toggle('hidden', !(n > 0)); }
+                    var o = document.getElementById('tk-tab-open');
+                    if (o) { o.textContent = s && s.open > 0 ? String(s.open) : ''; o.classList.toggle('hidden', !(s && s.open > 0)); }
+                    var sub = document.getElementById('tk-sub');
+                    if (sub && s) sub.textContent = s.open + ' open \u00B7 ' + s.answered + ' answered \u00B7 ' + s.closed + ' closed';
+                }).catch(function () { });
+            }
+            function tkRowHtml(r, i) {
+                var pill = r.status === 'ANSWERED' ? '<span class="mail-pill ok">Answered</span>' : r.status === 'CLOSED' ? '<span class="mail-pill">Closed</span>' : '<span class="mail-pill wait">Open</span>';
+                return '<div class="audit-row' + (r.unread ? ' mail-unread' : '') + '" data-tidx="' + i + '">'
+                    + '<div class="audit-dot c-USERS">' + escapeHtml(((r.customer || '?').charAt(0) || '?').toUpperCase()) + '</div>'
+                    + '<div class="audit-main"><div class="audit-title">' + escapeHtml(r.customer || '') + ' <span class="mail-count">' + escapeHtml(r.code) + '</span></div>'
+                    + '<div class="audit-sub"><strong>' + escapeHtml(r.subject || '') + '</strong><br>' + escapeHtml(r.preview || '') + '</div></div>'
+                    + '<div class="audit-time">' + escapeHtml(mailTime(r.updatedAt)) + '<br>' + pill + '</div></div>';
+            }
+            function tkRender() {
+                var list = document.getElementById('tk-list');
+                if (!tkState.rows.length) {
+                    list.innerHTML = '<div class="empty-state">' + (tkState.q ? 'No matching tickets.' : 'No tickets here.') + '</div>';
+                } else {
+                    list.innerHTML = tkState.rows.map(tkRowHtml).join('');
+                }
+                document.getElementById('tk-more').classList.toggle('hidden', !tkState.more);
+                list.querySelectorAll('[data-tidx]').forEach(function (el) {
+                    el.addEventListener('click', function () { var r = tkState.rows[Number(el.getAttribute('data-tidx'))]; if (r) tkOpen(r.id); });
+                });
+            }
+            function tkLoad(append, silent) {
+                var loading = document.getElementById('tk-loading');
+                var seq = ++tkState.seq;
+                if (!append) tkState.page = 0; else tkState.page++;
+                if (!silent && !append) { tkState.rows = []; show(loading); }
+                var params = { status: tkState.tab, page: tkState.page };
+                if (tkState.q) params.q = tkState.q;
+                return adminApiRequest('/api/admin/tickets', { params: params, timeoutMs: 30000 }).then(function (r) {
+                    if (seq !== tkState.seq) return;
+                    hide(loading);
+                    tkState.rows = append ? tkState.rows.concat(r.tickets || []) : (r.tickets || []);
+                    tkState.more = !!r.more;
+                    tkError('tk-error', null); tkRender(); tkSummary();
+                }).catch(function (e) {
+                    if (seq !== tkState.seq) return;
+                    hide(loading);
+                    if (!silent) tkError('tk-error', e.message || 'Could not load the tickets.');
+                    tkRender();
+                });
+            }
+            var tkPics = [], tkFiles = {};
+            function tkShrink(file) {
+                return new Promise(function (resolve, reject) {
+                    var url = URL.createObjectURL(file); var img = new Image();
+                    img.onload = function () {
+                        try {
+                            var w = img.naturalWidth, h = img.naturalHeight; if (!w || !h) throw new Error('empty');
+                            var side = 1280, out = '';
+                            for (var round = 0; round < 3; round++) {
+                                var k = Math.min(1, side / Math.max(w, h));
+                                var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+                                var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+                                for (var q = 0.8; q >= 0.4; q -= 0.1) { out = c.toDataURL('image/jpeg', q); if (out.length * 3 / 4 < 700000) break; }
+                                if (out.length * 3 / 4 < 700000) break;
+                                side = Math.round(side * 0.75);
+                            }
+                            URL.revokeObjectURL(url);
+                            if (out.length * 3 / 4 >= 800000) reject(new Error('That photo is too large. Please choose another.')); else resolve(out);
+                        } catch (e) { URL.revokeObjectURL(url); reject(new Error('That file is not a photo we can read.')); }
+                    };
+                    img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('That file is not a photo we can read.')); };
+                    img.src = url;
+                });
+            }
+            function tkRenderPics() {
+                var box = document.getElementById('tk-reply-pics'); if (!box) return;
+                box.innerHTML = '';
+                tkPics.forEach(function (p, i) {
+                    var t = document.createElement('div'); t.className = 'tk-thumb';
+                    var im = document.createElement('img'); im.src = p.data; im.alt = '';
+                    var x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Remove photo'); x.textContent = '\u00D7';
+                    x.addEventListener('click', function () { tkPics.splice(i, 1); tkRenderPics(); });
+                    t.appendChild(im); t.appendChild(x); box.appendChild(t);
+                });
+                if (tkPics.length < 3) {
+                    var b = document.createElement('button'); b.type = 'button'; b.className = 'tk-add';
+                    b.textContent = tkPics.length ? '+ Add another photo' : '+ Add photo';
+                    b.addEventListener('click', function () {
+                        var input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*'; input.style.display = 'none';
+                        input.addEventListener('change', function () {
+                            var f = input.files && input.files[0]; input.remove(); if (!f) return;
+                            tkShrink(f).then(function (data) { tkPics.push({ name: (f.name || 'photo').replace(/\.[^.]*$/, '') + '.jpg', data: data }); tkRenderPics(); })
+                                .catch(function (e) { tkError('tk-reply-error', (e && e.message) || 'Could not add that photo.'); });
+                        });
+                        document.body.appendChild(input); input.click();
+                    });
+                    box.appendChild(b);
+                }
+            }
+            function tkLoadPhoto(img, fid) {
+                function show(url) { img.src = url; img.addEventListener('click', function () {
+                    var v = document.createElement('div'); v.className = 'tk-viewer'; var big = document.createElement('img'); big.src = url; big.alt = 'Photo'; v.appendChild(big);
+                    v.addEventListener('click', function () { v.remove(); }); document.body.appendChild(v); }); }
+                if (tkFiles[fid]) { show(tkFiles[fid]); return; }
+                adminApiRequest('/api/admin/tickets/files/' + encodeURIComponent(fid), { timeoutMs: 30000 }).then(function (r) {
+                    tkFiles[fid] = 'data:' + r.contentType + ';base64,' + r.data; show(tkFiles[fid]);
+                }).catch(function () { img.alt = 'Photo could not be loaded'; });
+            }
+            function tkRenderThread(t) {
+                tkState.status = t.status;
+                document.getElementById('tk-thread-title').textContent = t.code + ' \u00B7 ' + (t.subject || '');
+                document.getElementById('tk-thread-who').textContent = (t.customer || '') + ' - ' + (t.email || '') + ' - ' + (t.phone || '') + ' - Acc ' + (t.accountNumber || '')
+                    + (t.reference ? ' - Ref ' + t.reference : '') + ' - ' + (t.category || '');
+                var html = '';
+                (t.messages || []).forEach(function (m) {
+                    var out = m.from === 'ADMIN';
+                    html += '<div class="mail-msg ' + (out ? 'out' : 'in') + '">'
+                        + '<div class="mail-head"><span class="mail-av">' + escapeHtml(out ? 'S' : ((t.customer || '?').charAt(0) || '?').toUpperCase()) + '</span>'
+                        + '<span class="mail-name">' + escapeHtml(out ? 'Support' : (t.customer || 'Customer')) + '</span>'
+                        + '<span class="mail-when">' + escapeHtml(mailFullTime(m.at)) + '</span></div>'
+                        + (m.body ? '<div class="mail-body">' + escapeHtml(m.body) + '</div>' : '')
+                        + (m.files || []).map(function (f) { return '<img class="tk-img" alt="' + escapeHtml(f.name || 'Photo') + '" data-fid="' + escapeHtml(String(f.id)) + '">'; }).join('')
+                        + '</div>';
+                });
+                var box = document.getElementById('tk-thread-body');
+                box.innerHTML = html;
+                box.querySelectorAll('img[data-fid]').forEach(function (im) { tkLoadPhoto(im, im.getAttribute('data-fid')); });
+                box.scrollTop = box.scrollHeight;
+                var closed = t.status === 'CLOSED';
+                document.getElementById('tk-reply-wrap').classList.toggle('hidden', closed);
+                document.getElementById('tk-reply-send').classList.toggle('hidden', closed);
+                document.getElementById('tk-reply-pics').classList.toggle('hidden', closed);
+                var sb = document.getElementById('tk-status-btn');
+                sb.textContent = closed ? 'Reopen ticket' : 'Close ticket';
+            }
+            function tkOpen(id) {
+                tkState.openId = id;
+                tkError('tk-reply-error', null);
+                document.getElementById('tk-reply-text').value = '';
+                tkPics = []; tkRenderPics();
+                document.getElementById('tk-thread-title').textContent = 'Loading...';
+                document.getElementById('tk-thread-who').textContent = '';
+                document.getElementById('tk-thread-body').innerHTML = '';
+                mailSheet('tk-thread-overlay', true);
+                adminApiRequest('/api/admin/tickets/' + encodeURIComponent(id), { timeoutMs: 30000 }).then(function (t) {
+                    if (tkState.openId !== id) return;
+                    tkRenderThread(t);
+                    tkState.rows.forEach(function (r) { if (r.id === id) r.unread = false; });
+                    tkRender(); tkSummary();
+                }).catch(function (e) { tkError('tk-reply-error', e.message || 'Could not open this ticket.'); });
+            }
+            function tkSendReply() {
+                var id = tkState.openId; if (!id || tkState.busy) return;
+                var text = document.getElementById('tk-reply-text').value.trim();
+                if (!text && !tkPics.length) { tkError('tk-reply-error', 'Please write your reply or add a photo.'); return; }
+                tkState.busy = true;
+                var b = document.getElementById('tk-reply-send'); b.disabled = true; var label = b.textContent; b.textContent = 'Sending...';
+                tkError('tk-reply-error', null);
+                adminApiRequest('/api/admin/tickets/' + encodeURIComponent(id) + '/reply', { method: 'POST', body: { message: text, files: tkPics.map(function (p) { return { name: p.name, data: p.data }; }) }, timeoutMs: 60000 }).then(function (t) {
+                    document.getElementById('tk-reply-text').value = ''; tkPics = []; tkRenderPics();
+                    tkRenderThread(t); showToast('Reply sent.'); tkLoad(false, true);
+                }).catch(function (e) { tkError('tk-reply-error', e.message || 'The reply could not be sent.'); })
+                    .then(function () { tkState.busy = false; b.disabled = false; b.textContent = label; });
+            }
+            function tkToggleStatus() {
+                var id = tkState.openId; if (!id || tkState.busy) return;
+                tkState.busy = true;
+                adminApiRequest('/api/admin/tickets/' + encodeURIComponent(id) + '/status', { method: 'POST', body: { status: tkState.status === 'CLOSED' ? 'OPEN' : 'CLOSED' } }).then(function (t) {
+                    tkRenderThread(t); tkLoad(false, true);
+                }).catch(function (e) { tkError('tk-reply-error', e.message || 'Could not change the ticket.'); })
+                    .then(function () { tkState.busy = false; });
+            }
+            (function () {
+                var card = document.getElementById('messaging-ch-tickets');
+                if (card) card.addEventListener('click', function () { showMessagingView('tickets'); tkState.tab = 'OPEN'; tkSetTab(); tkLoad(false, false); });
+                var back = document.getElementById('tk-back-btn');
+                if (back) back.addEventListener('click', function () { showMessagingView('hub'); });
+                document.getElementById('tk-refresh').addEventListener('click', function () { tkLoad(false, false); });
+                document.getElementById('tk-more').addEventListener('click', function () { tkLoad(true, false); });
+                document.getElementById('tk-thread-close').addEventListener('click', function () { tkState.openId = null; mailSheet('tk-thread-overlay', false); });
+                document.getElementById('tk-reply-send').addEventListener('click', tkSendReply);
+                document.getElementById('tk-status-btn').addEventListener('click', tkToggleStatus);
+                var tabs = document.querySelectorAll('#tk-tabs [data-ttab]');
+                tabs.forEach(function (b) { b.addEventListener('click', function () { tkState.tab = b.getAttribute('data-ttab'); tkSetTab(); tkLoad(false, false); }); });
+                var timer = null;
+                var sx = document.getElementById('tk-search');
+                sx.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { tkState.q = sx.value.trim(); tkLoad(false, false); }, 350); });
+                setInterval(function () { if (!document.hidden && tkVisible() && !tkState.openId) tkLoad(false, true); }, 20000);
+                // Keeps the number on the Messaging tab current (only for admins who have the Messaging section).
+                function tkTabPoll() { if (!document.hidden && getToken() && adminDeniedSections().indexOf('messaging') < 0) tkSummary(); }
+                setTimeout(tkTabPoll, 2500);
+                setInterval(tkTabPoll, 30000);
+            })();
+            function tkSetTab() {
+                document.querySelectorAll('#tk-tabs [data-ttab]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-ttab') === tkState.tab); });
+            }
 
             // EMAIL (shared support inbox: customer emails in, replies out)
             var mailState = { tab: 'inbox', q: '', rows: [], more: false, seq: 0, loading: false, timer: null, summary: null, openId: null,
@@ -8984,6 +9251,7 @@
             function mailApplySummary(s) {
                 if (!s) return;
                 mailState.summary = s;
+                msgCounts.mail = s.unread > 0 ? s.unread : 0; msgTabCount();
                 var badge = document.getElementById('mail-card-badge');
                 if (badge) {
                     badge.textContent = s.unread > 0 ? String(s.unread) : '';

@@ -154,6 +154,7 @@ public class SecurityConfig {
                                 "/api/cross-border/**",
                                 "/api/my-wallet/**",
                                 "/api/abroad/**",
+                                "/api/tickets/**",
                                 "/api/notifications/**"
                         ).hasRole("USER")
 

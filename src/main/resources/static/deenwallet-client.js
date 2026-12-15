@@ -1273,6 +1273,10 @@ async function apiRequest(path, { method = 'GET', params, body, headers: extraHe
         reportApiFailure(errorMsg || 'Something went wrong.', retryResponse.status);
         const err = new Error(errorMsg || 'Something went wrong.');
         err.status = retryResponse.status;
+        if (retryData && retryData.code === 'LIMIT_REACHED') {
+          err.limit = true;
+          if (typeof window.dwShowLimit === 'function') window.dwShowLimit(errorMsg);
+        }
         const retryAfter = retryResponse.headers.get('Retry-After');
         if (retryAfter) err.retryAfter = Number(retryAfter) || 0;
         throw err;
@@ -1288,6 +1292,10 @@ async function apiRequest(path, { method = 'GET', params, body, headers: extraHe
       const message = (data && (data.message || data.error)) || 'Something went wrong.';
       const error = new Error(message);
       error.status = response.status;
+      if (data && data.code === 'LIMIT_REACHED') {
+        error.limit = true;
+        if (typeof window.dwShowLimit === 'function') window.dwShowLimit(message);   // a clear pop-up, so the person is never left guessing
+      }
       const retryAfter = response.headers.get('Retry-After');
       if (retryAfter) error.retryAfter = Number(retryAfter) || 0;
       if ((response.status === 403 || response.status === 423) && (message.toLowerCase().includes('locked') || message.toLowerCase().includes('blocked'))) {
