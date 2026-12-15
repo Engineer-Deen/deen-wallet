@@ -1516,7 +1516,7 @@
           if (!accessToken || !refreshToken) throw new Error('Login response is missing authentication tokens.');
           setTokens(accessToken, refreshToken);
           markAppUnlocked();
-          sessionStorage.removeItem('deenwallet_account_locked');
+          localStorage.removeItem('deenwallet_account_locked');
           localStorage.setItem(DEENWALLET_CONFIG.TOKEN_STORAGE_KEY, accessToken);
           localStorage.setItem(DEENWALLET_CONFIG.USER_STORAGE_KEY, JSON.stringify({
             firstName: data.firstName,

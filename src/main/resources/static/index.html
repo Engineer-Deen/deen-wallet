@@ -5693,7 +5693,7 @@
 <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-messaging-compat.js"></script>
 
-<script src="deenwallet-client.js?v=xb3"></script>
+<script src="deenwallet-client.js?v=xb4"></script>
 <script src="qr.js"></script>
 <script>
     // SECURITY: escape any server-supplied string (holder names, error
@@ -7467,7 +7467,7 @@
                         firstName: fresh.firstName, accountNumber: fresh.accountNumber, role: fresh.role, locked: fresh.locked
                     }));
                     if (!fresh.locked && fresh.active) {
-                        sessionStorage.removeItem('deenwallet_account_locked');
+                        localStorage.removeItem('deenwallet_account_locked');
                         hideLockedModal();
                         pinAttempts = 0;
                         pinHiddenInput.value = '';
@@ -7514,6 +7514,12 @@
         let pendingPinAction = null;
 
         function showPinModal(message, confirmAction) {
+            // While the account is blocked for a wrong PIN, the PIN pad is never offered (not even after the app was closed
+            // and opened again): the blocked message stays until an administrator unlocks the account.
+            if (localStorage.getItem('deenwallet_account_locked') === 'true') {
+                showLockedModal('Your account has been blocked because the PIN was entered incorrectly 3 times. Contact support or wait for an administrator to unlock it.');
+                return;
+            }
             // Warm the connection and renew the login while the person types, so checking the PIN is one quick trip.
             if (typeof prepareFastRequest === 'function') prepareFastRequest();
             pinModalActive = true;
@@ -7607,7 +7613,7 @@
         function onUnlockSuccess() {
             pinAttempts = 0;
             pinErrorMsg.textContent = '';
-            sessionStorage.removeItem('deenwallet_account_locked');
+            localStorage.removeItem('deenwallet_account_locked');
             markAppUnlocked();
             const afterPin = pendingPinAction;
             pendingPinAction = null;
@@ -7739,7 +7745,7 @@
                     bioLockErr('Unable to reach the server. Please check your connection and try again.');
                 } else if (error && error.status === 423) {
                     pendingPinAction = null;
-                    sessionStorage.setItem('deenwallet_account_locked', 'true');
+                    localStorage.setItem('deenwallet_account_locked', 'true');
                     hidePinModal();
                     showLockedModal('Your account has been locked. Contact support or wait for an administrator to unlock it.');
                 } else if (error && error.code === 'LEGACY_CREDENTIAL') {
@@ -7782,7 +7788,7 @@
                 const locked = error.status === 423 || (error.message || '').toLowerCase().includes('locked');
                 if (locked) {
                     pinAttempts = MAX_PIN_ATTEMPTS;
-                    sessionStorage.setItem('deenwallet_account_locked', 'true');
+                    localStorage.setItem('deenwallet_account_locked', 'true');
                     pendingPinAction = null;
                     hidePinModal();
                     showLockedModal('Your account has been blocked because the PIN was entered incorrectly 3 times. Contact support or wait for an administrator to unlock it.');
@@ -12775,8 +12781,10 @@
         });
 
         // STARTUP CHECK – locked account
-        if (sessionStorage.getItem('deenwallet_account_locked') === 'true') {
-            showLockedModal('Your account has been locked. Please contact support.');
+        if (localStorage.getItem('deenwallet_account_locked') === 'true') {
+            showLockedModal('Your account has been blocked because the PIN was entered incorrectly 3 times. Contact support or wait for an administrator to unlock it.');
+            // If an administrator has unlocked it in the meantime, this finds out and lets the person continue.
+            setTimeout(function () { if (lockedCheckBtn && !lockedCheckBtn.disabled) lockedCheckBtn.click(); }, 500);
         }
 
         // INIT

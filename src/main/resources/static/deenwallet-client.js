@@ -1251,7 +1251,7 @@ async function apiRequest(path, { method = 'GET', params, body, headers: extraHe
         const errorMsg = retryData?.message || retryData?.error || '';
 
         if (retryResponse.status === 423 || errorMsg.toLowerCase().includes('locked') || errorMsg.toLowerCase().includes('blocked')) {
-          sessionStorage.setItem('deenwallet_account_locked', 'true');
+          localStorage.setItem('deenwallet_account_locked', 'true');
           reportApiFailure(errorMsg || 'Account locked.', retryResponse.status);
           const err = new Error(errorMsg || 'Account locked.');
           err.status = retryResponse.status;
@@ -1299,7 +1299,7 @@ async function apiRequest(path, { method = 'GET', params, body, headers: extraHe
       const retryAfter = response.headers.get('Retry-After');
       if (retryAfter) error.retryAfter = Number(retryAfter) || 0;
       if ((response.status === 403 || response.status === 423) && (message.toLowerCase().includes('locked') || message.toLowerCase().includes('blocked'))) {
-        sessionStorage.setItem('deenwallet_account_locked', 'true');
+        localStorage.setItem('deenwallet_account_locked', 'true');
       }
       // Trace WHICH endpoint failed, not just that something on the page went wrong.
       reportApiFailure(message, response.status);
@@ -1385,8 +1385,8 @@ async function logout() {
 
   if (refresh) { try { await fetch(DEENWALLET_CONFIG.API_BASE_URL + '/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: refresh }) }); } catch (_) {} }
   clearTokens();
-  sessionStorage.removeItem('deenwallet_session_last_active');
-  sessionStorage.removeItem('deenwallet_account_locked');
+  localStorage.removeItem('deenwallet_session_last_active');
+  localStorage.removeItem('deenwallet_account_locked');
   window.location.href = DEENWALLET_CONFIG.AUTH_PAGE;
 }
 
@@ -1715,7 +1715,7 @@ async function checkUserLocked() {
     const profile = await apiRequest('/api/users/me');
     return profile.locked || false;
   } catch (_) {
-    if (sessionStorage.getItem('deenwallet_account_locked') === 'true') {
+    if (localStorage.getItem('deenwallet_account_locked') === 'true') {
       return true;
     }
     return false;
