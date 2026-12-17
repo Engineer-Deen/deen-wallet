@@ -574,6 +574,9 @@ final class EmailTemplates {
                     <p style="margin: 6px 0 0 0; color: %2$s; font-size: 14px;">Total paid: SLE %4$s</p>
                 </div>
                 %5$s
+                <p style="margin: 0 0 16px 0; color: %1$s; font-size: 15px; line-height: 1.5; text-align: center;">
+                    Click here <a href="https://www.waecsierra-leone.org/" style="color: #0B7285; font-weight: 700; text-decoration: underline;">https://www.waecsierra-leone.org/</a> to access result
+                </p>
                 <p style="margin: 0; color: %2$s; font-size: 13px; line-height: 1.5; text-align: center;">
                     Keep these codes private and do not share them. You can also find them in the Notifications section of the DeenWallet Transfer app.
                     Thank you for using DeenWallet Transfer.
