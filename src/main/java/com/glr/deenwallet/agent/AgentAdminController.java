@@ -66,6 +66,12 @@ public class AgentAdminController {
         return ResponseEntity.ok(service.decide(admin(), id, r.action(), r.reason(), r.pin()));
     }
 
+    /** WAEC pin selling for this agent: action APPROVE, REJECT, SUSPEND or REINSTATE (reason for REJECT and SUSPEND, and the admin PIN). */
+    @PostMapping("/{id}/waec")
+    public ResponseEntity<Map<String, Object>> waec(@PathVariable("id") UUID id, @RequestBody DecisionIn r) {
+        return ResponseEntity.ok(service.waecDecide(admin(), id, r.action(), r.reason(), r.pin()));
+    }
+
     /** action: ACTIVATE, DEACTIVATE, UNLOCK, RESET_LOGIN or VERIFY_EMAIL. */
     @PostMapping("/{id}/account")
     public ResponseEntity<Map<String, Object>> account(@PathVariable("id") UUID id, @RequestBody AccountIn r) {

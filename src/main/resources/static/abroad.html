@@ -55,6 +55,7 @@ select.inp{appearance:none;-webkit-appearance:none;background:#fff url("data:ima
 .btn[disabled]{opacity:.55;cursor:not-allowed;box-shadow:none}
 .btn.ghost{background:#fff;color:var(--lagoon-d);border:1.5px solid var(--line);box-shadow:none;margin-top:10px}
 .msg{margin:0 0 14px;padding:11px 13px;border-radius:12px;font-size:14px;background:#FDECEA;color:#8B1E1E;border:1px solid #F5C2C2}
+.step-h{margin:0 0 14px;font-size:13px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--lagoon-d)}
 .fine{margin:12px 2px 0;font-size:12.5px;color:var(--ink2);text-align:center}
 .hint{margin:6px 2px 0;font-size:12.5px;color:var(--ink2)}
 .scene{text-align:center;padding:10px 0 4px}
@@ -83,6 +84,22 @@ select.inp{appearance:none;-webkit-appearance:none;background:#fff url("data:ima
 
   <div id="dead" class="card hidden"><div class="scene"><div class="tick bad">!</div><h2>Link not available</h2><p id="deadText">This payment link is not available. Please ask the person who sent it for a new link.</p></div></div>
 
+  <div id="look" class="card hidden">
+    <div class="scene" style="padding-bottom:14px"><h2 id="lkTitle">Who are you sending to?</h2><p id="lkSub">Type the receiver's DeenWallet phone number or 9-digit account number.</p></div>
+    <div class="msg hidden" id="lkErr"></div>
+    <div id="lkStep1">
+      <div class="field"><label class="l" for="lkNum">Receiver's DeenWallet number</label><input class="inp" id="lkNum" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="e.g. 076 123456" /></div>
+      <button class="btn" id="lkGo" disabled>Continue</button>
+      <p class="fine">Only people registered and verified on DeenWallet Transfer can receive money here.</p>
+    </div>
+    <div class="hidden" id="lkStep2">
+      <div class="hero" style="margin-top:0"><div class="payto"><div class="avatar" id="lkAvatar">D</div><div class="who"><small>You are sending to</small><strong id="lkName"></strong></div></div></div>
+      <div class="sum" style="margin-top:14px"><div><span>DeenWallet number</span><span id="lkNumShow"></span></div><div><span>Country</span><span>Sierra Leone</span></div></div>
+      <button class="btn" id="lkYes" style="margin-top:6px">Continue</button>
+      <button class="btn ghost" id="lkNo">Change number</button>
+    </div>
+  </div>
+
   <div id="main" class="hidden">
     <div class="hero">
       <div class="payto"><div class="avatar" id="avatar">D</div><div class="who"><small>You are paying</small><strong id="toName"></strong></div></div>
@@ -91,18 +108,23 @@ select.inp{appearance:none;-webkit-appearance:none;background:#fff url("data:ima
 
     <div class="card" id="form">
       <div class="msg hidden" id="err"></div>
+      <div class="step-h">Sender details</div>
       <div class="field"><label class="l" for="country">Your country</label><select class="inp" id="country"></select></div>
-      <div class="field" id="provField"><label class="l">Pay with</label><div class="provs" id="provs"></div></div>
+      <div class="field hidden" id="provField"><label class="l">Choose how you will pay</label><div class="provs" id="provs"></div></div>
+      <div class="hidden" id="rest">
       <div class="field"><label class="l" for="phone">Your mobile money number</label><div class="phone"><b id="dial">+</b><input id="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="Number" /></div><div class="hint" id="phoneHint"></div></div>
       <div class="field hidden" id="codeField"><label class="l" for="code">Authorisation code</label><input class="inp" id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code from your provider" /><div class="hint">Your provider gives you this code before you pay (for example by dialling a short code). Enter it here.</div></div>
-      <div class="field"><label class="l" for="sname">Your name</label><input class="inp" id="sname" autocomplete="name" maxlength="60" placeholder="So they know who sent it" /></div>
+      <div class="field"><label class="l" for="sname">Your full name</label><input class="inp" id="sname" autocomplete="name" maxlength="60" placeholder="First and last name" /></div>
+      <div class="field"><label class="l" for="semail">Your email</label><input class="inp" id="semail" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="Your receipt is sent here" /></div>
+      <div class="field"><label class="l" for="sreason">Reason for payment</label><input class="inp" id="sreason" maxlength="200" autocomplete="off" placeholder="e.g. Family support, school fees" /></div>
       <div class="field"><label class="l" for="amount">You send</label><div class="amt"><span id="cur">---</span><input class="inp" id="amount" inputmode="decimal" placeholder="0" autocomplete="off" /></div><div class="hint" id="limits"></div></div>
       <div class="sum">
         <div><span>Rate</span><span id="rateText">-</span></div>
         <div class="t"><span id="recvLabel">They receive</span><span id="recvText">SLE 0.00</span></div>
       </div>
-      <button class="btn" id="pay" disabled>Pay</button>
-      <p class="fine">There is no fee added to what you type. The rate is shown above before you pay.</p>
+      <button class="btn" id="pay" disabled>Continue</button>
+      <p class="fine">There is no fee added to what you type. The rate is shown above before you pay. A PDF receipt is emailed to you after payment.</p>
+      </div>
     </div>
 
     <div class="card hidden" id="wait"><div class="scene">
@@ -149,8 +171,9 @@ select.inp{appearance:none;-webkit-appearance:none;background:#fff url("data:ima
 
   function paintCountries() {
     var s = $('country'); s.textContent = '';
+    var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Choose your country'; s.appendChild(o0);
     data.countries.forEach(function (c, i) { var o = document.createElement('option'); o.value = String(i); o.textContent = c.name + ' (+' + c.prefix + ')'; s.appendChild(o); });
-    pickCountry(0);
+    country = null; prov = null; $('provField').classList.add('hidden'); $('rest').classList.add('hidden');
   }
   function pickCountry(i) {
     country = data.countries[i]; prov = null;
@@ -164,10 +187,11 @@ select.inp{appearance:none;-webkit-appearance:none;background:#fff url("data:ima
       b.addEventListener('click', function () { pickProvider(k); });
       box.appendChild(b);
     });
-    pickProvider(0);
+    prov = null; $('provField').classList.remove('hidden'); $('rest').classList.add('hidden'); refresh();
   }
   function pickProvider(k) {
     prov = country.providers[k];
+    $('rest').classList.remove('hidden');
     Array.prototype.forEach.call($('provs').children, function (b, j) { b.setAttribute('aria-pressed', j === k ? 'true' : 'false'); });
     $('cur').textContent = prov.currency;
     $('codeField').classList.toggle('hidden', prov.authType !== 'PREAUTH');
@@ -181,11 +205,15 @@ select.inp{appearance:none;-webkit-appearance:none;background:#fff url("data:ima
   }
   function amountValue() { var v = parseFloat($('amount').value); return isFinite(v) && v > 0 ? v : 0; }
   function problem() {
+    if (!country) return 'country';
+    if (!prov) return 'method';
     var a = amountValue(); if (!a) return 'amount';
     if (prov.min && a < Number(prov.min)) return 'min';
     if (prov.max && a > Number(prov.max)) return 'max';
     var ph = $('phone').value.replace(/\D/g, ''); if (ph.length < country.numberMin) return 'phone';
-    if ($('sname').value.trim().length < 2) return 'name';
+    if (!/\S+\s+\S+/.test($('sname').value.trim())) return 'name';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test($('semail').value.trim())) return 'email';
+    if ($('sreason').value.trim().length < 3) return 'reason';
     if (prov.authType === 'PREAUTH' && $('code').value.replace(/\D/g, '').length < 3) return 'code';
     return '';
   }
@@ -196,7 +224,7 @@ select.inp{appearance:none;-webkit-appearance:none;background:#fff url("data:ima
     $('recvLabel').textContent = (data.name.split(' ')[0] || 'They') + ' receives';
     var p = problem();
     $('pay').disabled = busy || !!p;
-    $('pay').textContent = a ? 'Pay ' + prov.currency + ' ' + num(a, dec(prov)) : 'Pay';
+    $('pay').textContent = a ? 'Continue \u00B7 ' + prov.currency + ' ' + num(a, dec(prov)) : 'Continue';
   }
 
   function start() {
@@ -204,7 +232,7 @@ select.inp{appearance:none;-webkit-appearance:none;background:#fff url("data:ima
     busy = true; showErr(''); refresh();
     api('/api/public/abroad/' + slug + '/start', { method: 'POST', body: {
       provider: prov.provider, currency: prov.currency, amount: amountValue().toFixed(dec(prov)),
-      phone: $('phone').value, senderName: $('sname').value.trim(), authCode: prov.authType === 'PREAUTH' ? $('code').value.replace(/\D/g, '') : null
+      phone: $('phone').value, senderName: $('sname').value.trim(), senderEmail: $('semail').value.trim(), reason: $('sreason').value.trim(), authCode: prov.authType === 'PREAUTH' ? $('code').value.replace(/\D/g, '') : null
     } }).then(function (r) { busy = false; track(r); })
       .catch(function (e) { busy = false; showErr(e.message); refresh(); });
   }
@@ -237,7 +265,7 @@ select.inp{appearance:none;-webkit-appearance:none;background:#fff url("data:ima
     $('doneIc').textContent = ok ? '✓' : (r.status === 'REVIEW' ? '…' : '!');
     $('doneIc').className = 'tick' + (ok ? '' : (r.status === 'REVIEW' ? '' : ' bad'));
     $('doneTitle').textContent = ok ? 'Payment sent' : r.status === 'REVIEW' ? 'Payment is being checked' : 'Payment not completed';
-    $('doneText').textContent = r.message;
+    $('doneText').textContent = r.message + (ok && r.receiptEmail ? ' A PDF receipt has been sent to ' + r.receiptEmail + '.' : '');
     $('doneAmt').textContent = ok ? amt + ' → SLE ' + num(r.receiveAmount, 2) : '';
     $('again').textContent = ok ? 'Send another payment' : 'Try again';
     lastPaid = ok ? r : null;
@@ -325,9 +353,44 @@ select.inp{appearance:none;-webkit-appearance:none;background:#fff url("data:ima
     });
   });
 
+  // The permanent link: find the receiver by number, confirm who it is, then continue on that person's payment page
+  function lkErr(t) { var e = $('lkErr'); e.textContent = t || ''; e.classList.toggle('hidden', !t); }
+  function showLook() {
+    $('loading').classList.add('hidden'); $('main').classList.add('hidden'); $('dead').classList.add('hidden');
+    $('look').classList.remove('hidden'); $('lkStep1').classList.remove('hidden'); $('lkStep2').classList.add('hidden'); lkErr('');
+    $('lkTitle').textContent = 'Who are you sending to?';
+    $('lkSub').textContent = 'Type the receiver\'s DeenWallet phone number or 9-digit account number.';
+  }
+  var lkFound = null, lkBusy = false;
+  function lkValid() { return $('lkNum').value.replace(/[^0-9]/g, '').length >= 8; }
+  function lkRefresh() { $('lkGo').disabled = lkBusy || !lkValid(); }
+  function lkLookup() {
+    if (lkBusy || !lkValid()) return;
+    lkBusy = true; lkErr(''); lkRefresh();
+    api('/api/public/receive/lookup', { method: 'POST', body: { number: $('lkNum').value.trim() } }).then(function (r) {
+      lkBusy = false; lkFound = r;
+      $('lkName').textContent = r.name; $('lkNumShow').textContent = r.phone || '';
+      $('lkAvatar').textContent = (String(r.name || '').trim().charAt(0) || 'D').toUpperCase();
+      $('lkTitle').textContent = 'Is this the right person?'; $('lkSub').textContent = 'Check the name, number and country before you continue.';
+      $('lkStep1').classList.add('hidden'); $('lkStep2').classList.remove('hidden'); lkRefresh();
+    }).catch(function (e) { lkBusy = false; lkErr(e.message); lkRefresh(); });
+  }
+  function lkConfirm() {
+    if (!lkFound || !lkFound.slug) return;
+    slug = lkFound.slug;
+    try { history.replaceState(null, '', '/r/' + slug); } catch (e) { }
+    $('look').classList.add('hidden'); $('loading').classList.remove('hidden');
+    begin();
+  }
+  $('lkNum').addEventListener('input', function (e) { var c = e.target.value.replace(/[^0-9+ -]/g, ''); if (c !== e.target.value) e.target.value = c; lkRefresh(); });
+  $('lkNum').addEventListener('keydown', function (e) { if (e.key === 'Enter') lkLookup(); });
+  $('lkGo').addEventListener('click', lkLookup);
+  $('lkYes').addEventListener('click', lkConfirm);
+  $('lkNo').addEventListener('click', function () { lkFound = null; showLook(); $('lkNum').focus(); });
+
   // Start
   function begin() {
-    if (!slug) { only('dead'); return; }
+    if (!slug) { if (/^\/receive\/?$/.test(location.pathname)) { showLook(); } else { only('dead'); } return; }
     api('/api/public/abroad/' + slug).then(function (d) {
       data = d;
       $('toName').textContent = d.name;
@@ -340,11 +403,16 @@ select.inp{appearance:none;-webkit-appearance:none;background:#fff url("data:ima
       } else { only('form'); }
     }).catch(function (e) { $('deadText').textContent = e.message || 'This payment link is not available.'; only('dead'); });
   }
-  $('country').addEventListener('change', function (e) { pickCountry(Number(e.target.value)); });
+  $('country').addEventListener('change', function (e) {
+    if (e.target.value === '') { country = null; prov = null; $('provField').classList.add('hidden'); $('rest').classList.add('hidden'); refresh(); return; }
+    pickCountry(Number(e.target.value));
+  });
   $('amount').addEventListener('input', function (e) { var c = cleanAmount(e.target.value); if (c !== e.target.value) e.target.value = c; refresh(); });
   $('phone').addEventListener('input', function (e) { var c = e.target.value.replace(/[^0-9 ]/g, ''); if (c !== e.target.value) e.target.value = c; refresh(); });
   $('code').addEventListener('input', refresh);
   $('sname').addEventListener('input', refresh);
+  $('semail').addEventListener('input', refresh);
+  $('sreason').addEventListener('input', refresh);
   $('pay').addEventListener('click', start);
   $('again').addEventListener('click', again);
   setInterval(function () {   // keep the rate fresh while the form is open (the admin can change it)

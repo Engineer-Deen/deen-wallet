@@ -1,0 +1,37 @@
+-- Money an agent sends abroad for a walk-in customer. Paid from the agent's wallet; delivered by the active remittance provider.
+CREATE TABLE agent_abroad_transfers (
+    id                 uuid PRIMARY KEY,
+    agent_id           uuid NOT NULL REFERENCES users (id),
+    request_id         varchar(64) NOT NULL,
+    status             varchar(12) NOT NULL,
+    provider           varchar(30) NOT NULL,
+    provider_ref       uuid NOT NULL UNIQUE,
+    provider_status    varchar(30),
+    provider_txn_id    varchar(80),
+    country            varchar(3) NOT NULL,
+    country_name       varchar(60) NOT NULL,
+    dest_provider      varchar(40) NOT NULL,
+    dest_provider_name varchar(60) NOT NULL,
+    recipient_phone    varchar(20) NOT NULL,
+    recipient_first    varchar(64) NOT NULL,
+    recipient_last     varchar(64) NOT NULL,
+    send_minor         bigint NOT NULL,
+    dw_fee_minor       bigint NOT NULL,
+    commission_minor   bigint NOT NULL,
+    total_minor        bigint NOT NULL,
+    receive_amount     numeric(24, 3) NOT NULL,
+    receive_currency   varchar(3) NOT NULL,
+    fx_rate            numeric(24, 8) NOT NULL,
+    sender_name        varchar(130) NOT NULL,
+    sender_enc         text NOT NULL,
+    attempts           integer NOT NULL DEFAULT 0,
+    failure_code       varchar(64),
+    failure_message    varchar(500),
+    created_at         timestamptz NOT NULL DEFAULT now(),
+    updated_at         timestamptz NOT NULL DEFAULT now(),
+    completed_at       timestamptz,
+    CONSTRAINT agent_abroad_status_check CHECK (status IN ('REMITTING', 'COMPLETED', 'REFUNDED')),
+    CONSTRAINT agent_abroad_request_unique UNIQUE (agent_id, request_id)
+);
+CREATE INDEX agent_abroad_open_idx ON agent_abroad_transfers (created_at) WHERE status = 'REMITTING';
+CREATE INDEX agent_abroad_agent_idx ON agent_abroad_transfers (agent_id, created_at DESC);

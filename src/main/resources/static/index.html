@@ -2605,7 +2605,19 @@
         .tk-pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:800; background:#FFF4DC; color:#8A5A00; }
         .tk-pill.answered { background:#E3F6EA; color:#1B7F46; }
         .tk-pill.closed { background:#EEF2F4; color:var(--muted); }
-        .tk-dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--primary); margin-left:6px; }
+        .tk-center-top { position:sticky; top:0; z-index:5; margin:-22px -18px 0; padding:22px 18px 10px; background:#fff; border-radius:16px 16px 0 0; }
+        .tk-center-head { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+        .tk-center-head h2 { margin:0; }
+        .tk-back { width:34px; height:34px; flex:0 0 auto; border:1px solid #DCE6EA; border-radius:12px; background:transparent; color:var(--primary); font:inherit; font-size:24px; line-height:1; cursor:pointer; padding:0 0 3px; }
+        .tk-create { width:100%; }
+        .tk-tabs { display:flex; gap:6px; margin-top:12px; padding:4px; border-radius:14px; background:#F3F6F8; }
+        .tk-tab { flex:1; display:flex; align-items:center; justify-content:center; gap:5px; padding:9px 2px; border:0; border-radius:10px; background:transparent; color:var(--muted); font:inherit; font-size:12.5px; font-weight:800; cursor:pointer; }
+        .tk-tab.active { background:#fff; color:var(--primary); box-shadow:0 1px 4px rgba(18,36,43,.12); }
+        .tk-tab-n { min-width:18px; height:18px; padding:0 5px; border-radius:999px; background:#E3E9EC; color:var(--muted); font-size:10.5px; font-weight:800; line-height:18px; text-align:center; box-sizing:border-box; }
+        .tk-tab-n.new { background:#E85D5D; color:#fff; }
+        .tk-empty { margin:18px 0 6px; text-align:center; font-size:13px; }
+        .tk-row-flags { display:flex; align-items:center; justify-content:flex-end; gap:6px; }
+        .tk-row-flags .tk-count { margin:0; }
         .tk-field { display:block; margin-top:12px; }
         .tk-field span { display:block; font-size:12px; font-weight:800; color:var(--muted); margin-bottom:5px; }
         .tk-field input, .tk-field select, .tk-field textarea { width:100%; box-sizing:border-box; padding:12px 13px; border:1px solid #DCE6EA; border-radius:12px; background:#fff; color:var(--text); font:inherit; font-size:15px; }
@@ -2618,7 +2630,7 @@
         .tk-msg small { display:block; margin-top:5px; font-size:11px; color:var(--muted); }
         .tk-actions { display:flex; gap:10px; margin-top:12px; }
         .tk-actions > button { flex:1; margin-top:0; }
-        .tk-more { width:100%; margin-top:10px; padding:11px 12px; border:1px dashed var(--primary); border-radius:12px; background:transparent; color:var(--primary); font:inherit; font-size:13px; font-weight:800; cursor:pointer; }
+
         .tk-attach { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; }
         .tk-add { padding:9px 12px; border-radius:12px; border:1px solid var(--primary); background:transparent; color:var(--primary); font:inherit; font-size:13px; font-weight:800; cursor:pointer; }
         .tk-thumb { position:relative; width:56px; height:56px; border-radius:10px; overflow:hidden; border:1px solid #DCE6EA; }
@@ -2675,8 +2687,14 @@
         #screen-support .tk-msg.user { background:#17566A; }
         #screen-support .tk-err { background:#3A1D1D; color:#FFB4B4; }
         #screen-support .tk-actions .btn-outline { background:transparent; border:1px solid #2E9FB0; color:#7FD6E3; }
-        #screen-support .tk-dot { background:#7FD6E3; }
-        #screen-support .tk-more { border-color:#2E9FB0; color:#7FD6E3; }
+        #screen-support .tk-center-top { background:#122B35; }
+        #screen-support .tk-back { border-color:#2E9FB0; color:#7FD6E3; }
+        #screen-support .tk-tabs { background:#0B1F27; }
+        #screen-support .tk-tab { color:#8FB0B9; }
+        #screen-support .tk-tab.active { background:#1B3C49; color:#7FD6E3; box-shadow:none; }
+        #screen-support .tk-tab-n { background:#24485A; color:#BFD6DC; }
+        #screen-support .tk-tab-n.new { background:#E85D5D; color:#fff; }
+        #screen-support .tk-empty { color:#8FB0B9; }
         #screen-support .tk-add { background:transparent; border:1px solid #2E9FB0; color:#7FD6E3; }
         #screen-support .tk-thumb { border-color:#24485A; }
         #screen-support .support-card p, #screen-support .tk-th-sub { color:#8FB0B9; }
@@ -2972,6 +2990,24 @@
         #screen-wallet .wl-fixed .wl-eye { width:34px; height:34px; margin:-4px -4px 0 0; }
         #screen-wallet .wl-fixed .wl-add-btn { margin-top:10px; min-height:42px; }
         #screen-wallet > .scroll { padding-top:4px; }
+        /* Balance card and Card slide: swipe sideways */
+        #screen-wallet .wl-slides { display:flex; gap:12px; margin-top:10px; overflow-x:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; scrollbar-width:none; overscroll-behavior-x:contain; }
+        #screen-wallet .wl-slides::-webkit-scrollbar { display:none; }
+        #screen-wallet .wl-slide { flex:0 0 100%; min-width:0; scroll-snap-align:start; display:flex; }
+        #screen-wallet .wl-fixed .wl-slide .wl-card { margin-top:0; width:100%; box-sizing:border-box; }
+        #screen-wallet .wl-card-pay { background:linear-gradient(135deg,#2F45A0 0%,#1B2B63 100%); display:flex; flex-direction:column; }
+        #screen-wallet .wl-card-pay .wl-cd-body { margin-top:6px; display:flex; flex-direction:column; gap:8px; flex:1; justify-content:center; }
+        #screen-wallet .wl-cd-big { font-size:20px; font-weight:800; line-height:1.15; }
+        #screen-wallet .wl-cd-text { font-size:12.5px; opacity:.88; line-height:1.4; }
+        #screen-wallet .wl-cd-row { display:flex; gap:8px; align-items:center; }
+        #screen-wallet .wl-cd-input { flex:1; min-width:0; height:40px; border-radius:12px; border:0; padding:0 12px; font:inherit; font-size:15px; font-weight:700; color:#0C2A33; background:#fff; box-sizing:border-box; }
+        #screen-wallet .wl-cd-select { flex:1; min-width:0; height:34px; border-radius:10px; border:0; padding:0 8px; font:inherit; font-size:13px; font-weight:700; color:#0C2A33; background:#fff; }
+        #screen-wallet .wl-cd-btn { min-height:42px; border:0; border-radius:14px; background:#fff; color:#1B2B63; font:inherit; font-size:14.5px; font-weight:800; cursor:pointer; padding:0 14px; }
+        #screen-wallet .wl-cd-btn:disabled { opacity:.6; }
+        #screen-wallet .wl-cd-link { border:0; background:transparent; color:rgba(255,255,255,.85); font:inherit; font-size:12px; text-decoration:underline; cursor:pointer; padding:2px 0; align-self:flex-start; }
+        #screen-wallet .wl-dots { display:flex; justify-content:center; gap:7px; margin-top:8px; }
+        #screen-wallet .wl-dots i { width:7px; height:7px; border-radius:7px; background:#2B4753; transition:width .2s ease, background .2s ease; }
+        #screen-wallet .wl-dots i.on { width:22px; background:#2E9FB0; }
         #screen-wallet-history .greeting-title { color:#EAF4F6; }
         #screen-wallet-history .greeting-sub { color:#8FB0B9; }
         #screen-wallet-history .wl-link { display:block; margin:12px auto 24px; border:0; background:transparent; color:#7FD6E3; font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
@@ -4576,6 +4612,8 @@
             </div>
         </div>
             <div class="hidden" id="wl-top">
+            <div class="wl-slides" id="wl-slides">
+            <div class="wl-slide">
             <div class="wl-card">
                 <div class="wl-label-row">
                     <div class="wl-label">DeenWallet balance</div>
@@ -4587,6 +4625,15 @@
                 <div class="wl-note" id="wl-balance-note">Loading&hellip;</div>
                 <button type="button" class="wl-add-btn hidden" id="wl-add-btn">+ Add money</button>
             </div>
+            </div>
+            <div class="wl-slide">
+            <div class="wl-card wl-card-pay" id="wl-cardslide">
+                <div class="wl-label-row"><div class="wl-label">Pay with card</div></div>
+                <div class="wl-cd-body" id="wl-card-body"></div>
+            </div>
+            </div>
+            </div>
+            <div class="wl-dots" id="wl-dots" aria-hidden="true"><i class="on"></i><i></i></div>
             </div>
         </div>
         <div class="scroll">
@@ -4600,7 +4647,7 @@
             <div class="hidden" id="wl-body">
 
             <div class="hidden" id="wl-services">
-                <div class="svc-label">Pay from your balance</div>
+                <div class="svc-label" id="wl-svc-label">Pay from your balance</div>
                 <div class="wl-tiles">
                     <button type="button" class="wl-tile" data-svc="dw">
                         <span class="service-card-icon ic-green" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M17 8h4"/><path d="M19 6l2 2-2 2"/></svg></span>
@@ -4907,12 +4954,9 @@
                 <div class="hidden" id="wl-ab-body">
                     <div class="wl-ab-card"><span>Received this month</span><b id="wl-ab-month">SLE 0.00</b></div>
                     <p class="wl-small hidden" id="wl-ab-limits"></p>
-                    <div id="wl-ab-nolink">
-                        <p class="wl-small">Make your link once. Anyone in a supported country can open it and pay you from their mobile money, in their own money. It arrives in your DeenWallet balance in leones, and the link never expires.</p>
-                        <div class="wl-actions"><button type="button" class="wl-primary" id="wl-ab-make">Create my link</button></div>
-                    </div>
-                    <div class="hidden" id="wl-ab-haslink">
-                        <label class="wl-field-label">Your payment link</label>
+                    <div id="wl-ab-haslink">
+                        <p class="wl-small">Send this link to the person abroad. They open it, type your DeenWallet number, check your name and pay from their mobile money in their own money. It arrives in your DeenWallet balance in leones. The link never changes and never expires.</p>
+                        <label class="wl-field-label">Payment link</label>
                         <div class="wl-ab-url" id="wl-ab-url"></div>
                         <p class="wl-small" id="wl-ab-name"></p>
                         <div class="wl-actions">
@@ -4920,7 +4964,6 @@
                             <button type="button" class="wl-primary" id="wl-ab-share">Share</button>
                         </div>
                         <div class="wl-ab-opts hidden" id="wl-ab-opts"></div>
-                        <button type="button" class="wl-link" id="wl-ab-replace">Make a new link (the old one stops working)</button>
                     </div>
                     <label class="wl-field-label">Money received</label>
                     <div id="wl-ab-list"></div>
@@ -4994,29 +5037,13 @@
                 </button>
             </div>
 
-            <div class="svc-label">Get paid</div>
-            <div class="svc-group">
-                <button type="button" class="service-card" id="services-links-card">
-                    <div class="service-card-icon ic-green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></svg></div>
-                    <div class="service-card-content">
-                        <strong>Payment Links</strong>
-                        <span>Get paid by anyone</span>
-                    </div>
-                    <span class="service-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
-                </button>
-                <button type="button" class="service-card hidden" id="services-cardin-card">
+            <div class="svc-label hidden" id="services-getpaid-label">Get paid</div>
+            <div class="svc-group hidden" id="services-getpaid-group">
+                <button type="button" class="service-card" id="services-cardin-card">
                     <div class="service-card-icon ic-teal" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></div>
                     <div class="service-card-content">
                         <strong>Withdraw from Card</strong>
                         <span>Card to mobile money</span>
-                    </div>
-                    <span class="service-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
-                </button>
-                <button type="button" class="service-card hidden" id="services-bankin-card">
-                    <div class="service-card-icon ic-blue" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10h18"/><path d="M5 10v8"/><path d="M9 10v8"/><path d="M15 10v8"/><path d="M19 10v8"/><path d="M2 20h20"/><path d="M12 4l9 5H3l9-5z"/></svg></div>
-                    <div class="service-card-content">
-                        <strong>Withdraw from Bank</strong>
-                        <span>Bank to mobile money</span>
                     </div>
                     <span class="service-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
                 </button>
@@ -5534,10 +5561,17 @@
                 <p class="support-note">For transaction issues, include your transaction reference so the admin team can assist you faster.</p>
             </div>
 
-            <div class="support-card hidden" id="tk-home">
-                <h2>Your messages</h2>
+            <div class="support-card hidden" id="tk-center">
+                <div class="tk-center-top">
+                    <div class="tk-center-head"><button type="button" class="tk-back" id="tk-center-back" aria-label="Back">&#8249;</button><h2>Message Support</h2></div>
+                    <button type="button" class="btn-primary tk-create" id="tk-create">+ Create ticket</button>
+                    <div class="tk-tabs" id="tk-tabs">
+                        <button type="button" class="tk-tab" data-tk-tab="OPEN">Open<span class="tk-tab-n">0</span></button>
+                        <button type="button" class="tk-tab" data-tk-tab="ANSWERED">Answered<span class="tk-tab-n">0</span></button>
+                        <button type="button" class="tk-tab" data-tk-tab="CLOSED">Closed<span class="tk-tab-n">0</span></button>
+                    </div>
+                </div>
                 <div id="tk-list"></div>
-                <button type="button" class="tk-more hidden" id="tk-more"></button>
             </div>
 
             <div class="support-hours-card">
@@ -6017,8 +6051,164 @@
                 fillRows(box, list.slice(0, 3));   // the last three, like Home; View all shows everything
             }
 
+            // ---- Card slide: link a card, then add money from it (the card page is the payment provider's own page)
+            var cd = { data: null, busy: false, loaded: false, watch: 0, on: false, pick: null };
+            // True while the Card slide is showing and a card is linked: services are then paid from the card.
+            function cdMode() { return !!(cd.on && cd.data && cd.data.enabled && cd.data.cards && cd.data.cards.length && cd.pick); }
+            function cdApplyMode() {
+                const m = cdMode();
+                const l = $('wl-svc-label');
+                if (l) l.textContent = m ? 'Pay from your card' : 'Pay from your balance';
+                const ready = !!(cfg && cfg.canSpend && cfg.firstTopupDone);
+                const h = $('wl-services-hint');
+                if (h) h.classList.toggle('hidden', ready || m);
+            }
+            // Charge the card for this payment, wait for the payment provider to confirm it, then make the normal payment (the money goes out of the main account).
+            async function cdPay(which, path, body, total) {
+                if (!svc || paying || !cdMode()) return;
+                paying = true; perr('');
+                const btn = $('wl-p-go');
+                btn.disabled = true; btn.innerHTML = '<div class="spinner"></div>';
+                const stop = (m) => {
+                    paying = false;
+                    if ($('wl-p-go')) { $('wl-p-go').textContent = 'Pay'; if (svc) { refreshPay(); if (m) perr(m); } }
+                };
+                let r;
+                try {
+                    r = await apiRequest('/api/cards/pay', { method: 'POST', body: { cardId: cd.pick().id, sleMinor: total } });
+                    if (!r || !r.redirectUrl) throw new Error('Card payments are not available right now. Please try again later.');
+                } catch (e) {
+                    if (authFail(e)) return;
+                    stop(e && e.limit ? '' : ((e && e.message) || 'Could not charge the card. Please try again.'));
+                    return;
+                }
+                let closedAt = 0;
+                window.dwOpenCheckout(r.redirectUrl, () => { closedAt = Date.now(); });
+                showToast('Confirm the payment on your card page. We will send your payment as soon as it is approved.');
+                const started = Date.now();
+                for (;;) {
+                    await new Promise((res) => setTimeout(res, 2500));
+                    if (!svc || which !== svc) { load(true); return; }   // the screen was closed meanwhile
+                    let c = null;
+                    try { c = await apiRequest('/api/cards/charges/' + r.chargeId); } catch (e) { if (authFail(e)) return; }
+                    if (c && c.status === 'SETTLED') { paying = false; load(true); await submitPay(which, path, body); return; }
+                    if (c && c.status === 'FAILED') { stop('The card was not charged, so nothing was paid.'); return; }
+                    if (closedAt && Date.now() - closedAt > 25000) { stop('The card payment was not completed, so nothing was paid.'); load(true); return; }
+                    if (Date.now() - started > 240000) { stop('We have not heard back from your card yet. If it was charged, the money is in your DeenWallet balance. Check your Wallet.'); load(true); return; }
+                }
+            }
+            function cdLast4(m) { return String(m || '').replace(/[^0-9]/g, '').slice(-4); }
+            async function cdLoad() {
+                try { cd.data = await apiRequest('/api/cards'); } catch (e) { if (authFail(e)) return; cd.data = null; }
+                cdRender();
+            }
+            function cdWatch(chargeId) {
+                const my = ++cd.watch;
+                let tries = 0;
+                const tick = async () => {
+                    if (my !== cd.watch) return;
+                    tries++;
+                    try {
+                        const c = await apiRequest('/api/cards/charges/' + chargeId);
+                        if (c.status === 'SETTLED') { showToast('Card payment received. Your balance was updated.'); load(true); cdLoad(); return; }
+                        if (c.status === 'FAILED') { showToast('The card payment was not completed. No money was taken.'); return; }
+                    } catch (_) { /* try again */ }
+                    if (tries < 24) setTimeout(tick, 3000);
+                };
+                setTimeout(tick, 2500);
+            }
+            async function cdStart(path, body) {
+                if (cd.busy) return;
+                cd.busy = true;
+                try {
+                    const r = await apiRequest(path, { method: 'POST', body: body || {} });
+                    if (!r || !r.redirectUrl) throw new Error('Card payments are not available right now. Please try again later.');
+                    window.dwOpenCheckout(r.redirectUrl, () => cdWatch(r.chargeId));
+                    cdWatch(r.chargeId);
+                } catch (e) {
+                    if (authFail(e)) return;
+                    if (e && e.limit) return;   // the limit pop-up is already shown
+                    showToast((e && e.message) || 'Could not start the card payment. Please try again.');
+                } finally { cd.busy = false; }
+            }
+            function cdRender() {
+                const box = $('wl-card-body');
+                if (!box) return;
+                box.textContent = '';
+                const d = cd.data;
+                cd.pick = null;
+                setTimeout(() => { cdApplyMode(); if (svc && $('wl-pay') && !$('wl-pay').classList.contains('hidden')) setFund(); }, 0);
+                const mk = (tag, cls, txt) => { const el = document.createElement(tag); if (cls) el.className = cls; if (txt != null) el.textContent = txt; box.appendChild(el); return el; };
+                if (!d || !d.enabled) {
+                    mk('div', 'wl-cd-big', 'Card payments');
+                    mk('div', 'wl-cd-text', d ? 'Coming soon. You will be able to link your card and add money from it.' : 'Not available right now. Please try again later.');
+                    return;
+                }
+                const linkUsd = Number(d.linkUsd).toFixed(2);
+                if (!d.cards.length) {
+                    mk('div', 'wl-cd-big', 'Link your card');
+                    mk('div', 'wl-cd-text', 'Link a Visa or Mastercard to add money to your balance straight from it. A small charge of USD ' + linkUsd + ' is made and added to your balance.');
+                    const b = mk('button', 'wl-cd-btn', '+ Link a card');
+                    b.type = 'button';
+                    b.addEventListener('click', () => cdStart('/api/cards/link'));
+                    return;
+                }
+                let sel = null;
+                if (d.cards.length > 1) {
+                    sel = mk('select', 'wl-cd-select');
+                    d.cards.forEach((c) => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.brand + ' \u2022\u2022\u2022\u2022 ' + cdLast4(c.masked); sel.appendChild(o); });
+                } else {
+                    mk('div', 'wl-cd-big', d.cards[0].brand + ' \u2022\u2022\u2022\u2022 ' + cdLast4(d.cards[0].masked));
+                }
+                cd.pick = () => d.cards.find((c) => sel ? c.id === sel.value : true) || d.cards[0];
+                if (sel) sel.addEventListener('change', () => { if (svc) setFund(); });
+                const row = mk('div', 'wl-cd-row');
+                const inp = document.createElement('input');
+                inp.className = 'wl-cd-input'; inp.type = 'text'; inp.inputMode = 'decimal'; inp.placeholder = 'Amount in USD'; inp.id = 'wl-cd-amt';
+                row.appendChild(inp);
+                const go = document.createElement('button');
+                go.type = 'button'; go.className = 'wl-cd-btn'; go.textContent = 'Add money';
+                row.appendChild(go);
+                const prev = mk('div', 'wl-cd-text', 'USD 1 = SLE ' + Number(d.rateSlePerUsd).toFixed(2) + '. Smallest USD ' + Number(d.minUsd).toFixed(2) + '.');
+                const cardId = () => (sel ? sel.value : d.cards[0].id);
+                inp.addEventListener('input', () => {
+                    const c = parseAmount(inp.value);
+                    if (c !== inp.value) inp.value = c;
+                    const v = Number(c);
+                    prev.textContent = v > 0 ? ('You get about ' + balText(Math.floor(v * Number(d.rateSlePerUsd) * 100)) + ' (USD 1 = SLE ' + Number(d.rateSlePerUsd).toFixed(2) + ').')
+                        : 'USD 1 = SLE ' + Number(d.rateSlePerUsd).toFixed(2) + '. Smallest USD ' + Number(d.minUsd).toFixed(2) + '.';
+                });
+                go.addEventListener('click', () => {
+                    const v = Number(inp.value);
+                    if (!(v >= Number(d.minUsd))) { showToast('The smallest card payment is USD ' + Number(d.minUsd).toFixed(2) + '.'); return; }
+                    if (v > Number(d.maxUsd)) { showToast('The largest card payment is USD ' + Number(d.maxUsd).toFixed(2) + '.'); return; }
+                    cdStart('/api/cards/topup', { cardId: cardId(), usd: Number(v.toFixed(2)) });
+                });
+                const more = mk('button', 'wl-cd-link', 'Link another card');
+                more.type = 'button';
+                more.addEventListener('click', () => cdStart('/api/cards/link'));
+                const rm = mk('button', 'wl-cd-link', 'Remove this card');
+                rm.type = 'button';
+                rm.addEventListener('click', async () => {
+                    const ok = await showConfirmModal('\uD83D\uDCB3', 'Remove card', 'Remove this card from your DeenWallet? You can link it again later.', 'Remove', false);
+                    if (!ok) return;
+                    try { await apiRequest('/api/cards/' + cardId(), { method: 'DELETE' }); } catch (e) { if (authFail(e)) return; showToast((e && e.message) || 'Could not remove the card.'); }
+                    cdLoad();
+                });
+            }
+            (function cdDots() {
+                const s = $('wl-slides'), dots = $('wl-dots');
+                if (!s || !dots) return;
+                s.addEventListener('scroll', () => {
+                    const i = s.scrollLeft > s.clientWidth / 2 ? 1 : 0;
+                    Array.prototype.forEach.call(dots.children, (el, k) => el.classList.toggle('on', k === i));
+                    if (cd.on !== (i === 1)) { cd.on = (i === 1); cdApplyMode(); }
+                }, { passive: true });
+            })();
+
             function render() {
                 if (!cfg) return;
+                if (!cd.loaded) { cd.loaded = true; cdLoad(); }
                 $('wl-balance').textContent = balText(cfg.balanceMinor);
                 paintEye();
                 const btn = $('wl-add-btn');
@@ -6033,11 +6223,11 @@
                 note.classList.toggle('hidden', cfg.enabled);   // the note is only for "adding money is not available"
                 const ready = !!(cfg.canSpend && cfg.firstTopupDone);
                 $('wl-services').classList.remove('hidden');   // the service boxes are always shown
-                $('wl-services-hint').classList.toggle('hidden', ready);
+                $('wl-services-hint').classList.toggle('hidden', ready || cdMode());
                 $('wl-services-hint').textContent = cfg.enabled
                     ? 'Add money to your DeenWallet balance to start paying with these services.'
                     : 'The DeenWallet balance is not available yet.';
-                if (!ready && svc) { closePay(); if (onSub()) goWallet(); }
+                if (!ready && svc && !cdMode()) { closePay(); if (onSub()) goWallet(); }
                 renderHistory(cfg.entries);
             }
 
@@ -6484,11 +6674,13 @@
                         $('wl-p-f-fee').textContent = svc === 'dw' ? 'Free' : money(toMinor(sf.fee));
                     }
                     $('wl-p-f-total').textContent = money(total);
+                    $('wl-p-l-total').textContent = cdMode() ? 'Charged to your card' : 'Taken from your balance';
                     $('wl-p-f-after').textContent = balText(Math.max(0, cfg.balanceMinor - total));
+                    $('wl-p-r-after').classList.toggle('hidden', cdMode());   // the balance does not change when the card pays
                     show(fee);
                 }
                 let low = false, over = false;
-                if (total !== null && total > cfg.balanceMinor) {
+                if (!cdMode() && total !== null && total > cfg.balanceMinor) {
                     low = true;
                     perr('Your balance is too low for this. You need ' + money(total - cfg.balanceMinor) + ' more.', true);
                 } else if (overDailyMsg()) {
@@ -6715,7 +6907,9 @@
                 $('wl-p-m18').classList.toggle('active', p === 'm18');
             }
             function setFund() {
-                $('wl-pay-from').textContent = 'DeenWallet balance \u00B7 ' + balText(cfg ? cfg.balanceMinor : 0);
+                $('wl-pay-from').textContent = cdMode()
+                    ? 'Card \u00B7 ' + cd.pick().brand + ' \u2022\u2022\u2022\u2022 ' + cdLast4(cd.pick().masked)
+                    : 'DeenWallet balance \u00B7 ' + balText(cfg ? cfg.balanceMinor : 0);
                 $('wl-p-go').textContent = 'Pay';
                 if (svc === 'mm' || svc === 'bank') { spendFee = null; fetchFee(); }
                 refreshPay();
@@ -6900,7 +7094,7 @@
 
             // ---- Receive from abroad: the customer's permanent link and the money that came through it
             const AB_COUNTRY = { BEN: 'Benin', BFA: 'Burkina Faso', CMR: 'Cameroon', CIV: "Cote d'Ivoire", COD: 'DR Congo', COG: 'Congo', ETH: 'Ethiopia', GAB: 'Gabon', GHA: 'Ghana', KEN: 'Kenya', LSO: 'Lesotho', MDG: 'Madagascar', MLI: 'Mali', MWI: 'Malawi', MOZ: 'Mozambique', NGA: 'Nigeria', RWA: 'Rwanda', SEN: 'Senegal', SLE: 'Sierra Leone', TZA: 'Tanzania', TGO: 'Togo', UGA: 'Uganda', ZMB: 'Zambia' };
-            let abTimer = null, abData = null, abBusy = false;
+            let abTimer = null, abData = null;
             function abStop() { clearInterval(abTimer); abTimer = null; const p = $('wl-ab'); if (p) hide(p); }
             function abPaint(d) {
                 abData = d;
@@ -6915,11 +7109,11 @@
                 if (lm.perMonthMinor) lp.push(money(lm.perMonthMinor) + ' per month');
                 $('wl-ab-limits').textContent = lp.length ? 'You can receive up to ' + lp.join(', ') + '.' : '';
                 $('wl-ab-limits').classList.toggle('hidden', !lp.length);
+                $('wl-ab-haslink').classList.toggle('hidden', !d.link);
                 if (d.link) {
-                    hide($('wl-ab-nolink')); show($('wl-ab-haslink'));
                     $('wl-ab-url').textContent = d.link.url;
-                    $('wl-ab-name').textContent = 'People will see this name on the payment page: ' + d.link.name;
-                } else { show($('wl-ab-nolink')); hide($('wl-ab-haslink')); }
+                    $('wl-ab-name').textContent = 'The sender must type your number ' + (d.link.phone || '') + ' and will see this name to confirm: ' + d.link.name;
+                }
                 const box = $('wl-ab-list'); box.textContent = '';
                 const rows = (d.payments || []).filter((p) => p.status !== 'FAILED');
                 rows.forEach((p) => {
@@ -6929,6 +7123,7 @@
                     const m = document.createElement('span');
                     m.textContent = '+' + p.senderPhone + ' · ' + (AB_COUNTRY[p.country] || p.country) + ' · ' + String(p.provider).replace(/_[A-Z]{3}$/, '').replace(/_/g, ' ') + ' · ' + new Date(p.completedAt || p.createdAt).toLocaleString();
                     l.appendChild(n); l.appendChild(m);
+                    if (p.reason) { const rs = document.createElement('span'); rs.textContent = 'Reason: ' + p.reason; l.appendChild(rs); }
                     const r = document.createElement('div'); r.className = 'r';
                     const a = document.createElement('b');
                     a.textContent = p.status === 'COMPLETED' ? '+' + money(p.receiveMinor) : p.status === 'REVIEW' ? 'Checking' : 'Waiting';
@@ -6959,22 +7154,10 @@
                 clearInterval(abTimer);
                 abTimer = setInterval(() => { if (!document.hidden && abData && abData.verified) abLoad(false); }, 10000);
             }
-            function abText() { return 'Send me money from abroad on DeenWallet Transfer - no account needed, pay with your mobile money: ' + abData.link.url; }
-            async function abAct(path, ok) {
-                if (abBusy) return;
-                abBusy = true;
-                try { abPaint(await apiRequest(path, { method: 'POST', body: {} })); if (ok) showToast(ok); }
-                catch (e) { if (!authFail(e)) showToast(e.message || 'Could not do that. Please try again.'); }
-                abBusy = false;
-            }
+            function abText() { return 'Send me money from abroad on DeenWallet Transfer - no account needed, pay with your mobile money. Open ' + abData.link.url + ' and type my DeenWallet number ' + (abData.link.phone || '') + ': ' + abData.link.url; }
             $('wl-tile-ab').addEventListener('click', openAb);
             $('wl-ab-back').addEventListener('click', () => leavePay());
             $('wl-ab-kyc').addEventListener('click', () => { abStop(); openCustomerSubScreen('screen-kyc'); loadKycScreen(); });
-            $('wl-ab-make').addEventListener('click', () => abAct('/api/abroad/link', 'Your link is ready'));
-            $('wl-ab-replace').addEventListener('click', async () => {
-                const go = await showConfirmModal('⚠️', 'Make a new link?', 'Your old link will stop working straight away. Anyone who has it will need your new one.', 'Make new link', false);
-                if (go) abAct('/api/abroad/link/replace', 'New link ready');
-            });
             $('wl-ab-copy').addEventListener('click', () => {
                 if (!abData || !abData.link) return;
                 const t = abData.link.url, done = () => showToast('Link copied');
@@ -7021,6 +7204,7 @@
             }
             // True (and tells the customer why) when the balance cannot be used yet.
             function blockedNoMoney() {
+                if (cdMode()) return false;   // paying from the card needs no balance
                 if (cfg && cfg.canSpend && cfg.firstTopupDone) return false;
                 if (cfg && cfg.enabled && $('wl-add-btn')) {
                     showConfirmModal('\uD83D\uDCB0', 'Add money first', 'Add money to your DeenWallet balance first, then you can pay for this service from it.', 'Add money', false)
@@ -7092,7 +7276,7 @@
                 } else if (onSub()) goWallet();
                 load(true);
             }
-            document.querySelectorAll('#wl-services .wl-tile').forEach((b) => b.addEventListener('click', () => { if (b.dataset.svc === 'xb') openAbroad(); else if (b.dataset.svc === 'air') openAir(); else if (b.dataset.svc === 'edsa') openEdsa(); else if (b.dataset.svc === 'data') openData(); else if (b.dataset.svc === 'cash') openCash(); else if (b.dataset.svc === 'remit') { remitFromServices = false; openRemit(); } else openPay(b.dataset.svc); }));
+            document.querySelectorAll('#wl-services .wl-tile').forEach((b) => b.addEventListener('click', () => { if (cdMode() && (b.dataset.svc === 'xb' || b.dataset.svc === 'cash')) { showToast('This is not available with a card yet. Swipe back to use your balance for it.'); return; } if (b.dataset.svc === 'xb') openAbroad(); else if (b.dataset.svc === 'air') openAir(); else if (b.dataset.svc === 'edsa') openEdsa(); else if (b.dataset.svc === 'data') openData(); else if (b.dataset.svc === 'cash') openCash(); else if (b.dataset.svc === 'remit') { remitFromServices = false; openRemit(); } else openPay(b.dataset.svc); }));
             $('wl-tile-pl').addEventListener('click', () => { if (typeof window.openPaymentLinksFromWallet === 'function') window.openPaymentLinksFromWallet(); });
             $('wl-p-m17').addEventListener('click', () => { setProvider('m17'); renderSaved(); refreshPay(); });
             $('wl-p-m18').addEventListener('click', () => { setProvider('m18'); renderSaved(); refreshPay(); });
@@ -7178,10 +7362,10 @@
                 const text = which === 'dw'
                     ? 'Send ' + money(total) + ' to ' + who + ' on DeenWallet. It is free.'
                     : which === 'waec'
-                    ? 'Pay ' + money(total) + ' from your DeenWallet balance for ' + quote.quantity + (quote.quantity === 1 ? ' WAEC result pin.' : ' WAEC result pins.')
-                    : 'Pay ' + money(total) + ' from your DeenWallet balance to send ' + money(toMinor(spendFee.amount)) + ' to ' + who + '.';
+                    ? 'Pay ' + money(total) + ' from ' + (cdMode() ? 'your card' : 'your DeenWallet balance') + ' for ' + quote.quantity + (quote.quantity === 1 ? ' WAEC result pin.' : ' WAEC result pins.')
+                    : 'Pay ' + money(total) + ' from ' + (cdMode() ? 'your card' : 'your DeenWallet balance') + ' to send ' + money(toMinor(spendFee.amount)) + ' to ' + who + '.';
                 // Same as the other money screens: the PIN is asked before anything is paid.
-                showPinModal(text + ' Enter your PIN to confirm.', () => submitPay(which, path, body));
+                showPinModal(text + ' Enter your PIN to confirm.', () => (cdMode() ? cdPay(which, path, body, total) : submitPay(which, path, body)));
             });
 
             async function submitPay(which, path, body) {
@@ -8739,8 +8923,7 @@
                 if (kind === 'MORE') showPrimaryScreen('payment');
                 else if (kind === 'WAEC') openWaecService();
                 else if (kind === 'PAY_LINK') {
-                    const link = document.getElementById('services-links-card');
-                    if (link) link.click();
+                    if (typeof window.openPaymentLinks === 'function') window.openPaymentLinks();
                 } else openCustomerService(kind);
             });
         })();
@@ -8925,10 +9108,6 @@
             openWaecService();
         });
 
-        document.getElementById('services-bankin-card').addEventListener('click', () => {
-            if (typeof window.openBankInService === 'function') window.openBankInService('bank');
-        });
-
         document.getElementById('services-cardin-card').addEventListener('click', () => {
             if (typeof window.openBankInService === 'function') window.openBankInService('card');
         });
@@ -9065,7 +9244,8 @@
         (function () {
             const $ = (id) => document.getElementById(id);
             const LABEL = { OPEN: 'Waiting for support', ANSWERED: 'Support replied', CLOSED: 'Closed' };
-            const st = { id: null, timer: null, busy: false, closed: false, has: false, newPics: [], replyPics: [], files: new Map(), expanded: false };
+            const st = { id: null, timer: null, busy: false, closed: false, has: false, newPics: [], replyPics: [], files: new Map(), rows: [], tab: 'OPEN' };
+            const EMPTY = { OPEN: 'No open tickets.', ANSWERED: 'No answered tickets yet.', CLOSED: 'No closed tickets.' };
             function authBad(e) {
                 if (e && (e.status === 401 || e.status === 403) && typeof showAuthRequiredModal === 'function') { showAuthRequiredModal(e.message || 'Session expired. Please log in again.'); return true; }
                 return false;
@@ -9083,7 +9263,7 @@
             }
             function mode(m) {
                 document.querySelectorAll('#screen-support .support-main-card, #screen-support .support-hours-card').forEach((e) => e.classList.toggle('hidden', m !== 'list'));
-                $('tk-home').classList.toggle('hidden', m !== 'list' || !st.has);
+                $('tk-center').classList.toggle('hidden', m !== 'center');
                 $('tk-new').classList.toggle('hidden', m !== 'new');
                 $('tk-thread').classList.toggle('hidden', m !== 'thread');
                 if (m !== 'thread') { clearInterval(st.timer); st.timer = null; st.id = null; }
@@ -9156,35 +9336,54 @@
                     img.src = url; img.addEventListener('click', () => viewPhoto(url));
                 } catch (e) { img.alt = 'Photo could not be loaded'; }
             }
-            async function loadList() {
+            // Tickets are grouped by what the customer needs to know: still waiting, answered by support, or closed.
+            function groupRows() {
+                const g = { OPEN: [], ANSWERED: [], CLOSED: [] };
+                (st.rows || []).forEach((t) => (g[t.status] || g.OPEN).push(t));
+                return g;
+            }
+            // Opens on the tab that matters most: replies not read yet, then open tickets, then the rest.
+            function pickTab() {
+                const g = groupRows();
+                st.tab = g.ANSWERED.some((t) => t.unread) ? 'ANSWERED' : g.OPEN.length ? 'OPEN' : g.ANSWERED.length ? 'ANSWERED' : g.CLOSED.length ? 'CLOSED' : 'OPEN';
+            }
+            function paintList() {
+                const g = groupRows();
+                document.querySelectorAll('#tk-tabs [data-tk-tab]').forEach((b) => {
+                    const k = b.getAttribute('data-tk-tab');
+                    const unread = k === 'ANSWERED' ? g.ANSWERED.filter((t) => t.unread).length : 0;
+                    const n = b.querySelector('.tk-tab-n');
+                    n.textContent = String(unread > 0 ? unread : g[k].length);
+                    n.classList.toggle('new', unread > 0);
+                    b.classList.toggle('active', k === st.tab);
+                });
+                const box = $('tk-list'); box.textContent = '';
+                const rows = g[st.tab] || [];
+                if (!rows.length) { const p = document.createElement('p'); p.className = 'tk-empty'; p.textContent = EMPTY[st.tab]; box.appendChild(p); return; }
+                rows.forEach((t) => {
+                    const b = document.createElement('button'); b.type = 'button'; b.className = 'tk-row';
+                    const main = document.createElement('div'); main.className = 'tk-row-main';
+                    const s = document.createElement('strong'); s.textContent = t.subject;
+                    const sm = document.createElement('small'); sm.textContent = t.code + ' \u00B7 ' + (t.preview || '');
+                    main.appendChild(s); main.appendChild(sm);
+                    const side = document.createElement('div'); side.className = 'tk-row-side';
+                    const flags = document.createElement('div'); flags.className = 'tk-row-flags';
+                    if (t.unread) { const c = document.createElement('span'); c.className = 'tk-count'; c.textContent = '1'; c.setAttribute('aria-label', 'New reply'); flags.appendChild(c); }
+                    const p = document.createElement('span'); pill(p, t.status); flags.appendChild(p);
+                    const w = document.createElement('div'); w.style.marginTop = '4px'; w.textContent = when(t.updatedAt);
+                    side.appendChild(flags); side.appendChild(w);
+                    b.appendChild(main); b.appendChild(side);
+                    b.addEventListener('click', () => openThread(t.id));
+                    box.appendChild(b);
+                });
+            }
+            async function loadList(pick) {
                 try {
                     const r = await apiRequest('/api/tickets');
-                    const box = $('tk-list'); box.textContent = '';
-                    const rows = r.tickets || [];
+                    st.rows = r.tickets || [];
                     setCount(r.unread);
-                    st.has = rows.length > 0;
-                    $('tk-home').classList.toggle('hidden', !st.has);
-                    const SHOWN = 2;
-                    const more = $('tk-more');
-                    more.classList.toggle('hidden', rows.length <= SHOWN);
-                    more.textContent = st.expanded ? 'Show fewer' : 'Show all ' + rows.length + ' tickets';
-                    more.onclick = () => { st.expanded = !st.expanded; loadList(); };
-                    rows.forEach((t, idx) => {
-                        const b = document.createElement('button'); b.type = 'button'; b.className = 'tk-row';
-                        if (idx >= SHOWN && !st.expanded) b.classList.add('hidden');
-                        const main = document.createElement('div'); main.className = 'tk-row-main';
-                        const s = document.createElement('strong'); s.textContent = t.subject;
-                        if (t.unread) { const d = document.createElement('i'); d.className = 'tk-dot'; s.appendChild(d); }
-                        const sm = document.createElement('small'); sm.textContent = t.code + ' \u00B7 ' + (t.preview || '');
-                        main.appendChild(s); main.appendChild(sm);
-                        const side = document.createElement('div'); side.className = 'tk-row-side';
-                        const p = document.createElement('span'); pill(p, t.status);
-                        const w = document.createElement('div'); w.style.marginTop = '4px'; w.textContent = when(t.updatedAt);
-                        side.appendChild(p); side.appendChild(w);
-                        b.appendChild(main); b.appendChild(side);
-                        b.addEventListener('click', () => openThread(t.id));
-                        box.appendChild(b);
-                    });
+                    if (pick) pickTab();
+                    paintList();
                 } catch (e) { if (!authBad(e)) showToast(e.message || 'Could not load your tickets.'); }
             }
             function paintThread(t) {
@@ -9223,17 +9422,25 @@
             async function refreshThread() {
                 const id = st.id; if (!id) return;
                 try { const t = await apiRequest('/api/tickets/' + encodeURIComponent(id)); if (st.id === id) paintThread(t); }
-                catch (e) { if (!authBad(e) && st.id === id && !st.painted) { mode('list'); loadList(); showToast(e.message || 'Could not open this ticket.'); } }
+                catch (e) { if (!authBad(e) && st.id === id && !st.painted) { mode('center'); loadList(); showToast(e.message || 'Could not open this ticket.'); } }
             }
-            window.loadTickets = function () { st.expanded = false; mode('list'); loadList(); };
+            window.loadTickets = function () { mode('list'); loadList(); };
+            // "Message Support": Create ticket on top, then the customer's tickets as Open / Answered / Closed.
+            function openCenter() { mode('center'); loadList(true); }
             setTimeout(pollUnread, 1500);
             setInterval(() => { if (!document.hidden) pollUnread(); }, 30000);
-            $('tk-new-btn').addEventListener('click', () => {
+            $('tk-new-btn').addEventListener('click', openCenter);
+            $('tk-center-back').addEventListener('click', () => { mode('list'); loadList(); });
+            $('tk-tabs').addEventListener('click', (e) => {
+                const b = e.target.closest('[data-tk-tab]'); if (!b) return;
+                st.tab = b.getAttribute('data-tk-tab'); paintList();
+            });
+            $('tk-create').addEventListener('click', () => {
                 $('tk-subject').value = ''; $('tk-ref').value = ''; $('tk-msg').value = ''; $('tk-cat').value = 'GENERAL'; showErr('tk-new-err', '');
                 st.newPics = []; renderPics('tk-new-pics', st.newPics);
                 mode('new');
             });
-            $('tk-new-cancel').addEventListener('click', () => { mode('list'); loadList(); });
+            $('tk-new-cancel').addEventListener('click', () => { mode('center'); loadList(); });
             $('tk-new-send').addEventListener('click', async () => {
                 if (st.busy) return;
                 st.busy = true; const b = $('tk-new-send'); const label = b.textContent; b.disabled = true; b.textContent = 'Sending...';
@@ -9245,7 +9452,7 @@
                 } catch (e) { if (!authBad(e)) showErr('tk-new-err', e.message || 'Could not send your ticket. Please try again.'); }
                 finally { st.busy = false; b.disabled = false; b.textContent = label; }
             });
-            $('tk-th-back').addEventListener('click', () => { mode('list'); loadList(); });
+            $('tk-th-back').addEventListener('click', () => { mode('center'); loadList(); });
             $('tk-th-send').addEventListener('click', async () => {
                 if (st.busy || !st.id) return;
                 const text = $('tk-reply').value.trim();
@@ -11269,7 +11476,6 @@
             } catch (_) {
                 biEnabled = false;
             }
-            biEl('services-bankin-card').classList.toggle('hidden', !biEnabled);
             try {
                 const cc = await apiRequest('/api/transactions/card-withdraw/config');
                 biCardEnabled = !!(cc && cc.enabled);
@@ -11278,6 +11484,8 @@
                 biCardEnabled = false;
             }
             biEl('services-cardin-card').classList.toggle('hidden', !biCardEnabled);
+            biEl('services-getpaid-label').classList.toggle('hidden', !biCardEnabled);
+            biEl('services-getpaid-group').classList.toggle('hidden', !biCardEnabled);
         };
 
         // Bank and card withdrawals are only for customers whose KYC identity verification was approved.
@@ -13307,7 +13515,7 @@
         window.openPaymentLinksFromWallet = function () { plFromWallet = true; return plOpenList(); };
         plEl('pl-new-back').addEventListener('click', () => plOpenList());
         plEl('pl-detail-back').addEventListener('click', () => plOpenList());
-        plEl('services-links-card').addEventListener('click', () => { plFromWallet = false; plOpenList(); });
+        window.openPaymentLinks = function () { plFromWallet = false; return plOpenList(); };
 
         function plHandleBack() {
             if (!plEl('pl-sheet').classList.contains('hidden')) { plCloseSheet(); return true; }

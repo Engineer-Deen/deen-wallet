@@ -1792,8 +1792,10 @@
         }
 
         .bottom-nav-btn .bottom-nav-icon { position: relative; }
-        .bottom-nav-count { position: absolute; top: -5px; right: -9px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #E85D5D; color: #fff; font-size: 10px; font-weight: 800; line-height: 16px; text-align: center; box-sizing: border-box; }
-        .bottom-nav-count.hidden { display: none; }
+        /* The red number on a tab. It must beat ".bottom-nav-btn span" (which cuts text with "..."), or the number is clipped. */
+        .bottom-nav-btn .bottom-nav-count { position: absolute; top: -7px; left: 50%; right: auto; margin-left: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #E85D5D; color: #fff; border: 2px solid #fff; font-size: 10px; font-weight: 800; line-height: 14px; text-align: center; box-sizing: border-box; overflow: visible; text-overflow: clip; max-width: none; white-space: nowrap; z-index: 2; }
+        .bottom-nav-btn .bottom-nav-count.hidden { display: none; }
+        .bottom-nav-btn .bottom-nav-icon { overflow: visible; }
         .bottom-nav-btn small {
             font-size: 9px;
             line-height: 1;
@@ -2918,20 +2920,12 @@
             </div>
             <div class="admin-drawer-scroll">
                 <button type="button" class="admin-drawer-item" data-drawer-action="home"><span class="admin-drawer-icon">⌂</span><span class="admin-drawer-label">Home</span><span class="admin-drawer-chevron">›</span></button>
-                <button type="button" class="admin-drawer-item" data-drawer-action="users"><span class="admin-drawer-icon">♙</span><span class="admin-drawer-label">Users</span><span class="admin-drawer-chevron">›</span></button>
-                <button type="button" class="admin-drawer-item" data-drawer-action="errors"><span class="admin-drawer-icon">▤</span><span class="admin-drawer-label">Error Logs</span><span class="admin-drawer-chevron">›</span></button>
-                <button type="button" class="admin-drawer-item" data-drawer-action="support"><span class="admin-drawer-icon">◉</span><span class="admin-drawer-label">Support</span><span class="admin-drawer-chevron">›</span></button>
-                <button type="button" class="admin-drawer-item" data-drawer-action="failed-payouts"><span class="admin-drawer-icon">⚠</span><span class="admin-drawer-label">Failed Payouts</span><span class="admin-drawer-chevron">›</span></button>
-                <button type="button" class="admin-drawer-item" data-drawer-action="payment-links"><span class="admin-drawer-icon">&#128279;</span><span class="admin-drawer-label">Payment Links</span><span class="admin-drawer-chevron">›</span></button>
-                <button type="button" class="admin-drawer-item" data-drawer-action="crypto"><span class="admin-drawer-icon">&#8383;</span><span class="admin-drawer-label">Crypto Orders</span><span class="admin-drawer-chevron">›</span></button>
-                <button type="button" class="admin-drawer-item" data-drawer-action="kyc"><span class="admin-drawer-icon">✔</span><span class="admin-drawer-label">KYC Verification</span><span class="admin-drawer-chevron">›</span></button>
-                <button type="button" class="admin-drawer-item" id="xbo-drawer-item" data-drawer-action="xborder" style="display:none;"><span class="admin-drawer-icon">&#127757;</span><span class="admin-drawer-label">Send Abroad</span><span class="admin-drawer-chevron">›</span></button>
-                <button type="button" class="admin-drawer-item" id="abr-drawer-item" data-drawer-action="abroad" style="display:none;"><span class="admin-drawer-icon">&#127758;</span><span class="admin-drawer-label">Receive Abroad</span><span class="admin-drawer-chevron">›</span></button>
-                <button type="button" class="admin-drawer-item" id="agents-drawer-item" data-drawer-action="agents" style="display:none;"><span class="admin-drawer-icon">&#129489;</span><span class="admin-drawer-label">Agents</span><span class="admin-drawer-chevron">&#8250;</span></button>
-                <button type="button" class="admin-drawer-item" id="cashout-drawer-item" data-drawer-action="cashout" style="display:none;"><span class="admin-drawer-icon">&#128181;</span><span class="admin-drawer-label">Cash Out</span><span class="admin-drawer-chevron">&#8250;</span></button>
+                <button type="button" class="admin-drawer-item" data-grp="cust" data-drawer-action="users"><span class="admin-drawer-icon">♙</span><span class="admin-drawer-label">Customers</span><span class="admin-drawer-chevron">›</span></button>
+                <button type="button" class="admin-drawer-item" data-grp="sys" data-drawer-action="errors"><span class="admin-drawer-icon">▤</span><span class="admin-drawer-label">System</span><span class="admin-drawer-chevron">›</span></button>
+                <button type="button" class="admin-drawer-item" data-grp="pay" data-drawer-action="payment-links"><span class="admin-drawer-icon">&#128279;</span><span class="admin-drawer-label">Payments</span><span class="admin-drawer-chevron">›</span></button>
+                <button type="button" class="admin-drawer-item" data-grp="intl" data-drawer-action="xborder" style="display:none;"><span class="admin-drawer-icon">&#127757;</span><span class="admin-drawer-label">International Transfers</span><span class="admin-drawer-chevron">›</span></button>
+                <button type="button" class="admin-drawer-item" data-grp="agt" data-drawer-action="agents" style="display:none;"><span class="admin-drawer-icon">&#129489;</span><span class="admin-drawer-label">Agents &amp; Sales</span><span class="admin-drawer-chevron">&#8250;</span></button>
                 <button type="button" class="admin-drawer-item" id="fees-drawer-item" data-drawer-action="fees" style="display:none;"><span class="admin-drawer-icon">%</span><span class="admin-drawer-label">Fees &amp; Limits</span><span class="admin-drawer-chevron">›</span></button>
-                <button type="button" class="admin-drawer-item" id="metrics-drawer-item" data-drawer-action="metrics" style="display:none;"><span class="admin-drawer-icon">◔</span><span class="admin-drawer-label">Server Metrics</span><span class="admin-drawer-chevron">›</span></button>
-                <button type="button" class="admin-drawer-item" data-drawer-action="waec-pins"><span class="admin-drawer-icon">▦</span><span class="admin-drawer-label">WAEC Pins</span><span class="admin-drawer-chevron">›</span></button>
                 <div class="admin-drawer-divider"></div>
                 <button type="button" class="admin-drawer-item" data-drawer-action="profile"><span class="admin-drawer-icon">♙</span><span class="admin-drawer-label">Admin Profile</span><span class="admin-drawer-chevron">›</span></button>
                 <button type="button" class="admin-drawer-item" data-drawer-action="pin"><span class="admin-drawer-icon">⚿</span><span class="admin-drawer-label">Security</span><span class="admin-drawer-chevron">›</span></button>
@@ -3573,11 +3567,21 @@
                 </div>
                 <div id="xbo-loading" class="loading-state hidden"><div class="spinner"></div>Loading…</div>
                 <div id="xbo-error" class="error-state hidden"></div>
+                <div class="wallet-tabs" data-pane-bar style="margin:12px 0 8px;"><button type="button" class="wallet-tab active" data-pane-btn="xbo-routes">Routes</button><button type="button" class="wallet-tab" data-pane-btn="xbo-tx">Customers</button><button type="button" class="wallet-tab" data-pane-btn="xbo-ag">Agents</button></div>
+                <div data-pane="xbo-routes">
                 <div class="fp-section-title">Routes, rates and fees</div>
                 <div id="xbo-corridors"></div>
-                <div class="fp-section-title">Transfers</div>
+                </div>
+                <div data-pane="xbo-tx" class="hidden">
+                <div class="fp-section-title">Customer transfers (sent from the DeenWallet app)</div>
                 <input class="fp-note" style="margin:0 0 10px 0;" id="xbo-search" type="search" autocomplete="off" placeholder="Search transaction ID (XB-…), name or number" />
                 <div id="xbo-transfers"></div>
+                </div>
+                <div data-pane="xbo-ag" class="hidden">
+                <div class="fp-section-title">Agent transfers (sent by agents from the Agents app)</div>
+                <input class="fp-note" style="margin:0 0 10px 0;" id="xbo-ag-search" type="search" autocomplete="off" placeholder="Search AX-… reference, agent, customer or receiver" />
+                <div id="xbo-agent-transfers"></div>
+                </div>
             </div>
         </div>
 
@@ -3595,6 +3599,8 @@
                 </div>
                 <div id="abr-loading" class="loading-state hidden"><div class="spinner"></div>Loading…</div>
                 <div id="abr-error" class="error-state hidden"></div>
+                <div class="wallet-tabs" data-pane-bar style="margin:12px 0 8px;"><button type="button" class="wallet-tab active" data-pane-btn="abr-sum">Summary</button><button type="button" class="wallet-tab" data-pane-btn="abr-money">Money</button><button type="button" class="wallet-tab" data-pane-btn="abr-rates">Rates</button><button type="button" class="wallet-tab" data-pane-btn="abr-pay">Payments</button></div>
+                <div data-pane="abr-sum">
                 <div class="fp-section-title">Received so far (completed)</div>
                 <div id="abr-totals"></div>
                 <div class="fp-section-title">Limits for each customer</div>
@@ -3605,19 +3611,26 @@
                     <input class="fp-note" style="margin:0;width:140px;" id="abr-lim-month" inputmode="decimal" placeholder="Per month" />
                     <button class="btn-sm refresh" id="abr-lim-save">Save limits</button>
                 </div>
+                </div>
+                <div data-pane="abr-money" class="hidden">
                 <div class="fp-section-title">Money to move</div>
                 <div class="fp-sub" style="white-space:normal;margin-bottom:8px;">Customers are credited the moment a payment completes. The money itself arrives in pawaPay in the payer's currency: change it to leones and put it in the DeenWallet wallet account at Monime, then write it down here so everything is tracked.</div>
                 <div id="abr-funds"></div>
                 <div class="fp-actions"><button class="btn-sm refresh" id="abr-move-btn">Record money moved</button></div>
                 <div id="abr-moves"></div>
+                </div>
+                <div data-pane="abr-rates" class="hidden">
                 <div class="fp-section-title">Rates</div>
                 <div class="fp-sub" style="white-space:normal;margin-bottom:8px;">Default margin kept by DeenWallet Transfer (percent of the market rate):</div>
                 <div class="fp-actions" style="margin-bottom:10px;"><input class="fp-note" style="margin:0;max-width:120px;" id="abr-margin" inputmode="decimal" /><button class="btn-sm refresh" id="abr-margin-save">Save margin</button></div>
                 <div id="abr-rates"></div>
                 <div class="fp-section-title">Countries and providers (from pawaPay)</div>
                 <div id="abr-provs"></div>
+                </div>
+                <div data-pane="abr-pay" class="hidden">
                 <div class="fp-section-title">Payments</div>
                 <div id="abr-payments"></div>
+                </div>
             </div>
         </div>
 
@@ -5061,12 +5074,18 @@
 
             function showMainSection(section) {
                 if ((section === 'audit' || section === 'metrics' || section === 'fees' || section === 'cashout') && !isSuperAdmin()) section = 'dashboard';
+                section = menuResolve(section);
                 var amKey = { 'kyc': 'kyc', 'failed-payouts': 'failed-payouts', 'payment-links': 'payment-links', 'crypto': 'crypto', 'waec-pins': 'waec', 'users': 'users', 'errors': 'errors', 'wallet': 'wallet', 'messaging': 'messaging', 'xborder': 'send-abroad', 'abroad': 'abroad', 'agents': 'agents' }[section];
                 if (amKey && adminDeniedSections().indexOf(amKey) >= 0) { showToast('You do not have access to that section. Ask a super admin.'); section = 'dashboard'; }
                 applyRoleNav();
+                menuTabBar(section);
                 Object.keys(tabContents).forEach(function (key) {
                     if (!tabContents[key]) return;
-                    if (key === section) tabContents[key].classList.remove('hidden');
+                    if (key === section) {
+                        // opening a different section (or tab) starts at its top; refreshing the one you are on keeps your place
+                        if (tabContents[key].classList.contains('hidden')) tabContents[key].scrollTop = 0;
+                        tabContents[key].classList.remove('hidden');
+                    }
                     else tabContents[key].classList.add('hidden');
                 });
 
@@ -5165,9 +5184,67 @@
                 return r === 'SUPER_ADMIN';
             }
             // Sections a super admin switched off for this admin are hidden (the server blocks them too).
-            var AM_NAV = [['kyc', '[data-drawer-action="kyc"]'], ['failed-payouts', '[data-drawer-action="failed-payouts"]'], ['failed-payouts', '#card-failed-payouts'], ['payment-links', '[data-drawer-action="payment-links"]'], ['send-abroad', '#xbo-drawer-item'], ['abroad', '#abr-drawer-item'], ['crypto', '[data-drawer-action="crypto"]'],
-                ['waec', '[data-drawer-action="waec-pins"]'], ['users', '[data-drawer-action="users"]'], ['errors', '[data-drawer-action="errors"]'],
-                ['wallet', '[data-bottom-tab="wallet"]'], ['messaging', '[data-bottom-tab="messaging"]'], ['agents', '[data-drawer-action="agents"]']];
+            var AM_NAV = [['failed-payouts', '#card-failed-payouts'],
+                ['wallet', '[data-bottom-tab="wallet"]'], ['messaging', '[data-bottom-tab="messaging"]']];
+
+            // Menu groups: one drawer item per group, and the group's sections are tabs inside each other.
+            // [section, tab label, access key an admin can be denied (or null), super admin only]
+            var MENU_GROUPS = [
+                { id: 'cust', tabs: [['users', 'Users', 'users', false], ['kyc', 'KYC', 'kyc', false], ['support', 'Support lookup', null, false]] },
+                { id: 'sys', tabs: [['errors', 'Error logs', 'errors', false], ['metrics', 'Server metrics', null, true]] },
+                { id: 'pay', tabs: [['payment-links', 'Payment links', 'payment-links', false], ['crypto', 'Crypto orders', 'crypto', false], ['failed-payouts', 'Failed payouts', 'failed-payouts', false]] },
+                { id: 'intl', tabs: [['xborder', 'Send abroad', 'send-abroad', false], ['abroad', 'Receive abroad', 'abroad', false]] },
+                { id: 'agt', tabs: [['agents', 'Agents', 'agents', false], ['cashout', 'Cash out', null, true], ['waec-pins', 'WAEC pins', 'waec', false]] }
+            ];
+            function menuTabAllowed(t) {
+                if (t[3] && !isSuperAdmin()) return false;
+                return !t[2] || adminDeniedSections().indexOf(t[2]) < 0;
+            }
+            function menuGroupOf(section) {
+                for (var i = 0; i < MENU_GROUPS.length; i++) {
+                    for (var j = 0; j < MENU_GROUPS[i].tabs.length; j++) if (MENU_GROUPS[i].tabs[j][0] === section) return MENU_GROUPS[i];
+                }
+                return null;
+            }
+            // A section you may not open sends you to the first one of its group that you may open.
+            function menuResolve(section) {
+                var g = menuGroupOf(section);
+                if (!g) return section;
+                var own = g.tabs.filter(function (t) { return t[0] === section; })[0];
+                if (menuTabAllowed(own)) return section;
+                var first = g.tabs.filter(menuTabAllowed)[0];
+                return first ? first[0] : section;
+            }
+            function menuShowGroups() {
+                MENU_GROUPS.forEach(function (g) {
+                    var item = document.querySelector('[data-grp="' + g.id + '"]');
+                    if (!item) return;
+                    var first = g.tabs.filter(menuTabAllowed)[0];
+                    item.style.display = first ? '' : 'none';
+                    if (first) item.setAttribute('data-drawer-action', first[0]);
+                });
+            }
+            // The tab bar at the top of a section that shares its menu item with others.
+            function menuTabBar(section) {
+                var g = menuGroupOf(section), host = tabContents[section];
+                if (!g || !host) return;
+                var allowed = g.tabs.filter(menuTabAllowed);
+                var bar = host.querySelector(':scope > .menu-tabs');
+                if (allowed.length < 2) { if (bar) bar.remove(); return; }
+                if (!bar) {
+                    bar = document.createElement('div');
+                    bar.className = 'wallet-tabs menu-tabs';
+                    bar.style.margin = '0 0 10px 0';
+                    host.insertBefore(bar, host.firstChild);
+                    bar.addEventListener('click', function (e) {
+                        var b = e.target.closest('[data-menu-tab]');
+                        if (b) showMainSection(b.getAttribute('data-menu-tab'));
+                    });
+                }
+                bar.innerHTML = allowed.map(function (t) {
+                    return '<button type="button" class="wallet-tab' + (t[0] === section ? ' active' : '') + '" data-menu-tab="' + t[0] + '">' + t[1] + '</button>';
+                }).join('');
+            }
             function adminDeniedSections() {
                 var u = currentAdminUser;
                 if (!u) { try { u = JSON.parse(sessionStorage.getItem('deenwallet_admin_profile') || 'null'); } catch (e) { u = null; } }
@@ -5178,19 +5255,10 @@
                 var btn = nav ? nav.querySelector('[data-bottom-tab="audit"]') : null;
                 var sup = isSuperAdmin();
                 if (btn) btn.style.display = sup ? '' : 'none';
-                var mxItem = document.getElementById('metrics-drawer-item');
-                if (mxItem) mxItem.style.display = sup ? '' : 'none';
-                var cashItem = document.getElementById('cashout-drawer-item');
-                if (cashItem) cashItem.style.display = sup ? '' : 'none';
-                var agItem = document.getElementById('agents-drawer-item');
                 var feesItem = document.getElementById('fees-drawer-item');
                 if (feesItem) feesItem.style.display = sup ? '' : 'none';
-                var xboItem = document.getElementById('xbo-drawer-item');
                 var denied = adminDeniedSections();
-                if (agItem) agItem.style.display = (sup || (currentAdminUser && currentAdminUser.role === 'ADMIN' && denied.indexOf('agents') < 0)) ? '' : 'none';
-                var abrItem = document.getElementById('abr-drawer-item');
-                if (abrItem) abrItem.style.display = (sup || (currentAdminUser && currentAdminUser.role === 'ADMIN' && denied.indexOf('abroad') < 0)) ? '' : 'none';
-                if (xboItem) xboItem.style.display = (sup || (currentAdminUser && currentAdminUser.role === 'ADMIN' && denied.indexOf('send-abroad') < 0)) ? '' : 'none';
+                menuShowGroups();
                 AM_NAV.forEach(function (p) {
                     document.querySelectorAll(p[1]).forEach(function (el) {
                         if (denied.indexOf(p[0]) >= 0) el.setAttribute('data-denied', '1'); else el.removeAttribute('data-denied');
@@ -5238,6 +5306,14 @@
             adminDrawerOverlay.addEventListener('click',closeAdminDrawer);
             document.getElementById('admin-drawer-profile').addEventListener('click',function(){ drawerNavigate('profile'); });
             document.querySelectorAll('[data-drawer-action]').forEach(function(item){ item.addEventListener('click',function(){ drawerNavigate(item.dataset.drawerAction); }); });
+            // Sub-tabs inside a section (same look as the Wallet tabs): show one pane of the section at a time.
+            document.addEventListener('click', function (e) {
+                var b = e.target.closest('[data-pane-btn]'); if (!b) return;
+                var host = b.closest('.scroll'); if (!host) return;
+                var want = b.getAttribute('data-pane-btn');
+                host.querySelectorAll('[data-pane-btn]').forEach(function (x) { x.classList.toggle('active', x === b); });
+                host.querySelectorAll('[data-pane]').forEach(function (p) { p.classList.toggle('hidden', p.getAttribute('data-pane') !== want); });
+            });
             document.addEventListener('keydown',function(e){ if(e.key==='Escape' && adminDrawer.classList.contains('open')) closeAdminDrawer(); });
 
 
@@ -5370,6 +5446,7 @@
                     document.getElementById('ag-stats').innerHTML =
                         cxStat('Waiting for review', String(s.pending || 0), 'new sign-ups', 'warning')
                         + cxStat('Approved', String(s.approved || 0), 'can pay cash outs', 'success')
+                        + cxStat('WAEC requests', String(s.waecPending || 0), 'want to sell pins', 'warning')
                         + cxStat('Rejected', String(s.rejected || 0), '&nbsp;')
                         + cxStat('Suspended', String(s.suspended || 0), '&nbsp;');
                 }).catch(function (e) {
@@ -5380,7 +5457,7 @@
                 agLoadList(true);
             }
             function agRenderChips() {
-                document.getElementById('ag-chips').innerHTML = [['PENDING', 'Waiting'], ['APPROVED', 'Approved'], ['REJECTED', 'Rejected'], ['SUSPENDED', 'Suspended'], ['ALL', 'All']].map(function (c) {
+                document.getElementById('ag-chips').innerHTML = [['PENDING', 'Waiting'], ['WAEC', 'WAEC requests'], ['APPROVED', 'Approved'], ['REJECTED', 'Rejected'], ['SUSPENDED', 'Suspended'], ['ALL', 'All']].map(function (c) {
                     return '<button type="button" class="audit-chip' + (agStatus === c[0] ? ' active' : '') + '" data-ag="' + c[0] + '">' + c[1] + '</button>';
                 }).join('');
             }
@@ -5406,7 +5483,7 @@
                     box.innerHTML = agItems.length ? agItems.map(function (a, i) {
                         return '<div class="audit-row" data-agi="' + i + '" style="cursor:pointer;"><div class="audit-main"><div class="audit-title">' + escapeHtml(a.fullName) + '</div>'
                             + '<div class="audit-sub">' + escapeHtml(a.shopName) + ' &middot; ' + escapeHtml(a.city) + '<br>' + escapeHtml(a.phone) + (a.emailVerified ? '' : ' &middot; email not confirmed') + '</div></div>'
-                            + '<div class="audit-time">' + agPill(a.status) + (a.locked ? ' <span class="wallet-pill bad">Locked</span>' : (a.active === false ? ' <span class="wallet-pill bad">Deactivated</span>' : '')) + '<br>' + (wTime(a.createdAt) || '') + '</div></div>';
+                            + '<div class="audit-time">' + agPill(a.status) + (a.waecStatus === 'PENDING' ? ' <span class="wallet-pill">WAEC request</span>' : '') + (a.locked ? ' <span class="wallet-pill bad">Locked</span>' : (a.active === false ? ' <span class="wallet-pill bad">Deactivated</span>' : '')) + '<br>' + (wTime(a.createdAt) || '') + '</div></div>';
                     }).join('') : '<div class="wallet-note" style="margin:10px 0;">No agents found.</div>';
                     if (d.hasMore) show(more); else hide(more);
                 }).catch(function (e) {
@@ -5455,6 +5532,19 @@
                     + [['FRONT', 'ID front'], ['BACK', 'ID back'], ['SELFIE', 'Selfie with ID']].map(function (p) {
                         return '<button type="button" class="btn-sm refresh" data-agp="' + p[0] + '" style="flex:1;min-width:96px;">' + p[1] + '</button>';
                     }).join('') + '</div><div id="ag-photo-view" style="margin-top:10px;"></div>';
+                if (d.waec) {
+                    var w = d.waec, wm = function (n) { return 'SLE ' + (Number(n || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+                    h += '<div class="fp-section-title">WAEC pin selling</div>' + agRow('Status', AG_LABEL[w.status] || w.status) + agRow('Requested', fpTime(w.requestedAt))
+                        + agRow('What they do', w.occupation) + agRow('Why they want to sell', w.reason)
+                        + (w.reviewedAt ? agRow('Decided by', (w.reviewedBy || '') + ' - ' + fpTime(w.reviewedAt)) : '') + (w.rejectReason ? agRow('Reason', w.rejectReason) : '')
+                        + (w.status === 'APPROVED' || w.status === 'SUSPENDED' ? agRow('Sales', (w.sales || 0) + ' (' + (w.pins || 0) + ' pins)') + agRow('Commission earned', wm(w.commissionMinor)) : '');
+                    var wacts = { PENDING: [['APPROVE', 'Approve WAEC', 'btn-primary'], ['REJECT', 'Reject', 'btn-danger']], APPROVED: [['SUSPEND', 'Pause WAEC', 'btn-danger']], SUSPENDED: [['REINSTATE', 'Resume WAEC', 'btn-primary']], REJECTED: [] }[w.status] || [];
+                    if (wacts.length) {
+                        h += '<div class="fp-verify"><input id="ag-wreason" maxlength="300" placeholder="Reason (needed to reject or pause; the agent will see it)" autocomplete="off" />'
+                            + '<input id="ag-wpin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
+                            + '<div class="fp-actions">' + wacts.map(function (a) { return '<button class="' + a[2] + '" data-agw="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
+                    }
+                }
                 if (d.reviewedAt) h += '<div class="fp-section-title">Decision</div>' + agRow('By', d.reviewedBy) + agRow('When', fpTime(d.reviewedAt)) + (d.rejectReason ? agRow('Reason', d.rejectReason) : '');
                 var acts = { PENDING: [['APPROVE', 'Approve', 'btn-primary'], ['REJECT', 'Reject', 'btn-danger']], APPROVED: [['SUSPEND', 'Suspend', 'btn-danger']], SUSPENDED: [['REINSTATE', 'Reinstate', 'btn-primary']], REJECTED: [] }[d.status] || [];
                 if (acts.length) {
@@ -5497,6 +5587,20 @@
                         fullName: document.getElementById('ag-e-name').value.trim(), email: document.getElementById('ag-e-email').value.trim(), phone: document.getElementById('ag-e-phone').value.trim() } }).then(function (u) {
                         showToast('Details saved.'); renderAgent(u); loadAgentsMenu();
                     }).catch(function (e) { showToast(e.message || 'Could not save.'); sv.disabled = false; });
+                    return;
+                }
+                var wb = ev.target.closest('[data-agw]');
+                if (wb && agCur) {
+                    var wact = wb.getAttribute('data-agw'), wreason = (document.getElementById('ag-wreason').value || '').trim(), wpin = (document.getElementById('ag-wpin').value || '').trim();
+                    if ((wact === 'REJECT' || wact === 'SUSPEND') && wreason.length < 3) { showToast('Write the reason first.'); return; }
+                    if (!/^\d{4}$/.test(wpin)) { showToast('Enter your 4-digit PIN.'); return; }
+                    var wlabel = { APPROVE: 'Approve WAEC pin selling', REJECT: 'Reject this WAEC request', SUSPEND: 'Pause WAEC pin selling', REINSTATE: 'Resume WAEC pin selling' }[wact];
+                    showModal(wlabel, wlabel + ' (' + agCur.fullName + ')?', function () {
+                        wb.disabled = true;
+                        adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/waec', { method: 'POST', body: { action: wact, reason: wreason, pin: wpin } }).then(function (u) {
+                            showToast('Done.'); renderAgent(u); loadAgentsMenu();
+                        }).catch(function (e) { showToast(e.message || 'Could not save.'); wb.disabled = false; });
+                    });
                     return;
                 }
                 var db = ev.target.closest('[data-agd]');
@@ -5628,6 +5732,7 @@
                     hide(loading);
                     xboData = d;
                     xboRender();
+                    xboAgLoad();
                 }).catch(function (e) {
                     hide(loading);
                     error.textContent = e.message || 'Could not load Send Abroad.';
@@ -5806,6 +5911,49 @@
                     .catch(function (e2) { b.disabled = false; showToast(e2.message || 'Could not check.'); });
             });
             document.getElementById('xbo-modal-overlay').addEventListener('click', function (e) { if (e.target === this) xboClose(); });
+
+            // Agent transfers (sent by agents from the Agents app)
+            var xboAgTimer = null;
+            function xboAgSle(minor) { return Number((minor || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+            function xboAgRender(rows) {
+                var box = document.getElementById('xbo-agent-transfers');
+                box.innerHTML = '';
+                if (!rows.length) { box.innerHTML = '<div class="empty-state">No agent transfers yet.</div>'; return; }
+                rows.forEach(function (t) {
+                    var card = document.createElement('div');
+                    card.className = 'fp-card';
+                    card.innerHTML =
+                        '<div class="fp-card-top"><span class="fp-amount">SLE ' + xboEsc(xboAgSle(t.totalMinor)) + ' → ' + xboEsc(t.receiveAmount) + ' ' + xboEsc(t.receiveCurrency) + '</span><span class="fp-status ' + xboStatusCls(t.status) + '">' + xboEsc(t.status) + '</span></div>' +
+                        '<div class="fp-sub" style="font-family:monospace;font-weight:600;">' + xboEsc(t.reference) + '</div>' +
+                        '<div class="fp-sub">Agent: ' + xboEsc(t.agent) + ' · Customer: ' + xboEsc(t.customer || '—') + '</div>' +
+                        '<div class="fp-sub">To ' + xboEsc(t.recipientName) + ' · ' + xboEsc(t.recipientPhone) + ' · ' + xboEsc(t.destProvider) + ' · ' + xboEsc(t.country) + '</div>' +
+                        '<div class="fp-sub">Sent SLE ' + xboEsc(xboAgSle(t.sendMinor)) + ' · DeenWallet fee ' + xboEsc(xboAgSle(t.dwFeeMinor)) + ' · Agent commission ' + xboEsc(xboAgSle(t.commissionMinor)) + '</div>' +
+                        '<div class="fp-sub">' + xboEsc(t.provider) + (t.providerTxnId ? ' · ' + xboEsc(t.providerTxnId) : '') + ' · ' + xboEsc(fpTime(t.createdAt)) + (t.failureCode ? ' · ' + xboEsc(t.failureCode) : '') + '</div>' +
+                        (t.failureMessage ? '<div class="fp-sub" style="white-space:normal;word-break:break-word;">' + xboEsc(t.failureMessage) + '</div>' : '') +
+                        (t.status === 'REMITTING' ? '<div class="fp-actions"><button class="btn-outline" data-xbo-agcheck="' + xboEsc(t.id) + '">Check now</button></div>' : '');
+                    box.appendChild(card);
+                });
+            }
+            function xboAgLoad() {
+                var q = document.getElementById('xbo-ag-search').value.trim();
+                adminApiRequest('/api/admin/agent-abroad/transfers?q=' + encodeURIComponent(q)).then(function (rows) {
+                    if (document.getElementById('xbo-ag-search').value.trim() !== q) return;
+                    xboAgRender(rows || []);
+                }).catch(function (e) {
+                    document.getElementById('xbo-agent-transfers').innerHTML = '<div class="error-state">' + xboEsc(e.message || 'Could not load agent transfers.') + '</div>';
+                });
+            }
+            document.getElementById('xbo-ag-search').addEventListener('input', function () {
+                if (xboAgTimer) clearTimeout(xboAgTimer);
+                xboAgTimer = setTimeout(xboAgLoad, 350);
+            });
+            document.getElementById('xbo-agent-transfers').addEventListener('click', function (e) {
+                var b = e.target.closest('[data-xbo-agcheck]'); if (!b) return;
+                b.disabled = true;
+                adminApiRequest('/api/admin/agent-abroad/transfers/' + encodeURIComponent(b.getAttribute('data-xbo-agcheck')) + '/check', { method: 'POST' })
+                    .then(function () { showToast('Checked.'); xboAgLoad(); })
+                    .catch(function (e2) { b.disabled = false; showToast(e2.message || 'Could not check.'); });
+            });
 
             // RECEIVE ABROAD: switch, rates and margin, providers, payments
             var abrData = null;
@@ -9905,17 +10053,13 @@
                 }
                 notifSheet(false);
                 if (r.type === 'AGENT_APPLICATION') {
-                    var agb = document.querySelector('[data-drawer-action="agents"]');
-                    if (agb) agb.click();
+                    drawerNavigate('agents');
                 } else if (r.type === 'KYC_SUBMITTED') {
-                    var k = document.querySelector('[data-drawer-action="kyc"]');
-                    if (k) k.click();
+                    drawerNavigate('kyc');
                 } else if (r.type === 'PAYOUT_FAILED' || r.type === 'REFUND_REVIEW') {
-                    var fpb = document.querySelector('[data-drawer-action="failed-payouts"]');
-                    if (fpb) fpb.click();
+                    drawerNavigate('failed-payouts');
                 } else if (r.type === 'WAEC_EMAIL_FAILED' || r.type === 'WAEC_OUT_OF_STOCK') {
-                    var wp = document.querySelector('[data-drawer-action="waec-pins"]');
-                    if (wp) wp.click();
+                    drawerNavigate('waec-pins');
                 } else if (r.type === 'EMAIL_SENT' || r.type === 'EMAIL_RECEIVED') {
                     var m = document.querySelector('[data-bottom-tab="messaging"]');
                     if (m) m.click();
@@ -10876,8 +11020,8 @@
                 { key: 'failed-payouts', label: 'Failed Payouts', sub: 'Resend or refund failed transfers' },
                 { key: 'payment-links', label: 'Payment Links', sub: 'See customers\' payment links and close one' },
                 { key: 'crypto', label: 'Crypto Orders', sub: 'See crypto wallet requests and check their status' },
-                { key: 'send-abroad', label: 'Send Abroad', sub: 'Rates, countries, on/off switch and transfers abroad' },
-                { key: 'abroad', label: 'Receive Abroad', sub: 'Rates, margin, countries and money received from abroad' },
+                { key: 'send-abroad', label: 'International: Send abroad', sub: 'Rates, countries, on/off switch and transfers abroad' },
+                { key: 'abroad', label: 'International: Receive abroad', sub: 'Rates, margin, countries and money received from abroad' },
                 { key: 'waec', label: 'WAEC Pins', sub: 'WAEC pin stock and sales' },
                 { key: 'wallet', label: 'Wallet', sub: 'Balance, payments in and out' },
                 { key: 'messaging', label: 'Messaging', sub: 'Email and in-app messages to customers' },

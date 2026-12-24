@@ -112,6 +112,7 @@ public class AgentAdminService {
         for (Object[] r : (List<Object[]>) em.createNativeQuery("SELECT status, COUNT(*) FROM agent_profiles GROUP BY status").getResultList()) {
             out.put(String.valueOf(r[0]).toLowerCase(Locale.ROOT), ((Number) r[1]).longValue());
         }
+        out.put("waecPending", ((Number) em.createNativeQuery("SELECT COUNT(*) FROM agent_waec_access WHERE status = 'PENDING'").getSingleResult()).longValue());
         return out;
     }
 
@@ -122,9 +123,11 @@ public class AgentAdminService {
         String needle = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
         boolean search = !needle.isEmpty();
         String like = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
-        StringBuilder sql = new StringBuilder("SELECT CAST(u.id AS text), u.full_name, u.phone, u.email, p.shop_name, p.city, p.status, p.created_at, u.email_verified, u.active, u.locked "
+        StringBuilder sql = new StringBuilder("SELECT CAST(u.id AS text), u.full_name, u.phone, u.email, p.shop_name, p.city, p.status, p.created_at, u.email_verified, u.active, u.locked, "
+                + "(SELECT w.status FROM agent_waec_access w WHERE w.user_id = p.user_id) "
                 + "FROM agent_profiles p JOIN users u ON u.id = p.user_id WHERE 1 = 1");
         if (filter) sql.append(" AND p.status = :st");
+        if ("WAEC".equals(st)) sql.append(" AND p.user_id IN (SELECT user_id FROM agent_waec_access WHERE status = 'PENDING')");
         if (search) sql.append(" AND (lower(u.full_name) LIKE :q ESCAPE '\\' OR u.phone LIKE :q ESCAPE '\\' OR lower(u.email) LIKE :q ESCAPE '\\' OR lower(p.shop_name) LIKE :q ESCAPE '\\')");
         sql.append(" ORDER BY p.created_at DESC LIMIT :lim OFFSET :off");
         jakarta.persistence.Query query = em.createNativeQuery(sql.toString());
@@ -148,6 +151,7 @@ public class AgentAdminService {
             m.put("emailVerified", Boolean.TRUE.equals(r[8]));
             m.put("active", !Boolean.FALSE.equals(r[9]));
             m.put("locked", Boolean.TRUE.equals(r[10]));
+            m.put("waecStatus", r[11]);
             items.add(m);
         }
         Map<String, Object> out = new LinkedHashMap<>();
@@ -195,7 +199,7 @@ public class AgentAdminService {
         Object[] st = (Object[]) em.createNativeQuery("SELECT "
                 + "COALESCE((SELECT balance_value FROM admin_wallets WHERE user_id = :id), 0), "
                 + "COUNT(*) FILTER (WHERE kind = 'CASHOUT_PAID'), COALESCE(SUM(amount_value) FILTER (WHERE kind = 'CASHOUT_PAID'), 0), "
-                + "COALESCE(SUM(amount_value) FILTER (WHERE kind IN ('CASHOUT_COMMISSION', 'CASHIN_COMMISSION')), 0), "
+                + "COALESCE(SUM(amount_value) FILTER (WHERE kind IN ('CASHOUT_COMMISSION', 'CASHIN_COMMISSION', 'WAEC_COMMISSION', 'ABROAD_COMMISSION')), 0), "
                 + "COALESCE(SUM(amount_value) FILTER (WHERE kind = 'WITHDRAWAL'), 0) - COALESCE(SUM(amount_value) FILTER (WHERE kind = 'WITHDRAWAL_REVERSAL'), 0), "
                 + "COUNT(*) FILTER (WHERE kind = 'CASHIN'), COALESCE(SUM(amount_value) FILTER (WHERE kind = 'CASHIN'), 0) "
                 + "FROM wallet_entries WHERE user_id = :id").setParameter("id", id).getSingleResult();
@@ -206,6 +210,25 @@ public class AgentAdminService {
         m.put("withdrawnMinor", ((Number) st[4]).longValue());
         m.put("cashInCount", ((Number) st[5]).longValue());
         m.put("cashInMinor", ((Number) st[6]).longValue());
+        List<Object[]> wa = em.createNativeQuery("SELECT w.status, w.occupation, w.reason, w.reject_reason, w.created_at, w.reviewed_at, rv.full_name "
+                + "FROM agent_waec_access w LEFT JOIN users rv ON rv.id = w.reviewed_by WHERE w.user_id = :id").setParameter("id", id).getResultList();
+        if (!wa.isEmpty()) {
+            Object[] w = wa.get(0);
+            Map<String, Object> wm = new LinkedHashMap<>();
+            wm.put("status", w[0]);
+            wm.put("occupation", w[1]);
+            wm.put("reason", w[2]);
+            wm.put("rejectReason", w[3]);
+            wm.put("requestedAt", iso(w[4]));
+            wm.put("reviewedAt", iso(w[5]));
+            wm.put("reviewedBy", w[6]);
+            Object[] sales = (Object[]) em.createNativeQuery("SELECT COUNT(*), COALESCE(SUM(quantity), 0), COALESCE(SUM(commission_minor), 0) FROM agent_waec_sales WHERE agent_id = :id")
+                    .setParameter("id", id).getSingleResult();
+            wm.put("sales", ((Number) sales[0]).longValue());
+            wm.put("pins", ((Number) sales[1]).longValue());
+            wm.put("commissionMinor", ((Number) sales[2]).longValue());
+            m.put("waec", wm);
+        }
         return m;
     }
 
@@ -223,6 +246,43 @@ public class AgentAdminService {
         out.put("contentType", String.valueOf(rows.get(0)[0]));
         out.put("data", Base64.getEncoder().encodeToString(plain));
         return out;
+    }
+
+    /** WAEC selling for an agent. action: APPROVE or REJECT (a waiting request; REJECT needs a reason), SUSPEND (approved, reason needed), REINSTATE. Needs the admin PIN. */
+    public Map<String, Object> waecDecide(User me, UUID id, String action, String reason, String pin) {
+        wallet.verifyPin(me, pin);
+        agentUser(id);
+        String a = action == null ? "" : action.trim().toUpperCase(Locale.ROOT);
+        String why = reason == null ? "" : reason.replaceAll("[\\p{Cntrl}<>]", " ").trim();
+        if (why.length() > 300) why = why.substring(0, 300);
+        final String from;
+        final String to;
+        switch (a) {
+            case "APPROVE": from = "PENDING"; to = "APPROVED"; break;
+            case "REJECT": from = "PENDING"; to = "REJECTED"; break;
+            case "SUSPEND": from = "APPROVED"; to = "SUSPENDED"; break;
+            case "REINSTATE": from = "SUSPENDED"; to = "APPROVED"; break;
+            default: throw new IllegalArgumentException("Unknown action.");
+        }
+        if ((a.equals("REJECT") || a.equals("SUSPEND")) && why.length() < 3) throw new IllegalArgumentException("Write the reason (the agent will see it).");
+        final String reasonText = why;
+        Integer changed = tx.execute(st -> em.createNativeQuery("UPDATE agent_waec_access SET status = :to, reject_reason = :why, reviewed_by = :by, reviewed_at = now(), updated_at = now() "
+                        + "WHERE user_id = :id AND status = :from")
+                .setParameter("to", to).setParameter("why", reasonText.isEmpty() || a.equals("APPROVE") || a.equals("REINSTATE") ? null : reasonText)
+                .setParameter("by", me.getId()).setParameter("id", id).setParameter("from", from).executeUpdate());
+        if (changed == null || changed == 0) throw new IllegalArgumentException("This request is no longer " + from.toLowerCase(Locale.ROOT) + ". Refresh and check.");
+        String verb = a.equals("APPROVE") ? "Approved" : a.equals("REJECT") ? "Rejected" : a.equals("SUSPEND") ? "Suspended" : "Reinstated";
+        audit.record(me, "AGENTS", "AGENT_WAEC_" + a, verb + " an agent for WAEC pin selling", id, null, reasonText.isEmpty() ? null : reasonText, null);
+        try {
+            if (a.equals("APPROVE") || a.equals("REINSTATE")) {
+                wallet.notifyAgent(id, "You can sell WAEC pins", "Your request was approved. Open the WAEC service in your DeenWallet Agents app to start selling.", new String[0][]);
+            } else {
+                wallet.notifyAgent(id, a.equals("REJECT") ? "WAEC request not approved" : "WAEC selling paused", "Reason: " + reasonText, new String[0][]);
+            }
+        } catch (RuntimeException ignored) {
+            // the decision stands even if the email cannot be queued
+        }
+        return detail(id);
     }
 
     /** action: APPROVE (pending), REJECT (pending, reason needed), SUSPEND (approved, reason needed), REINSTATE (suspended). Needs the admin PIN. */

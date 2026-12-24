@@ -39,6 +39,13 @@ public class PlatformSettings {
     public static final String WAEC_FEE = "cfg.waec.fee_pct";
     public static final String WAEC_PRICE = "cfg.waec.price_sle";
     public static final String WAEC_MAX_PINS = "cfg.waec.max_pins";
+    public static final String WAEC_AGENT_PRICE = "cfg.waec.agent_price_sle";
+    public static final String WAEC_AGENT_MAX = "cfg.waec.agent_max_pins";
+    public static final String AXB_FEE_PCT = "cfg.agent_abroad.fee_pct";
+    public static final String AXB_FEE_FLAT = "cfg.agent_abroad.fee_flat_sle";
+    public static final String AXB_COMM_PCT = "cfg.agent_abroad.commission_pct";
+    public static final String AXB_COMM_FLAT = "cfg.agent_abroad.commission_flat_sle";
+    public static final String AXB_MAX = "cfg.agent_abroad.max_sle";
     // Crypto send (account to account, in US dollars).
     public static final String SEND_MIN = "cfg.cryptosend.min_usd";
     public static final String SEND_MAX = "cfg.cryptosend.max_usd";
@@ -63,6 +70,11 @@ public class PlatformSettings {
     public static final String CCO_FEE = "cfg.cryptocashout.fee_pct";
     public static final String CCO_MIN = "cfg.cryptocashout.min_usd";
     public static final String CCO_MAX = "cfg.cryptocashout.max_usd";
+    // Card payments (LEOGC): leones for one US dollar (0 = switched off), the small charge that links a card, smallest and largest card payment in dollars.
+    public static final String CARD_RATE = "cfg.card.rate_sle";
+    public static final String CARD_LINK_USD = "cfg.card.link_usd";
+    public static final String CARD_MIN_USD = "cfg.card.min_usd";
+    public static final String CARD_MAX_USD = "cfg.card.max_usd";
     public static final String CASHOUT_MIN = "cfg.cashout.min_sle";
     public static final String CASHOUT_MAX = "cfg.cashout.max_sle";
     // DeenWallet Cash In (an agent takes cash and adds it to a customer's balance): fee in percent, smallest / largest one cash in, agent commission.
@@ -96,11 +108,23 @@ public class PlatformSettings {
                     List.of(new Def(WALLET_PAYOUT, "wallet", "Payout fee", "Taken on every admin wallet payout.", "%", d("1"), d("0"), d("10"), 2))),
             new Section("waec", "WAEC pins",
                     "The price of one pin, how many pins a customer can buy at once, and the service charge added when a customer pays by card or mobile money. "
-                            + "A pin bought from the DeenWallet balance has no service charge. A new price applies to purchases made after you save.",
+                            + "A pin bought from the DeenWallet balance has no service charge. A new price applies to purchases made after you save. Approved WAEC agents sell at the agent price and keep the difference as commission.",
                     List.of(
                             new Def(WAEC_PRICE, "waec", "Price of one pin", "What one WAEC Result Pin costs the customer.", "SLE", d("35"), d("1"), d("100000"), 2),
                             new Def(WAEC_MAX_PINS, "waec", "Most pins in one purchase", "A customer cannot buy more than this at once.", "pins", d("5"), d("1"), d("20"), 0),
-                            new Def(WAEC_FEE, "waec", "Service charge", "On the total price of the pins.", "%", d("2"), d("0"), d("20"), 2))),
+                            new Def(WAEC_FEE, "waec", "Service charge", "On the total price of the pins.", "%", d("2"), d("0"), d("20"), 2),
+                            new Def(WAEC_AGENT_PRICE, "waec", "Agent selling price of one pin", "What an agent sells one pin for. The price of one pin above goes to DeenWallet and the rest is the agent's commission (for example 40 here and 35 above leaves 5 for the agent).", "SLE", d("40"), d("1"), d("100000"), 2),
+                            new Def(WAEC_AGENT_MAX, "waec", "Most pins an agent sells at once", "One sale by an approved WAEC agent.", "pins", d("20"), d("1"), d("100"), 0))),
+            new Section("agent-abroad", "Agents: send abroad",
+                    "What an agent's customer pays on top of the amount sent when an agent sends money abroad: DeenWallet's own fee and the agent's commission. "
+                            + "Both are added to the amount, so the customer pays the amount + both. DeenWallet keeps its fee; the commission goes to the agent's wallet. "
+                            + "The exchange rate and the countries are set in Send abroad. New prices apply to transfers started after you save.",
+                    List.of(
+                            new Def(AXB_FEE_PCT, "agent-abroad", "DeenWallet fee", "DeenWallet's share, on the amount sent.", "%", d("2"), d("0"), d("30"), 2),
+                            new Def(AXB_FEE_FLAT, "agent-abroad", "DeenWallet fee: fixed part", "Added to the DeenWallet fee on every transfer (0 for none).", "SLE", d("0"), d("0"), d("1000"), 2),
+                            new Def(AXB_COMM_PCT, "agent-abroad", "Agent commission", "The agent's share, on the amount sent.", "%", d("1"), d("0"), d("20"), 2),
+                            new Def(AXB_COMM_FLAT, "agent-abroad", "Agent commission: fixed part", "Added to the agent's commission on every transfer (0 for none).", "SLE", d("0"), d("0"), d("1000"), 2),
+                            new Def(AXB_MAX, "agent-abroad", "Largest transfer", "The most an agent can send abroad in one transfer.", "SLE", d("50000"), d("1"), d("10000000"), 2))),
             new Section("crypto-send", "Crypto: send",
                     "Limits for sending USDT or USDC from one DeenWallet crypto account to another address. These limits are separate from the KYC limit.",
                     List.of(
@@ -137,6 +161,15 @@ public class PlatformSettings {
                             new Def(CCO_FEE, "crypto-cashout", "Conversion fee", "Your margin, taken from the leones the coin is worth.", "%", d("2"), d("0"), d("20"), 2),
                             new Def(CCO_MIN, "crypto-cashout", "Smallest cash out", "In coins (USDT or USDC), one request.", "coins", d("5"), d("0.01"), d("1000000"), 2),
                             new Def(CCO_MAX, "crypto-cashout", "Largest cash out", "In coins (USDT or USDC), one request.", "coins", d("500"), d("0.01"), d("1000000"), 2))),
+            new Section("card", "Card payments",
+                    "A customer links a card (Visa or Mastercard) and adds money to the DeenWallet balance from it. The card is charged in US dollars on the payment provider's own page "
+                            + "and the leones are added at the rate below. Linking a card is a small dollar charge that also goes into the balance. Leave the rate at 0 to switch card payments off. "
+                            + "The provider keys must also be set on the server.",
+                    List.of(
+                            new Def(CARD_RATE, "card", "Leones for 1 US dollar", "0 means card payments are off. This is the rate customers get; update it when the dollar rate changes.", "SLE", d("0"), d("0"), d("1000"), 4),
+                            new Def(CARD_LINK_USD, "card", "Charge to link a card", "Charged once when a customer links a card, and added to their balance.", "USD", d("1"), d("0.5"), d("50"), 2),
+                            new Def(CARD_MIN_USD, "card", "Smallest card payment", "One payment.", "USD", d("1"), d("0.5"), d("100000"), 2),
+                            new Def(CARD_MAX_USD, "card", "Largest card payment", "One payment.", "USD", d("500"), d("1"), d("100000"), 2))),
             new Section("cashout", "DeenWallet Cash Out",
                     "A customer asks for cash from the balance and a DeenWallet agent pays it in person. The fee is taken from the balance on top of the amount; "
                             + "the agent who pays the cash is credited the amount and keeps the whole fee. The usual fee is 0, which means no fee. A request that is not collected within 24 hours is cancelled and the money returned.",
@@ -282,6 +315,13 @@ public class PlatformSettings {
             }
             case "crypto-cashout" -> {
                 if (v.get(CCO_MIN).compareTo(v.get(CCO_MAX)) > 0) throw new IllegalArgumentException("The smallest cash out cannot be more than the largest cash out.");
+            }
+            case "waec" -> {
+                if (v.get(WAEC_AGENT_PRICE).compareTo(v.get(WAEC_PRICE)) < 0) throw new IllegalArgumentException("The agent selling price cannot be less than the price of one pin, or agents would earn no commission.");
+            }
+            case "card" -> {
+                if (v.get(CARD_MIN_USD).compareTo(v.get(CARD_MAX_USD)) > 0) throw new IllegalArgumentException("The smallest card payment cannot be more than the largest.");
+                if (v.get(CARD_LINK_USD).compareTo(v.get(CARD_MAX_USD)) > 0) throw new IllegalArgumentException("The charge to link a card cannot be more than the largest card payment.");
             }
             case "crypto-withdraw" -> {
                 if (v.get(WD_MIN).compareTo(v.get(WD_MAX)) > 0) throw new IllegalArgumentException("The smallest withdrawal cannot be more than the largest withdrawal.");

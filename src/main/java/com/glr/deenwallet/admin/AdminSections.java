@@ -35,6 +35,7 @@ public final class AdminSections {
         if (path.startsWith("/api/admin/payment-links")) return "payment-links";
         if (path.startsWith("/api/admin/crypto")) return "crypto";
         if (path.startsWith("/api/admin/cross-border")) return "send-abroad";
+        if (path.startsWith("/api/admin/agent-abroad")) return "send-abroad";
         if (path.startsWith("/api/admin/abroad")) return "abroad";
         if (path.equals("/api/admin/agents") || path.startsWith("/api/admin/agents/")) return "agents";
         if (path.startsWith("/api/admin/waec")) return "waec";

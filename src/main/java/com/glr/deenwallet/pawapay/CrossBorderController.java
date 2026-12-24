@@ -37,9 +37,9 @@ public class CrossBorderController {
     private static final Pattern ISO3 = Pattern.compile("^[A-Z]{3}$");
     private static final Pattern TEXT = Pattern.compile("^[\\p{L}0-9 .,'#/()-]{2,120}$");
 
-    static final List<String> PURPOSES = List.of("FAMILY_SUPPORT", "MEDICAL_EXPENSES", "TUITION_FEES", "EDUCATION_SUPPORT",
+    public static final List<String> PURPOSES = List.of("FAMILY_SUPPORT", "MEDICAL_EXPENSES", "TUITION_FEES", "EDUCATION_SUPPORT",
             "GIFT_AND_OTHER_DONATIONS", "HOME_IMPROVEMENT", "DEBT_SETTLEMENT", "REAL_ESTATE", "SAVINGS", "PERSONAL_TRANSFER", "OTHER");
-    static final List<String> SOURCES = List.of("SALARY", "SAVINGS", "BUSINESS_INCOME", "GIFT", "LOAN", "OTHER");
+    public static final List<String> SOURCES = List.of("SALARY", "SAVINGS", "BUSINESS_INCOME", "GIFT", "LOAN", "OTHER");
 
     private final CrossBorderPricing pricing;
     private final CrossBorderCorridorRepository corridors;

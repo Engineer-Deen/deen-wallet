@@ -467,7 +467,7 @@ public class CrossBorderTransferService {
     }
 
     /** pawaPay wants plain numbers without trailing zeros, e.g. "15" or "15.5". */
-    static String amount(BigDecimal v) {
+    public static String amount(BigDecimal v) {
         return v.stripTrailingZeros().toPlainString();
     }
 

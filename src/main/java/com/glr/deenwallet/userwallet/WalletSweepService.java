@@ -38,6 +38,9 @@ public class WalletSweepService {
 
     public static final String MAIN = "MAIN";
     public static final String WAEC = "WAEC";
+    /** The account a move leaves: the customers' wallet account (default) or the agents account. */
+    public static final String FROM_WALLET = "WALLET";
+    public static final String FROM_AGENT = "AGENT";
     private static final String CUR = "SLE";
     /** A fee move may be at most this many minor units (5 = SLE 0.05) above what is really spare; the cents come from provider rounding. */
     private static final long ROUNDING_TOLERANCE_MINOR = 5L;
@@ -72,9 +75,14 @@ public class WalletSweepService {
      * of the event that earned it. The same ref twice does nothing, so a repeated event never moves money twice.
      */
     public void accrue(String ref, String to, long amountMinor, String note) {
+        accrueFrom(ref, FROM_WALLET, to, amountMinor, note);
+    }
+
+    /** Same, for a move that leaves the given account (FROM_WALLET or FROM_AGENT). */
+    public void accrueFrom(String ref, String from, String to, long amountMinor, String note) {
         if (amountMinor <= 0) return;
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            insert(ref, to, amountMinor, note);
+            insert(ref, from, to, amountMinor, note);
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
@@ -82,16 +90,17 @@ public class WalletSweepService {
                 }
             });
         } else {
-            tx.executeWithoutResult(st -> insert(ref, to, amountMinor, note));
+            tx.executeWithoutResult(st -> insert(ref, from, to, amountMinor, note));
             kick();
         }
     }
 
-    private void insert(String ref, String to, long amountMinor, String note) {
-        em.createNativeQuery("INSERT INTO wallet_sweeps (id, ref, to_account, amount_minor, note) VALUES (:id, :ref, :to, :a, :n) "
+    private void insert(String ref, String from, String to, long amountMinor, String note) {
+        em.createNativeQuery("INSERT INTO wallet_sweeps (id, ref, from_account, to_account, amount_minor, note) VALUES (:id, :ref, :from, :to, :a, :n) "
                         + "ON CONFLICT (ref) DO NOTHING")
                 .setParameter("id", UUID.randomUUID())
                 .setParameter("ref", ref)
+                .setParameter("from", FROM_AGENT.equals(from) ? FROM_AGENT : FROM_WALLET)
                 .setParameter("to", WAEC.equals(to) ? WAEC : MAIN)
                 .setParameter("a", amountMinor)
                 .setParameter("n", note == null ? "" : (note.length() > 200 ? note.substring(0, 200) : note))
@@ -141,14 +150,15 @@ public class WalletSweepService {
     private void sendOne(UUID id) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery(
-                "SELECT status, to_account, amount_minor, monime_transfer_id, attempts, ref FROM wallet_sweeps WHERE id = :id")
+                "SELECT status, to_account, amount_minor, monime_transfer_id, attempts, ref, from_account FROM wallet_sweeps WHERE id = :id")
                 .setParameter("id", id).getResultList();
         if (rows.isEmpty()) return;
         Object[] r = rows.get(0);
         if (!"PENDING".equals(r[0]) || r[3] != null) return;
         if (safety.isFrozen()) return;   // frozen: stays PENDING and goes out after a super admin resumes
 
-        final String src = clean(props.walletFinancialAccountId());
+        final boolean fromAgents = FROM_AGENT.equals(r[6]);
+        final String src = clean(fromAgents ? props.agentFinancialAccountId() : props.walletFinancialAccountId());
         final String main = clean(props.defaultFinancialAccountId());
         final String waec = clean(props.waecFinancialAccountId());
         final String dst = WAEC.equals(r[1]) ? waec : main;   // WAEC money only ever goes to the WAEC account
@@ -175,7 +185,10 @@ public class WalletSweepService {
             log.warn("Wallet sweep {} waits: the wallet account balance could not be read ({})", ref, e.getMessage());
             return;
         }
-        Number owed = (Number) em.createNativeQuery("SELECT COALESCE(SUM(balance_minor), 0) FROM customer_wallets").getSingleResult();
+        // What the source account must keep: every customer's balance, or (agents account) every agent's wallet balance.
+        Number owed = (Number) em.createNativeQuery(fromAgents
+                ? "SELECT COALESCE(SUM(w.balance_value), 0) FROM admin_wallets w JOIN users u ON u.id = w.user_id WHERE u.role = 'AGENT'"
+                : "SELECT COALESCE(SUM(balance_minor), 0) FROM customer_wallets").getSingleResult();
         // The provider rounds each of its charges on its own, so over many movements a fee can end up a few cents above what is really spare.
         // Customers' money is never touched: the move is sent for what is truly spare (and only when it is at most a few cents short);
         // the difference is written in short_minor. Anything bigger waits and is reported.
@@ -197,9 +210,10 @@ public class WalletSweepService {
                     .setParameter("id", id).executeUpdate());
             if (tries >= 20) {
                 safety.alertDaily("sweep-guard", "WALLET_SWEEP_WAITING", "Wallet fees are waiting",
-                        "Fees cannot be moved to the main account because the DeenWallet account would then hold less than the customers' balances. "
-                                + "The wallet account holds SLE " + java.math.BigDecimal.valueOf(balance, 2).toPlainString()
-                                + " and customers are owed SLE " + java.math.BigDecimal.valueOf(owed.longValue(), 2).toPlainString()
+                        "Earned money cannot be moved because the " + (fromAgents ? "agents" : "DeenWallet") + " account would then hold less than "
+                                + (fromAgents ? "the agents' wallets" : "the customers' balances") + ". "
+                                + "The account holds SLE " + java.math.BigDecimal.valueOf(balance, 2).toPlainString()
+                                + " and " + (fromAgents ? "agents" : "customers") + " are owed SLE " + java.math.BigDecimal.valueOf(owed.longValue(), 2).toPlainString()
                                 + " (this move: SLE " + java.math.BigDecimal.valueOf(amount, 2).toPlainString() + ").");
             }
             return;

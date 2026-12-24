@@ -255,8 +255,28 @@ public class EmailService {
         send(toEmail, subject, EmailTemplates.crossBorderEmail(reference, headline, lead, sentTo, amountSent, totalPaid, recipientGets));
     }
 
+    /** The sender of a payment from abroad gets this with the PDF receipt attached. Runs in the background and never throws. */
+    @Async("emailTaskExecutor")
+    public void sendAbroadReceiptEmail(String toEmail, String reference, String lead, java.util.List<String[]> rows, byte[] pdf) {
+        sendTracked(toEmail, "Your DeenWallet Transfer payment receipt " + reference,
+                EmailTemplates.detailsEmail("Payment receipt", lead, rows, "Your receipt is attached as a PDF. Thank you for using DeenWallet Transfer."),
+                "DeenWallet-receipt-" + reference + ".pdf", pdf);
+    }
+
+    /** The receiver of money from abroad gets who sent it, from where and why. */
+    @Async("emailTaskExecutor")
+    public void sendAbroadReceivedEmail(String toEmail, String lead, java.util.List<String[]> rows) {
+        sendTracked(toEmail, "CREDIT: Money received from abroad",
+                EmailTemplates.detailsEmail("CREDIT - Money received from abroad", lead, rows,
+                        "You can see this payment any time in your Transaction history. Thank you for using DeenWallet Transfer."));
+    }
+
     /** Sends with up to two attempts and reports the result instead of throwing, so the caller can record delivered or failed. */
     private boolean sendTracked(String toEmail, String subject, String htmlBody) {
+        return sendTracked(toEmail, subject, htmlBody, null, null);
+    }
+
+    private boolean sendTracked(String toEmail, String subject, String htmlBody, String attachName, byte[] attachBytes) {
         if (toEmail == null || toEmail.isBlank()) {
             log.warn("Skipping email '{}': no recipient address available", subject);
             return false;
@@ -264,7 +284,7 @@ public class EmailService {
         final int maxAttempts = 2;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
-                transmit(toEmail, subject, htmlBody);
+                transmit(toEmail, subject, htmlBody, attachName, attachBytes);
                 log.info("Email '{}' sent to {}", subject, toEmail);
                 return true;
             } catch (Exception e) {
@@ -422,6 +442,10 @@ public class EmailService {
 
     /** Builds and hands one message to the mail server. */
     private void transmit(String toEmail, String subject, String htmlBody) throws Exception {
+        transmit(toEmail, subject, htmlBody, null, null);
+    }
+
+    private void transmit(String toEmail, String subject, String htmlBody, String attachName, byte[] attachBytes) throws Exception {
         MimeMessage message = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(
                 message,
@@ -434,6 +458,7 @@ public class EmailService {
         helper.setTo(toEmail);
         helper.setSubject(subject);
         helper.setText(plainText(htmlBody), htmlBody);
+        if (attachBytes != null) helper.addAttachment(attachName, new org.springframework.core.io.ByteArrayResource(attachBytes), "application/pdf");
 
         mailSender.send(message);
     }

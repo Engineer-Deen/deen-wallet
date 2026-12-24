@@ -37,6 +37,7 @@ public class PawaPayCallbackController {
     private final PawaPayProperties props;
     private final CrossBorderTransferService service;
     private final AbroadService abroad;
+    private final com.glr.deenwallet.agent.AgentAbroadService agentAbroad;
     // Created here because the app has no ObjectMapper bean to inject.
     private final ObjectMapper mapper = new ObjectMapper();
 
@@ -75,6 +76,7 @@ public class PawaPayCallbackController {
             }
             String claimed = firstText(root.path("status"), data.path("status"));
             service.onCallback(kind, resourceId, claimed == null ? "" : claimed, sha256(kind + ":" + body));
+            if ("remittances".equals(kind)) agentAbroad.onProviderEvent(resourceId);   // a transfer an agent sent abroad (ignored when the id is not one of ours)
             if ("deposits".equals(kind)) abroad.onDeposit(resourceId);   // a Receive from Abroad payment (ignored when the id is not one of ours)
             return ResponseEntity.ok().build();
         } catch (com.fasterxml.jackson.core.JsonProcessingException bad) {

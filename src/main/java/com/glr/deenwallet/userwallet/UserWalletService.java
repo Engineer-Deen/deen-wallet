@@ -556,6 +556,43 @@ public class UserWalletService {
         return true;
     }
 
+    /** Refuses a card payment that would go over the customer's daily limit or the most the balance may hold. */
+    public void requireRoomForCard(UUID userId, long minor) {
+        kyc.enforceGeneral(userId, minor);
+        long balance = wallets.findById(userId).map(UserWallet::getBalanceMinor).orElse(0L);
+        kyc.enforceBalance(userId, balance, minor);
+    }
+
+    /** Same as above for a payment made from the card: only the daily limit counts, because the leones are used at once and the balance does not grow. */
+    public void requireRoomForCardPay(UUID userId, long minor) {
+        kyc.enforceGeneral(userId, minor);
+    }
+
+    /** Adds the leones of a settled card payment, once per payment. MUST run inside the caller's transaction. Returns false when it was already credited. */
+    public boolean creditFromCard(UUID userId, UUID chargeId, long amountMinor, String note) {
+        if (amountMinor <= 0) throw new IllegalArgumentException("Nothing to add.");
+        final String ref = "cd-" + chargeId;
+        if (entries.findByReference(ref).isPresent()) return false;
+        wallets.ensure(userId);
+        wallets.credit(userId, amountMinor);
+        entries.save(WalletEntry.builder().id(UUID.randomUUID()).userId(userId).kind(TOPUP).status(COMPLETED).method("CARD")
+                .amountMinor(amountMinor).feeMinor(0L).reference(ref).note(clip(note)).completedAt(Instant.now()).build());
+        return true;
+    }
+
+    /** Tells the customer (in-app, push and email) that a card payment reached the balance. Call it AFTER the credit has committed. Never throws. */
+    public void notifyCardCredit(UUID userId, long amountMinor) {
+        String msg = "SLE " + BigDecimal.valueOf(amountMinor, 2).toPlainString() + " was added to your DeenWallet balance from your card.";
+        try {
+            notifications.create(userId, "WALLET_TOPUP", "CREDIT - Money added", msg, null, null);
+            push.sendToUser(userId, "CREDIT - Money added", msg, Map.of("type", "WALLET_TOPUP"));
+        } catch (RuntimeException ex) {
+            log.warn("Could not notify user {} about a card payment: {}", userId, ex.toString());
+        }
+        emailActivity(userId, "CREDIT: Money added to your DeenWallet balance", "CREDIT - Money added",
+                "Your DeenWallet balance was topped up successfully.", amountMinor, "Added by card");
+    }
+
     /**
      * Adds money sent from abroad (Receive from Abroad), once per payment. MUST run inside the caller's transaction, so the credit and the
      * payment's "completed" mark commit together. Returns false when it was already credited. The money itself reaches the wallet account in
@@ -573,17 +610,27 @@ public class UserWalletService {
     }
 
     /** Tells the customer (in-app, push and email) about money received from abroad. Call it AFTER the credit has committed. Never throws. */
-    public void notifyReceivedAbroad(UUID userId, long amountMinor, String fromName, String sentText) {
+    public void notifyReceivedAbroad(UUID userId, long amountMinor, String fromName, String sentText, String reason, List<String[]> details) {
         String amt = BigDecimal.valueOf(amountMinor, 2).toPlainString();
-        String msg = "SLE " + amt + " received from " + fromName + " abroad (" + sentText + ") on DeenWallet Transfer.";
+        String msg = "SLE " + amt + " received from " + fromName + " abroad (" + sentText + ") on DeenWallet Transfer."
+                + (reason == null || reason.isBlank() ? "" : " Reason: " + reason);
         try {
             notifications.create(userId, "WALLET_TOPUP", "CREDIT - Money received from abroad", msg, null, null);
             push.sendToUser(userId, "CREDIT - Money received from abroad", msg, Map.of("type", "WALLET_TOPUP"));
         } catch (RuntimeException ex) {
             log.warn("Could not notify user {} about money from abroad: {}", userId, ex.toString());
         }
-        emailActivity(userId, "CREDIT: Money received from abroad", "CREDIT - Money received from abroad",
-                fromName + " sent you money from abroad.", amountMinor, "From " + fromName + " (" + sentText + ")");
+        try {
+            users.findById(userId).ifPresent(u -> {
+                List<String[]> rows = new java.util.ArrayList<>();
+                rows.add(new String[] {"Amount received", "SLE " + amt});
+                if (details != null) rows.addAll(details);
+                wallets.findById(userId).ifPresent(w -> rows.add(new String[] {"DeenWallet balance", "SLE " + BigDecimal.valueOf(w.getBalanceMinor(), 2).toPlainString()}));
+                email.sendAbroadReceivedEmail(u.getEmail(), fromName + " sent you money from abroad.", rows);
+            });
+        } catch (RuntimeException ex) {
+            log.warn("Could not queue the money-from-abroad email for user {}: {}", userId, ex.toString());
+        }
     }
 
     // Free transfers between DeenWallet customers

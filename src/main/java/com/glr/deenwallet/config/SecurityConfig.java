@@ -102,6 +102,8 @@ public class SecurityConfig {
                                 "/wallet-return.html",
                                 "/p/**",
                                 "/r/**",
+                                "/receive",
+                                "/api/public/receive/**",
                                 "/abroad.html",
                                 "/api/public/abroad/**",
                                 "/qr.js",
@@ -124,6 +126,7 @@ public class SecurityConfig {
                                 "/api/v1/webhooks/honeycoin",
                                 "/api/v1/webhooks/honeycoin-wallet/**",
                                 "/api/v1/webhooks/pawapay/**",
+                                "/api/v1/webhooks/leogc",
                                 "/api/errors",
                                 "/api/app/version",
                                 "/api/app/android-update",
@@ -155,6 +158,7 @@ public class SecurityConfig {
                                 "/api/my-wallet/**",
                                 "/api/abroad/**",
                                 "/api/tickets/**",
+                                "/api/cards/**",
                                 "/api/notifications/**"
                         ).hasRole("USER")
 

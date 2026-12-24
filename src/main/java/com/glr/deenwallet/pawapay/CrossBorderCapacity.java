@@ -36,6 +36,9 @@ public class CrossBorderCapacity {
 
     record Snapshot(boolean known, Map<String, BigDecimal> balances, long at) { }
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+
     private volatile Snapshot snap = new Snapshot(false, Map.of(), 0L);
     private volatile long retryAfter = 0L;
 
@@ -90,7 +93,16 @@ public class CrossBorderCapacity {
     private BigDecimal reserved(String country, String currency) {
         BigDecimal v = transfers.walletInFlight(country, currency,
                 List.of(CrossBorderStatus.COLLECTED, CrossBorderStatus.REMITTING));
-        return v == null ? BigDecimal.ZERO : v;
+        BigDecimal total = v == null ? BigDecimal.ZERO : v;
+        // Agent transfers that went through pawaPay and are not delivered yet also take their money out of this wallet.
+        try {
+            Object a = em.createNativeQuery("SELECT COALESCE(SUM(receive_amount), 0) FROM agent_abroad_transfers WHERE status = 'REMITTING' AND provider = 'pawapay' AND country = :c AND receive_currency = :cur")
+                    .setParameter("c", country).setParameter("cur", currency).getSingleResult();
+            if (a != null) total = total.add(new BigDecimal(String.valueOf(a)));
+        } catch (RuntimeException e) {
+            log.warn("Could not add up the agent transfers in flight: {}", e.toString());
+        }
+        return total;
     }
 
     /**

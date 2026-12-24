@@ -58,6 +58,7 @@ public class AbroadService {
     private final KycLimitService kyc;
     private final AppSettingRepository settings;
     private final TransactionTemplate tx;
+    private final com.glr.deenwallet.email.EmailService email;
 
     // The payer page lives on the app address (like the old /p/ links). The pay.deenwallapp.com address only forwards the short
     // payment-link codes, so /r/<code> would give a 404 there. Set ABROAD_LINK_BASE_URL to use another address that serves /r/.
@@ -66,7 +67,8 @@ public class AbroadService {
 
     private final Map<UUID, Long> lastCheck = new ConcurrentHashMap<>();
 
-    public record StartRequest(String provider, String currency, BigDecimal amount, String phone, String senderName, String authCode) { }
+    public record StartRequest(String provider, String currency, BigDecimal amount, String phone, String senderName, String authCode,
+                                String senderEmail, String reason) { }
 
     // Switches
     public boolean switchOn() {
@@ -170,17 +172,53 @@ public class AbroadService {
         return base + "/r/" + l.getSlug();
     }
 
+    /** The one permanent address every customer shares: the sender types the receiver's number there. */
+    public String receiveUrl() {
+        return (linkBase.endsWith("/") ? linkBase.substring(0, linkBase.length() - 1) : linkBase) + "/receive";
+    }
+
+    /**
+     * The sender typed a DeenWallet phone number or account number. Returns who it belongs to (full name and number) and the payment page to continue on.
+     * Only an account that could really receive (active, not locked, email and identity verified, with a name) is found; for anything else the answer is the same.
+     */
+    public Map<String, Object> lookupReceiver(String raw) {
+        if (!serviceOn()) throw new IllegalStateException("This service is not available right now. Please try again later.");
+        String q = raw == null ? "" : raw.replaceAll("[\\s-]", "");
+        Optional<User> found;
+        // Same rules as sending inside DeenWallet: +232, 232 and 0 or no 0 all reach the same account; a 9-digit number not starting with 0 is an account number.
+        if (q.matches("[1-9]\\d{8}")) {
+            found = users.findByAccountNumber(q);
+        } else {
+            String digits = q.startsWith("+") ? q.substring(1) : q;
+            if (digits.matches("0\\d{8}")) digits = digits.substring(1);
+            else if (digits.matches("2320\\d{8}")) digits = "232" + digits.substring(4);
+            String phone = digits.matches("\\d{8}") ? "+232" + digits : digits.matches("232\\d{8}") ? "+" + digits : null;
+            if (phone == null) throw new IllegalArgumentException("Enter their DeenWallet phone number or 9-digit account number.");
+            found = users.findByPhoneAndRole(phone, "USER");
+        }
+        User u = found.filter(x -> "USER".equals(x.getRole()) && x.isActive() && !x.isLocked() && x.isEmailVerified() && kyc.isVerified(x.getId())
+                        && x.getFullName() != null && !x.getFullName().isBlank())
+                .orElseThrow(() -> new IllegalArgumentException("We could not find a DeenWallet account that can receive money with that number. "
+                        + "Check the number, or ask them to open DeenWallet Transfer and complete their verification first."));
+        AbroadLink l = getOrCreateLink(u.getId());
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("slug", l.getSlug());
+        m.put("name", l.getDisplayName());
+        m.put("phone", u.getPhone());
+        return m;
+    }
+
     public Map<String, Object> userOverview(UUID uid) {
         Map<String, Object> m = new LinkedHashMap<>();
         boolean verified = kyc.isVerified(uid);
         m.put("enabled", serviceOn());
         m.put("verified", verified);
-        Optional<AbroadLink> l = links.findByUserIdAndActiveTrue(uid);
-        if (l.isPresent()) {
+        User me = users.findById(uid).orElse(null);
+        if (verified && me != null && me.getFullName() != null && !me.getFullName().isBlank()) {
             Map<String, Object> lv = new LinkedHashMap<>();
-            lv.put("url", linkUrl(l.get()));
-            lv.put("name", l.get().getDisplayName());
-            lv.put("createdAt", l.get().getCreatedAt());
+            lv.put("url", receiveUrl());
+            lv.put("name", me.getFullName().trim().replaceAll("\\s+", " "));
+            lv.put("phone", me.getPhone());
             m.put("link", lv);
         }
         Instant monthStart = java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC).withDayOfMonth(1).truncatedTo(ChronoUnit.DAYS).toInstant();
@@ -198,6 +236,7 @@ public class AbroadService {
         o.put("status", p.getStatus());
         o.put("senderName", p.getSenderName());
         o.put("senderPhone", p.getPayerPhone());
+        o.put("reason", p.getReason());
         o.put("country", p.getCountry());
         o.put("provider", p.getProvider());
         o.put("sendAmount", p.getSendAmount().toPlainString());
@@ -209,7 +248,7 @@ public class AbroadService {
         return o;
     }
 
-    /** Gets the customer's link, making it the first time. Only a verified customer with a name on the account can have one. */
+    /** Gets the customer's payment page, making it the first time a sender looks them up. Only a verified customer with a name on the account can have one. */
     public AbroadLink getOrCreateLink(UUID uid) {
         Optional<AbroadLink> existing = links.findByUserIdAndActiveTrue(uid);
         if (existing.isPresent()) return existing.get();
@@ -221,21 +260,6 @@ public class AbroadService {
         } catch (DataIntegrityViolationException dup) {
             return links.findByUserIdAndActiveTrue(uid).orElseThrow(() -> dup);
         }
-    }
-
-    /** Makes a brand new link and switches the old one off (for a customer who shared the old one by mistake). */
-    public AbroadLink replaceLink(UUID uid) {
-        requireEligible(uid);
-        AbroadLink made = tx.execute(s -> {
-            links.findByUserIdAndActiveTrue(uid).ifPresent(old -> {
-                old.setActive(false);
-                old.setReplacedAt(Instant.now());
-                links.saveAndFlush(old);   // flushed first: only one active link per customer is allowed
-            });
-            return links.save(newLink(uid));
-        });
-        if (made == null) throw new IllegalStateException("Could not create the link.");
-        return made;
     }
 
     private void requireEligible(UUID uid) {
@@ -358,6 +382,13 @@ public class AbroadService {
         String name = in.senderName() == null ? "" : in.senderName().replaceAll("[\\p{Cntrl}<>]", " ").replaceAll("\\s+", " ").trim();
         if (name.length() < 2) throw new IllegalArgumentException("Enter your name.");
         if (name.length() > 60) name = name.substring(0, 60);
+        String senderEmail = in.senderEmail() == null ? "" : in.senderEmail().trim();
+        if (senderEmail.length() > 120 || !senderEmail.matches("^[^\\s@<>\"]+@[^\\s@<>\"]+\\.[^\\s@<>\"]{2,}$")) {
+            throw new IllegalArgumentException("Enter a valid email address. Your receipt is sent there.");
+        }
+        String reason = in.reason() == null ? "" : in.reason().replaceAll("[\\p{Cntrl}<>]", " ").replaceAll("\\s+", " ").trim();
+        if (reason.length() < 3) throw new IllegalArgumentException("Tell us the reason for this payment.");
+        if (reason.length() > 200) reason = reason.substring(0, 200);
         String authCode = null;
         if ("PREAUTH".equals(o.authType())) {
             authCode = in.authCode() == null ? "" : in.authCode().trim();
@@ -383,6 +414,8 @@ public class AbroadService {
         p.setAuthType(o.authType());
         p.setPayerPhone(msisdn);
         p.setSenderName(name);
+        p.setSenderEmail(senderEmail);
+        p.setReason(reason);
         p.setDepositId(UUID.randomUUID());
         // One receiver at a time while the limits are checked again and the payment saved, so two payers at the same moment
         // cannot both pass the daily or monthly limit. The lock is held only for this short step, never during the pawaPay call.
@@ -436,8 +469,11 @@ public class AbroadService {
         m.put("rate", p.getRate().stripTrailingZeros().toPlainString());
         m.put("authType", p.getAuthType());
         // For the receipt the payer can download. The number is hidden except the last 4 digits.
-        m.put("reference", "DW-" + p.getId().toString().replace("-", "").substring(0, 10).toUpperCase());
+        m.put("reference", reference(p));
         m.put("senderName", p.getSenderName());
+        m.put("reason", p.getReason());
+        String se = p.getSenderEmail();
+        if (se != null && se.indexOf('@') > 0) m.put("receiptEmail", se.substring(0, Math.min(2, se.indexOf('@'))) + "***" + se.substring(se.indexOf('@')));
         String ph = p.getPayerPhone() == null ? "" : p.getPayerPhone();
         m.put("senderPhone", ph.length() > 4 ? "+" + ph.substring(0, Math.min(3, ph.length() - 4)) + " ****" + ph.substring(ph.length() - 4) : "");
         m.put("provider", p.getProvider());
@@ -547,7 +583,8 @@ public class AbroadService {
         Boolean done = tx.execute(s -> {
             AbroadPayment q = payments.findByIdForUpdate(id).orElse(null);
             if (q == null || !AbroadPayment.PENDING.equals(q.getStatus())) return false;
-            wallet.creditFromAbroad(q.getUserId(), q.getId(), q.getReceiveMinor(), "From " + q.getSenderName() + " abroad");
+            wallet.creditFromAbroad(q.getUserId(), q.getId(), q.getReceiveMinor(),
+                    "From " + q.getSenderName() + " abroad" + (q.getReason() == null || q.getReason().isBlank() ? "" : ": " + q.getReason()));
             q.setStatus(AbroadPayment.COMPLETED);
             q.setDepositStatus("COMPLETED");
             if (providerTxn != null && !providerTxn.isBlank()) q.setProviderTxnId(providerTxn.length() > 100 ? providerTxn.substring(0, 100) : providerTxn);
@@ -561,9 +598,77 @@ public class AbroadService {
         });
         if (Boolean.TRUE.equals(done)) {
             log.info("Abroad payment {} completed: {} minor units credited to user {}", id, credited[0], owner[0]);
-            wallet.notifyReceivedAbroad(owner[0], credited[0], who[0], sent[0]);
+            AbroadPayment fin = payments.findById(id).orElse(null);
+            if (fin != null) {
+                try {
+                    wallet.notifyReceivedAbroad(owner[0], credited[0], who[0], sent[0], fin.getReason(), receiverDetails(fin));
+                } catch (RuntimeException e) {
+                    log.warn("Could not notify the receiver of abroad payment {}: {}", id, e.toString());
+                }
+                sendSenderReceipt(fin);
+            }
         }
         return payments.findById(id).orElse(null);
+    }
+
+    private static String reference(AbroadPayment p) {
+        return "DW-" + p.getId().toString().replace("-", "").substring(0, 10).toUpperCase();
+    }
+
+    private String countryName(AbroadPayment p) {
+        return catalog.find(p.getProvider(), p.getSendCurrency()).map(AbroadCatalog.Option::countryName).orElse(p.getCountry());
+    }
+
+    private static String providerName(AbroadPayment p) {
+        return String.valueOf(p.getProvider()).replaceAll("_[A-Z]{3}$", "").replace('_', ' ');
+    }
+
+    private static String sentText(AbroadPayment p) {
+        return p.getSendCurrency() + " " + p.getSendAmount().toPlainString();
+    }
+
+    private static String when(AbroadPayment p) {
+        Instant t = p.getCompletedAt() != null ? p.getCompletedAt() : p.getCreatedAt();
+        return java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm", Locale.ENGLISH).withZone(java.time.ZoneOffset.UTC).format(t) + " UTC";
+    }
+
+    /** What the receiver is told about the sender (email and history). */
+    private List<String[]> receiverDetails(AbroadPayment p) {
+        List<String[]> r = new ArrayList<>();
+        r.add(new String[] {"From", p.getSenderName()});
+        r.add(new String[] {"Country", countryName(p)});
+        r.add(new String[] {"Their mobile money number", "+" + p.getPayerPhone() + " (" + providerName(p) + ")"});
+        r.add(new String[] {"Reason for payment", p.getReason()});
+        r.add(new String[] {"Amount sent", sentText(p)});
+        r.add(new String[] {"Reference", reference(p)});
+        r.add(new String[] {"Date", when(p)});
+        return r;
+    }
+
+    /** Emails the sender the PDF receipt. Never throws: a mail problem must not touch the payment. */
+    private void sendSenderReceipt(AbroadPayment p) {
+        try {
+            if (p.getSenderEmail() == null || p.getSenderEmail().isBlank()) return;
+            User receiver = users.findById(p.getUserId()).orElse(null);
+            String receiverName = links.findById(p.getLinkId()).map(AbroadLink::getDisplayName).orElse("");
+            List<String[]> rows = new ArrayList<>();
+            rows.add(new String[] {"Paid to", receiverName});
+            rows.add(new String[] {"Receiver's DeenWallet number", receiver == null ? null : receiver.getPhone()});
+            rows.add(new String[] {"Receiver's country", "Sierra Leone"});
+            rows.add(new String[] {"Paid by", p.getSenderName()});
+            rows.add(new String[] {"Sender's country", countryName(p)});
+            rows.add(new String[] {"Mobile money", "+" + p.getPayerPhone() + " (" + providerName(p) + ")"});
+            rows.add(new String[] {"Reason for payment", p.getReason()});
+            rows.add(new String[] {"Amount sent", sentText(p)});
+            rows.add(new String[] {"Rate", "1 " + p.getSendCurrency() + " = SLE " + p.getRate().stripTrailingZeros().toPlainString()});
+            rows.add(new String[] {"Receiver gets", "SLE " + BigDecimal.valueOf(p.getReceiveMinor(), 2).toPlainString()});
+            rows.add(new String[] {"Date", when(p)});
+            rows.add(new String[] {"Reference", reference(p)});
+            byte[] pdf = AbroadReceiptPdf.build(sentText(p) + "  to  " + receiverName, when(p), rows);
+            email.sendAbroadReceiptEmail(p.getSenderEmail(), reference(p), "Your payment to " + receiverName + " was successful. Your receipt is below and attached as a PDF.", rows, pdf);
+        } catch (RuntimeException e) {
+            log.warn("Could not send the receipt of abroad payment {}: {}", p.getId(), e.toString());
+        }
     }
 
     private AbroadPayment fail(UUID id, String code, String message) {

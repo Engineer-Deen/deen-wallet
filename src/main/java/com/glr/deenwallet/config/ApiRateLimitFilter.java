@@ -404,6 +404,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
 
         String uri = request.getRequestURI();
         return "/api/v1/webhooks/monime".equals(uri)
+                || "/api/v1/webhooks/leogc".equals(uri)
                 || (uri != null && uri.startsWith("/api/v1/webhooks/pawapay/"));
     }
 

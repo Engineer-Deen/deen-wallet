@@ -488,6 +488,21 @@ final class EmailTemplates {
         return wrap(headline, body);
     }
 
+    /** A title, one line of text and a table of label / value rows (empty values are left out). */
+    static String detailsEmail(String headline, String lead, java.util.List<String[]> details, String footer) {
+        StringBuilder rows = new StringBuilder();
+        for (String[] d : details) {
+            if (d != null && d.length > 1 && d[1] != null && !d[1].isBlank()) rows.append(row(escape(d[0]), escape(d[1])));
+        }
+        String body = "<div><div style=\"text-align: center; margin-bottom: 24px;\">"
+                + "<h2 style=\"margin: 0; color: " + TEXT_COLOR + "; font-size: 22px; font-weight: 700;\">" + escape(headline) + "</h2></div>"
+                + "<p style=\"margin: 0 0 20px 0; color: " + TEXT_COLOR + "; font-size: 15px; line-height: 1.6; text-align: center;\">" + escape(lead) + "</p>"
+                + "<div style=\"border: 1px solid " + BORDER_COLOR + "; border-radius: 12px; overflow: hidden; margin-bottom: 24px;\">"
+                + "<table cellpadding=\"0\" cellspacing=\"0\" style=\"width: 100%; border-collapse: collapse;\">" + rows + "</table></div>"
+                + "<p style=\"margin: 0; color: " + MUTED_COLOR + "; font-size: 13px; line-height: 1.5; text-align: center;\">" + escape(footer) + "</p></div>";
+        return wrap(headline, body);
+    }
+
     static String crossBorderEmail(String reference, String headline, String lead, String sentTo,
                                    String amountSent, String totalPaid, String recipientGets) {
         StringBuilder rows = new StringBuilder();

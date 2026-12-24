@@ -113,6 +113,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("plcreate", "POST", "/api/payment-requests", 10, 60, true),
             new Rule("plstart", "POST", "/api/public/pay", 20, 60, false),
             // Receive from Abroad: the payer page (no sign-in, per IP) and the customer's own link
+            new Rule("ablook", "POST", "/api/public/receive/lookup", 20, 600, false),
             new Rule("abstart", "POST", "/api/public/abroad", 10, 600, false),
             new Rule("abview", "GET", "/api/public/abroad", 120, 60, false),
             new Rule("abwrite", "POST", "/api/abroad", 10, 60, true)

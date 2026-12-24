@@ -20,6 +20,9 @@ h2{margin:0 0 4px;font-size:18px}.sub{margin:0 0 14px;color:var(--mu);font-size:
 label{display:block;font-size:12px;font-weight:600;margin:12px 0 5px;color:var(--mu)}
 input,select{width:100%;padding:12px;border:1px solid var(--bd);border-radius:12px;font-size:16px;background:var(--bg);color:var(--tx);outline:none}
 input:focus,select:focus{border-color:var(--ac)}
+textarea{width:100%;padding:12px;border:1px solid var(--bd);border-radius:14px;font:inherit;font-size:16px;background:var(--bg);color:var(--tx);outline:none;resize:vertical;min-height:84px;box-sizing:border-box}
+textarea:focus{border-color:var(--ac)}
+.qty{display:flex;align-items:center;gap:12px;margin:4px 0 8px}.qty button{width:44px;height:44px;border-radius:50%;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:22px;font-weight:700;cursor:pointer}.qty button:disabled{opacity:.45}.qty b{min-width:34px;text-align:center;font-size:20px}
 .btn{display:block;width:100%;margin-top:16px;padding:14px;border:0;border-radius:12px;background:var(--g2);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
 .btn:disabled{opacity:.55;cursor:default}.btn.ghost{background:transparent;color:var(--g2);border:1px solid var(--bd)}
 .link{background:none;border:0;color:var(--g2);font-weight:600;font-size:14px;padding:10px;cursor:pointer;width:100%;margin-top:6px}
@@ -282,6 +285,8 @@ input,select{border-radius:16px;padding:14px 16px}
         <button type="button" class="svc" id="svc-cashin" data-svc="cashin"><span class="svc-ic ic-g"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></svg></span><span class="svc-t"><b>Cash in</b></span><svg class="svc-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
         <button type="button" class="svc" data-svc="cashout"><span class="svc-ic ic-b"><svg viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 20h16"/></svg></span><span class="svc-t"><b>Cash out</b></span><svg class="svc-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
         <button type="button" class="svc" id="svc-withdraw" data-svc="withdraw"><span class="svc-ic ic-a"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><span class="svc-t"><b>Withdraw</b></span><svg class="svc-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button type="button" class="svc" data-svc="waec"><span class="svc-ic ic-g"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l3 3v14H6z"/><path d="M14.5 3.5v4h3.5"/><path d="M9 12h6"/><path d="M9 15.5h6"/></svg></span><span class="svc-t"><b>WAEC pins</b></span><svg class="svc-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button type="button" class="svc" data-svc="abroad"><span class="svc-ic ic-a"><svg viewBox="0 0 24 24"><path d="M3.5 11.5 21 4l-7.5 17.5-2.6-7.4z"/><path d="m10.9 14.1 4.2-4.2"/></svg></span><span class="svc-t"><b>Send abroad</b></span><svg class="svc-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
         <button type="button" class="svc" data-svc="remit"><span class="svc-ic ic-b"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg></span><span class="svc-t"><b>Remittance</b></span><svg class="svc-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
       </div>
     </div>
@@ -337,6 +342,103 @@ input,select{border-radius:16px;padding:14px 16px}
     <div class="row hide" id="wd-fee"><span id="wd-feel"></span><span id="wd-feev"></span></div>
     <div class="msg" id="wd-msg"></div>
     <button class="btn" id="wd-go">Withdraw</button>
+  </div>
+
+  <div id="w-panel-waec" class="hide">
+    <div class="panel-head"><button type="button" data-back aria-label="Back">&#8592;</button><h2>WAEC pins</h2></div>
+    <div id="wc-load"><div class="spin"></div></div>
+    <div id="wc-off" class="hide"><p class="sub" id="wc-off-t"></p></div>
+    <div id="wc-intro" class="hide">
+      <p class="sub">Sell WAEC result pins to your customers and earn a commission on every pin. To start, we need to know a little about you. An admin will review your request.</p>
+      <div class="msg show err" id="wc-intro-rej"></div>
+      <button class="btn" id="wc-start">Request to sell WAEC pins</button>
+    </div>
+    <div id="wc-form" class="hide">
+      <p class="sub">Please tell us about you. This helps us approve the right people.</p>
+      <label for="wc-occ">What do you do?</label><input id="wc-occ" maxlength="200" autocomplete="off" placeholder="For example: school owner, or I help students apply">
+      <label for="wc-why">Why do you want to sell WAEC pins?</label><textarea id="wc-why" maxlength="600" placeholder="Tell us who you will sell to and why"></textarea>
+      <div class="msg" id="wc-fmsg"></div>
+      <button class="btn" id="wc-send">Send request</button>
+      <button class="link" id="wc-cancel" type="button">Cancel</button>
+    </div>
+    <div id="wc-wait" class="hide">
+      <div class="pay-box"><h2 style="font-size:16px">Request sent</h2><p class="sub" style="margin:6px 0 0">An admin is reviewing it. We will email you as soon as you are approved.</p></div>
+    </div>
+    <div id="wc-sell" class="hide">
+      <p class="sub">The pins are sent to the receiver by email.</p>
+      <label>How many pins?</label>
+      <div class="qty"><button type="button" id="wc-minus" aria-label="Fewer">&minus;</button><b id="wc-q">1</b><button type="button" id="wc-plus" aria-label="More">+</button></div>
+      <label>Send the pins to</label>
+      <div class="seg"><button type="button" class="on" id="wc-te">Email</button><button type="button" id="wc-tp" disabled>Phone number <small>Coming soon</small></button></div>
+      <input id="wc-email" type="email" inputmode="email" autocomplete="off" maxlength="254" placeholder="Receiver's email">
+      <div class="pay-box">
+        <div class="row"><span>Price of each pin</span><span id="wc-unit"></span></div>
+        <div class="row"><span>Collect from the customer</span><span id="wc-total" style="color:var(--ok);font-size:16px"></span></div>
+        <div class="row"><span>Your commission</span><span id="wc-com"></span></div>
+        <div class="row"><span>Taken from your wallet</span><span id="wc-net"></span></div>
+      </div>
+      <div class="msg" id="wc-msg"></div>
+      <button class="btn" id="wc-go">Sell pins</button>
+    </div>
+    <div id="wc-done" class="hide">
+      <div class="pay-box"><h2 style="font-size:16px">Pins sent</h2>
+        <div class="row"><span>Sent to</span><span id="wc-d-to"></span></div>
+        <div class="row"><span>Pins</span><span id="wc-d-q"></span></div>
+        <div class="row"><span>Collect from the customer</span><span id="wc-d-total"></span></div>
+        <div class="row"><span>Your commission</span><span id="wc-d-com"></span></div>
+        <div class="row"><span>Reference</span><span id="wc-d-ref"></span></div>
+      </div>
+      <button class="btn" id="wc-again">Sell more pins</button>
+    </div>
+  </div>
+
+  <div id="w-panel-abroad" class="hide">
+    <div class="panel-head"><button type="button" data-back aria-label="Back">&#8592;</button><h2>Send abroad</h2></div>
+    <div id="ab-load"><div class="spin"></div></div>
+    <div id="ab-off" class="hide"><p class="sub" id="ab-off-t"></p></div>
+    <div id="ab-form" class="hide">
+      <p class="sub">Take the cash from your customer and send it to a mobile money wallet abroad. You earn a commission on every transfer.</p>
+      <label for="ab-country">Send to (country)</label><select id="ab-country"></select>
+      <label for="ab-prov">Mobile money provider</label><select id="ab-prov"></select>
+      <label for="ab-rphone" id="ab-rphone-l">Receiver's mobile money number</label><input id="ab-rphone" inputmode="tel" autocomplete="off" maxlength="20" placeholder="Number without the leading 0">
+      <label for="ab-rfirst">Receiver's first name</label><input id="ab-rfirst" maxlength="64" autocomplete="off">
+      <label for="ab-rlast">Receiver's last name</label><input id="ab-rlast" maxlength="64" autocomplete="off">
+      <label for="ab-amt">Amount to send (SLE)</label><input id="ab-amt" inputmode="decimal" autocomplete="off" placeholder="0.00">
+      <div class="pay-box hide" id="ab-quote">
+        <div class="row"><span>Receiver gets</span><span id="ab-get"></span></div>
+        <div class="row"><span>Fee</span><span id="ab-fee"></span></div>
+        <div class="row"><span>Collect from the customer</span><span id="ab-total" style="color:var(--ok);font-size:16px"></span></div>
+        <div class="row"><span>Your commission</span><span id="ab-com"></span></div>
+        <div class="row"><span>Taken from your wallet</span><span id="ab-net"></span></div>
+      </div>
+      <h3 style="margin:18px 0 4px;font-size:15px">Your customer (the sender)</h3>
+      <p class="sub">Check their ID and fill in their details exactly as on it.</p>
+      <label for="ab-sfirst">First name</label><input id="ab-sfirst" maxlength="64" autocomplete="off">
+      <label for="ab-slast">Last name</label><input id="ab-slast" maxlength="64" autocomplete="off">
+      <label for="ab-sphone">Phone number</label><input id="ab-sphone" inputmode="tel" autocomplete="off" maxlength="20" placeholder="e.g. 076 123456">
+      <label for="ab-nat">Nationality</label><select id="ab-nat"></select>
+      <label for="ab-nat-o" class="hide" id="ab-nat-ol">Nationality (3-letter code)</label><input id="ab-nat-o" class="hide" maxlength="3" autocomplete="off" placeholder="e.g. FRA">
+      <label for="ab-addr">Home address</label><input id="ab-addr" maxlength="120" autocomplete="off">
+      <label for="ab-city">City or town</label><input id="ab-city" maxlength="120" autocomplete="off">
+      <label for="ab-idt">ID type</label><select id="ab-idt"></select>
+      <label for="ab-idn">ID number</label><input id="ab-idn" maxlength="40" autocomplete="off">
+      <label for="ab-purpose">Reason for the transfer</label><select id="ab-purpose"></select>
+      <label for="ab-source">Where the customer's money comes from</label><select id="ab-source"></select>
+      <div class="msg" id="ab-msg"></div>
+      <button class="btn" id="ab-go">Send money</button>
+      <div id="ab-recent-w" class="hide"><h3 style="margin:22px 0 4px;font-size:15px">Recent transfers</h3><div id="ab-recent"></div></div>
+    </div>
+    <div id="ab-done" class="hide">
+      <div class="pay-box"><h2 style="font-size:16px" id="ab-d-t">Sending</h2><p class="sub" style="margin:6px 0 0" id="ab-d-s"></p>
+        <div class="row"><span>To</span><span id="ab-d-to"></span></div>
+        <div class="row"><span>Country</span><span id="ab-d-c"></span></div>
+        <div class="row"><span>Receiver gets</span><span id="ab-d-get"></span></div>
+        <div class="row"><span>Collect from the customer</span><span id="ab-d-total"></span></div>
+        <div class="row"><span>Your commission</span><span id="ab-d-com"></span></div>
+        <div class="row"><span>Reference</span><span id="ab-d-ref"></span></div>
+      </div>
+      <button class="btn" id="ab-again">Send another</button>
+    </div>
   </div>
 
   <div id="w-panel-remit" class="hide">
@@ -702,7 +804,7 @@ input,select{border-radius:16px;padding:14px 16px}
     hiddenAt = 0;
   });
   // ---------- wallet (approved agents)
-  var hPage = 0, KIND = { CASHOUT_PAID: 'Cash out paid', CASHOUT_COMMISSION: 'Commission', WITHDRAWAL: 'Withdrawal', WITHDRAWAL_REVERSAL: 'Withdrawal returned', CASHIN: 'Cash in', CASHIN_COMMISSION: 'Commission', CASHIN_REVERSAL: 'Cash in returned', TRANSFER_IN: 'Float added' };
+  var hPage = 0, KIND = { CASHOUT_PAID: 'Cash out paid', CASHOUT_COMMISSION: 'Commission', WITHDRAWAL: 'Withdrawal', WITHDRAWAL_REVERSAL: 'Withdrawal returned', CASHIN: 'Cash in', CASHIN_COMMISSION: 'Commission', CASHIN_REVERSAL: 'Cash in returned', TRANSFER_IN: 'Float added', WAEC_SALE: 'WAEC pins sold', WAEC_COMMISSION: 'Commission', ABROAD_SEND: 'Sent abroad', ABROAD_COMMISSION: 'Commission', ABROAD_REFUND: 'Sent abroad returned' };
   var feePct = 0;
   function money(minor) { return 'SLE ' + (Number(minor || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function when(iso) { try { return new Date(iso).toLocaleString(); } catch (e) { return ''; } }
@@ -729,11 +831,13 @@ input,select{border-radius:16px;padding:14px 16px}
       throw e;
     });
   }
-  var PANELS = ['cashin', 'cashout', 'withdraw', 'remit', 'history'];
+  var PANELS = ['cashin', 'cashout', 'withdraw', 'waec', 'abroad', 'remit', 'history'];
   function openPanel(name) {
     PANELS.forEach(function (p) { $('w-panel-' + p).classList.toggle('hide', p !== name); });
     $('w-main').classList.toggle('hide', !!name);
     if (name === 'withdraw') initWithdraw();
+    if (name === 'waec') initWaec();
+    if (name === 'abroad') initAbroad();
     if (name === 'history') loadAll(true);
     topScroll();
   }
@@ -785,6 +889,178 @@ input,select{border-radius:16px;padding:14px 16px}
       }).catch(function (e) { if (!handled(e)) say('ci-msg', e.message); }).then(function () { busy(b, false, 'Continue'); });
     });
   };
+  // ----- WAEC pins: ask to sell (an admin approves), then sell to a receiver's email
+  var wcSt = null, wcQty = 1, wcRid = null;
+  function wcShow(id) { ['wc-load', 'wc-off', 'wc-intro', 'wc-form', 'wc-wait', 'wc-sell', 'wc-done'].forEach(function (x) { $(x).classList.toggle('hide', x !== id); }); }
+  function initWaec() {
+    wcShow('wc-load'); say('wc-msg', ''); say('wc-fmsg', '');
+    api('/api/agent/waec/status', { auth: true }).then(function (s) {
+      wcSt = s;
+      if (s.access === 'APPROVED') { wcRid = newRid(); wcQty = 1; $('wc-email').value = ''; wcCalc(); wcShow('wc-sell'); }
+      else if (s.access === 'PENDING') wcShow('wc-wait');
+      else if (s.access === 'SUSPENDED') { $('wc-off-t').textContent = 'Your WAEC selling is paused. Please contact support.'; wcShow('wc-off'); }
+      else { say('wc-intro-rej', s.access === 'REJECTED' && s.rejectReason ? 'Your last request was not approved: ' + s.rejectReason : ''); wcShow('wc-intro'); }
+    }).catch(function (e) { if (!handled(e)) { $('wc-off-t').textContent = e.message || 'Could not load. Please try again.'; wcShow('wc-off'); } });
+  }
+  function wcCalc() {
+    if (!wcSt) return;
+    var max = Math.max(1, wcSt.maxQuantity || 1);
+    if (wcQty > max) wcQty = max;
+    var total = wcSt.priceMinor * wcQty, com = wcSt.commissionMinor * wcQty;
+    $('wc-q').textContent = String(wcQty);
+    $('wc-minus').disabled = wcQty <= 1; $('wc-plus').disabled = wcQty >= max;
+    $('wc-unit').textContent = money(wcSt.priceMinor);
+    $('wc-total').textContent = money(total); $('wc-com').textContent = money(com); $('wc-net').textContent = money(total - com);
+    $('wc-go').disabled = !wcSt.inStock;
+    if (!wcSt.inStock) say('wc-msg', 'WAEC pins are out of stock right now. Please try again later.');
+  }
+  $('wc-start').onclick = function () { wcShow('wc-form'); };
+  $('wc-cancel').onclick = function () { initWaec(); };
+  $('wc-send').onclick = function () {
+    var b = $('wc-send'), occ = $('wc-occ').value.trim(), why = $('wc-why').value.trim(); say('wc-fmsg', '');
+    if (occ.length < 3) return say('wc-fmsg', 'Tell us what you do.');
+    if (why.length < 10) return say('wc-fmsg', 'Tell us a little more about why you want to sell WAEC pins.');
+    busy(b, true, 'Send request');
+    api('/api/agent/waec/request', { auth: true, body: { occupation: occ, reason: why } }).then(function () { $('wc-occ').value = ''; $('wc-why').value = ''; initWaec(); })
+      .catch(function (e) { if (!handled(e)) say('wc-fmsg', e.message); }).then(function () { busy(b, false, 'Send request'); });
+  };
+  $('wc-minus').onclick = function () { if (wcQty > 1) { wcQty--; wcCalc(); } };
+  $('wc-plus').onclick = function () { wcQty++; wcCalc(); };
+  $('wc-go').onclick = function () {
+    var b = $('wc-go'), email = $('wc-email').value.trim().toLowerCase(); say('wc-msg', '');
+    if (!/^[a-z0-9._%+\-]{1,64}@[a-z0-9.\-]{1,190}\.[a-z]{2,24}$/.test(email)) return say('wc-msg', 'Enter the receiver\'s email address.');
+    askPin('Confirm WAEC sale').then(function (pin) {
+      if (!pin) return;
+      busy(b, true, 'Sell pins');
+      api('/api/agent/waec/sell', { auth: true, body: { quantity: wcQty, email: email, pin: pin, requestId: wcRid } }).then(function (r) {
+        $('wc-d-to').textContent = r.sentTo; $('wc-d-q').textContent = String(r.quantity); $('wc-d-total').textContent = money(r.totalMinor);
+        $('wc-d-com').textContent = money(r.commissionMinor); $('wc-d-ref').textContent = r.transactionCode;
+        wcShow('wc-done'); loadWallet().catch(function () { });
+      }).catch(function (e) { if (!handled(e)) say('wc-msg', e.message); }).then(function () { busy(b, false, 'Sell pins'); });
+    });
+  };
+  $('wc-again').onclick = function () { initWaec(); };
+  // ----- send abroad: collect the cash, pay from the wallet, the money is delivered by the payment processor
+  var abCfg = null, abRid = '', abTimer = null, abPoll = null;
+  var AB_NATS = [['SLE', 'Sierra Leone'], ['GIN', 'Guinea'], ['LBR', 'Liberia'], ['GHA', 'Ghana'], ['NGA', 'Nigeria'], ['SEN', 'Senegal'], ['GMB', 'The Gambia'], ['MLI', 'Mali'], ['CIV', "Cote d'Ivoire"], ['GBR', 'United Kingdom'], ['USA', 'United States'], ['OTHER', 'Other country']];
+  function abShow(id) { ['ab-load', 'ab-off', 'ab-form', 'ab-done'].forEach(function (x) { $(x).classList.toggle('hide', x !== id); }); }
+  function abNice(v) { return v.charAt(0) + v.slice(1).toLowerCase().replace(/_/g, ' '); }
+  function abOpts(sel, list, label) {
+    var s = $(sel); s.innerHTML = '';
+    list.forEach(function (x) { var o = document.createElement('option'); o.value = x[0]; o.textContent = label ? label(x) : x[1]; s.appendChild(o); });
+  }
+  function abCorridor() { var id = Number($('ab-prov').value); return (abCfg.corridors || []).filter(function (c) { return c.id === id; })[0] || null; }
+  function abFillProviders() {
+    var cc = $('ab-country').value, list = (abCfg.corridors || []).filter(function (c) { return c.country === cc; });
+    abOpts('ab-prov', list.map(function (c) { return [String(c.id), c.providerName]; }));
+    abHint(); abQuoteNow();
+  }
+  function abHint() {
+    var c = abCorridor(); if (!c) return;
+    $('ab-rphone-l').textContent = "Receiver's mobile money number (+" + c.dialCode + ')';
+  }
+  function initAbroad() {
+    abShow('ab-load'); say('ab-msg', ''); clearInterval(abPoll);
+    api('/api/agent/abroad/config', { auth: true }).then(function (c) {
+      abCfg = c;
+      if (!c.enabled) { $('ab-off-t').textContent = 'Sending money abroad is not available right now. Please try again later.'; return abShow('ab-off'); }
+      var seen = {}, countries = [];
+      (c.corridors || []).forEach(function (x) { if (!seen[x.country]) { seen[x.country] = 1; countries.push([x.country, x.countryName]); } });
+      if (!countries.length) { $('ab-off-t').textContent = 'No destinations are open right now. Please try again later.'; return abShow('ab-off'); }
+      abOpts('ab-country', countries); abOpts('ab-nat', AB_NATS);
+      abOpts('ab-idt', (c.idTypes || []).map(function (x) { return [x, abNice(x)]; }));
+      abOpts('ab-purpose', (c.purposes || []).map(function (x) { return [x, abNice(x)]; }));
+      abOpts('ab-source', (c.sources || []).map(function (x) { return [x, abNice(x)]; }));
+      abFillProviders(); abNatChange(); abClear();
+      abShow('ab-form'); abRecent();
+    }).catch(function (e) { if (!handled(e)) { $('ab-off-t').textContent = e.message || 'Could not load. Please try again.'; abShow('ab-off'); } });
+  }
+  function abClear() {
+    abRid = newRid();
+    ['ab-rphone', 'ab-rfirst', 'ab-rlast', 'ab-amt', 'ab-sfirst', 'ab-slast', 'ab-sphone', 'ab-addr', 'ab-city', 'ab-idn', 'ab-nat-o'].forEach(function (x) { $(x).value = ''; });
+    $('ab-quote').classList.add('hide'); say('ab-msg', '');
+  }
+  function abNatChange() { var o = $('ab-nat').value === 'OTHER'; $('ab-nat-o').classList.toggle('hide', !o); $('ab-nat-ol').classList.toggle('hide', !o); }
+  function abAmount() { var v = $('ab-amt').value.trim().replace(/,/g, ''); return /^\d+(\.\d{1,2})?$/.test(v) && Number(v) > 0 ? v : ''; }
+  function abQuoteNow() {
+    clearTimeout(abTimer); $('ab-quote').classList.add('hide');
+    var v = abAmount(), c = abCorridor(); if (!v || !c) return;
+    abTimer = setTimeout(function () {
+      api('/api/agent/abroad/quote', { auth: true, body: { corridorId: c.id, amount: Number(v) } }).then(function (q) {
+        if (abAmount() !== v) return;
+        $('ab-get').textContent = Number(q.receiveAmount).toLocaleString('en-US', { maximumFractionDigits: 3 }) + ' ' + q.receiveCurrency;
+        $('ab-fee').textContent = money(q.feeMinor); $('ab-total').textContent = money(q.totalMinor);
+        $('ab-com').textContent = money(q.commissionMinor); $('ab-net').textContent = money(q.netMinor);
+        $('ab-quote').classList.remove('hide'); say('ab-msg', '');
+      }).catch(function (e) { if (!handled(e)) say('ab-msg', e.message); });
+    }, 350);
+  }
+  $('ab-country').onchange = abFillProviders;
+  $('ab-prov').onchange = function () { abHint(); abQuoteNow(); };
+  $('ab-amt').addEventListener('input', abQuoteNow);
+  $('ab-nat').onchange = abNatChange;
+  function abStatusText(r) {
+    if (r.status === 'COMPLETED') { $('ab-d-t').textContent = 'Delivered'; $('ab-d-s').textContent = 'The receiver has the money.'; }
+    else if (r.status === 'REFUNDED') { $('ab-d-t').textContent = 'Not delivered'; $('ab-d-s').textContent = (r.failureMessage || 'It could not be delivered.') + ' Give the customer their money back.'; }
+    else { $('ab-d-t').textContent = 'Sending'; $('ab-d-s').textContent = 'The transfer is on its way. This usually takes a moment.'; }
+  }
+  function abDone(r) {
+    $('ab-d-to').textContent = r.to; $('ab-d-c').textContent = r.country + ' - ' + r.provider;
+    $('ab-d-get').textContent = Number(r.receiveAmount).toLocaleString('en-US', { maximumFractionDigits: 3 }) + ' ' + r.receiveCurrency;
+    $('ab-d-total').textContent = money(r.totalMinor); $('ab-d-com').textContent = money(r.commissionMinor); $('ab-d-ref').textContent = r.reference;
+    abStatusText(r); abShow('ab-done');
+    clearInterval(abPoll);
+    if (r.status === 'REMITTING') {
+      var tries = 0;
+      abPoll = setInterval(function () {
+        if (++tries > 60) return clearInterval(abPoll);
+        api('/api/agent/abroad/transfers/' + r.id, { auth: true }).then(function (x) {
+          abStatusText(x); if (x.status !== 'REMITTING') { clearInterval(abPoll); loadWallet().catch(function () { }); }
+        }).catch(function () { });
+      }, 4000);
+    }
+  }
+  function abRecent() {
+    api('/api/agent/abroad/transfers', { auth: true }).then(function (list) {
+      var box = $('ab-recent'); box.innerHTML = '';
+      (list || []).slice(0, 5).forEach(function (r) {
+        var row = document.createElement('div'); row.className = 'hrow';
+        var l = document.createElement('div'), t = document.createElement('span'), s = document.createElement('small'), a = document.createElement('div');
+        t.className = 't'; t.textContent = r.to; s.textContent = r.country + ' - ' + (r.status === 'COMPLETED' ? 'Delivered' : r.status === 'REFUNDED' ? 'Returned to you' : 'Sending') + ' - ' + when(r.createdAt);
+        l.appendChild(t); l.appendChild(s); a.className = 'a out'; a.textContent = money(r.totalMinor);
+        row.appendChild(l); row.appendChild(a); box.appendChild(row);
+      });
+      $('ab-recent-w').classList.toggle('hide', !(list && list.length));
+    }).catch(function () { });
+  }
+  $('ab-go').onclick = function () {
+    var b = $('ab-go'), c = abCorridor(), v = abAmount(); say('ab-msg', '');
+    var nat = $('ab-nat').value === 'OTHER' ? $('ab-nat-o').value.trim().toUpperCase() : $('ab-nat').value;
+    if (!c) return say('ab-msg', 'Choose the country and the mobile money provider.');
+    if (!$('ab-rphone').value.trim()) return say('ab-msg', "Enter the receiver's mobile money number.");
+    if (!$('ab-rfirst').value.trim() || !$('ab-rlast').value.trim()) return say('ab-msg', "Enter the receiver's first and last name.");
+    if (!v) return say('ab-msg', 'Enter the amount to send (up to 2 decimals).');
+    if (!$('ab-sfirst').value.trim() || !$('ab-slast').value.trim()) return say('ab-msg', "Enter the customer's first and last name.");
+    if (!$('ab-sphone').value.trim()) return say('ab-msg', "Enter the customer's phone number.");
+    if (!/^[A-Z]{3}$/.test(nat)) return say('ab-msg', "Enter the customer's nationality as a 3-letter code.");
+    if (!$('ab-addr').value.trim() || !$('ab-city').value.trim()) return say('ab-msg', "Enter the customer's home address and city.");
+    if (!$('ab-idn').value.trim()) return say('ab-msg', "Enter the customer's ID number.");
+    api('/api/agent/abroad/quote', { auth: true, body: { corridorId: c.id, amount: Number(v) } }).then(function (q) {
+      return askPin('Confirm send abroad: collect ' + money(q.totalMinor)).then(function (pin) {
+        if (!pin) return;
+        busy(b, true, 'Send money');
+        return api('/api/agent/abroad/send', { auth: true, body: {
+          requestId: abRid, corridorId: c.id, amount: Number(v), expectedTotal: q.totalMinor / 100,
+          recipientPhone: $('ab-rphone').value.trim(), recipientFirstName: $('ab-rfirst').value.trim(), recipientLastName: $('ab-rlast').value.trim(),
+          senderFirstName: $('ab-sfirst').value.trim(), senderLastName: $('ab-slast').value.trim(), senderPhone: $('ab-sphone').value.trim(), nationality: nat,
+          addressLine: $('ab-addr').value.trim(), city: $('ab-city').value.trim(), postalCode: '', idType: $('ab-idt').value, idNumber: $('ab-idn').value.trim(),
+          purposeOfFunds: $('ab-purpose').value, sourceOfFunds: $('ab-source').value, pin: pin } }).then(function (r) {
+          abClear(); abDone(r); loadWallet().catch(function () { });
+        });
+      });
+    }).catch(function (e) { if (!handled(e)) say('ab-msg', e.message); }).then(function () { busy(b, false, 'Send money'); });
+  };
+  $('ab-again').onclick = function () { initAbroad(); };
   // ----- history: 3 recent on the home screen, everything under More
   function histRow(e) {
     var row = document.createElement('div'); row.className = 'hrow';
@@ -792,7 +1068,7 @@ input,select{border-radius:16px;padding:14px 16px}
     t.className = 't'; t.textContent = KIND[e.kind] || e.kind;
     s.textContent = (e.customerName ? e.customerName + ' - ' : '') + when(e.at);
     l.appendChild(t); l.appendChild(s);
-    var outgoing = e.kind === 'WITHDRAWAL' || e.kind === 'CASHIN';
+    var outgoing = e.kind === 'WITHDRAWAL' || e.kind === 'CASHIN' || e.kind === 'WAEC_SALE' || e.kind === 'ABROAD_SEND';
     a.className = 'a ' + (outgoing ? 'out' : 'in'); a.textContent = (outgoing ? '-' : '+') + money(e.amountMinor);
     row.appendChild(l); row.appendChild(a); return row;
   }

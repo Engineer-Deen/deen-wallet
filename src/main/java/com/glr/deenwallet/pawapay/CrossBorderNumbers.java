@@ -6,7 +6,7 @@ import java.util.Map;
  * Mobile number rules for each destination country. The app adds the calling code and the customer types only the national
  * digits (no leading 0). Each rule is {shortest, longest}: how many digits come after the calling code.
  */
-final class CrossBorderNumbers {
+public final class CrossBorderNumbers {
 
     private CrossBorderNumbers() { }
 
@@ -64,18 +64,18 @@ final class CrossBorderNumbers {
     );
 
     /** Countries whose local numbers really start with 0 inside the international number (Cote d'Ivoire, Benin): the 0 is kept. */
-    static boolean keepsZero(String dial) {
+    public static boolean keepsZero(String dial) {
         return "225".equals(dial) || "229".equals(dial);
     }
 
     /** {shortest, longest} number of digits after the calling code. Unknown countries: a safe 7 to 12. */
-    static int[] length(String dial) {
+    public static int[] length(String dial) {
         int[] r = RULES.get(dial);
         return r != null ? r : new int[]{7, 12};
     }
 
     /** Validates a typed number and returns the full number (calling code + national digits). Spaces, brackets, dashes and a leading + are ignored; letters are rejected. */
-    static String normalize(String dial, String raw) {
+    public static String normalize(String dial, String raw) {
         String in = raw == null ? "" : raw.trim();
         if (!in.matches("^[0-9 +()-]*$")) throw new IllegalArgumentException("The recipient number can only contain digits.");
         String d = in.replaceAll("[^0-9]", "");

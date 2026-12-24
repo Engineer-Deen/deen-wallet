@@ -1194,6 +1194,48 @@ public class WalletService {
         return b.isEmpty() ? 0L : ((Number) b.get(0)).longValue();
     }
 
+    /**
+     * A WAEC pin sale by an agent: takes the price charged from the agent's wallet, then gives the agent's commission straight back (two lines in their history).
+     * MUST run inside the caller's database transaction. Refuses when the wallet cannot cover the price.
+     */
+    public void debitAgentForWaec(UUID agentId, long grossMinor, long commissionMinor, String note) {
+        debitAgentSale(agentId, grossMinor, commissionMinor, "WAEC_SALE", "WAEC_COMMISSION", note, "Commission on WAEC pins");
+    }
+
+    /** Money an agent sends abroad for a customer: the total collected leaves the wallet and the agent's commission comes straight back. Same rules as a WAEC sale. */
+    public void debitAgentForAbroad(UUID agentId, long totalMinor, long commissionMinor, String note) {
+        debitAgentSale(agentId, totalMinor, commissionMinor, "ABROAD_SEND", "ABROAD_COMMISSION", note, "Commission on money sent abroad");
+    }
+
+    /** A transfer abroad that could not be delivered: gives back what the agent paid (the total collected, less the commission he never keeps). */
+    public void refundAgentForAbroad(UUID agentId, long netMinor, String note) {
+        if (netMinor <= 0) return;
+        long after = credit(agentId, netMinor);
+        insertEntry(agentId, "ABROAD_REFUND", netMinor, after, note, null, null, null, null);
+    }
+
+    private void debitAgentSale(UUID agentId, long grossMinor, long commissionMinor, String saleKind, String commissionKind, String note, String commissionNote) {
+        if (grossMinor <= 0 || commissionMinor < 0 || commissionMinor > grossMinor) throw new IllegalArgumentException("Invalid sale amount.");
+        ensureWallet(agentId);
+        long balance = lockedBalance(agentId);
+        if (grossMinor > balance) {
+            throw new IllegalArgumentException("Your wallet balance is " + money(balance) + ". You need at least " + money(grossMinor) + " for this sale. Ask for float to be added.");
+        }
+        long afterDebit = balance - grossMinor;
+        em.createNativeQuery("UPDATE admin_wallets SET balance_value = :b, updated_at = now() WHERE user_id = :u")
+                .setParameter("b", afterDebit).setParameter("u", agentId).executeUpdate();
+        insertEntry(agentId, saleKind, grossMinor, afterDebit, note, null, null, null, agentId);
+        if (commissionMinor > 0) {
+            long after = credit(agentId, commissionMinor);
+            insertEntry(agentId, commissionKind, commissionMinor, after, commissionNote, null, null, null, null);
+        }
+    }
+
+    /** Emails an agent a short notice about something that happened on their account. Never throws. */
+    public void notifyAgent(UUID agentId, String title, String intro, String[][] rows) {
+        agentNotice(agentId, title, intro, rows);
+    }
+
     /** Email alert to an agent about one of their transactions. Never breaks the transaction. */
     void agentNotice(UUID agentId, String title, String intro, String[][] rows) {
         try {

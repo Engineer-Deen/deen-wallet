@@ -47,6 +47,10 @@ public class AbroadPayment {
     private String payerPhone;
     @Column(name = "sender_name", nullable = false, length = 80)
     private String senderName;
+    @Column(name = "sender_email", length = 120)
+    private String senderEmail;
+    @Column(length = 200)
+    private String reason;
     @Column(name = "deposit_id", nullable = false, unique = true)
     private UUID depositId;
     @Column(name = "deposit_status", length = 24)

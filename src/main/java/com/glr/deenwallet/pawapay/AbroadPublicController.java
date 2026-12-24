@@ -21,6 +21,20 @@ public class AbroadPublicController {
         return "forward:/abroad.html";
     }
 
+    /** The permanent address every customer shares: the sender types the receiver's number there. */
+    @GetMapping("/receive")
+    public String receivePage() {
+        return "forward:/abroad.html";
+    }
+
+    public record LookupRequest(String number) { }
+
+    @PostMapping("/api/public/receive/lookup")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> lookup(@RequestBody LookupRequest body) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.lookupReceiver(body == null ? null : body.number()));
+    }
+
     @GetMapping("/api/public/abroad/{slug}")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> view(@PathVariable String slug) {

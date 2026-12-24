@@ -99,10 +99,10 @@ public class AgentWalletService {
         List<Object> bal = em.createNativeQuery("SELECT balance_value FROM admin_wallets WHERE user_id = :u").setParameter("u", userId).getResultList();
         Object[] day = (Object[]) em.createNativeQuery("SELECT "
                 + "COUNT(*) FILTER (WHERE kind = 'CASHOUT_PAID'), COALESCE(SUM(amount_value) FILTER (WHERE kind = 'CASHOUT_PAID'), 0), "
-                + "COALESCE(SUM(amount_value) FILTER (WHERE kind IN ('CASHOUT_COMMISSION', 'CASHIN_COMMISSION')), 0), "
+                + "COALESCE(SUM(amount_value) FILTER (WHERE kind IN ('CASHOUT_COMMISSION', 'CASHIN_COMMISSION', 'WAEC_COMMISSION', 'ABROAD_COMMISSION')), 0), "
                 + "COUNT(*) FILTER (WHERE kind = 'CASHIN'), COALESCE(SUM(amount_value) FILTER (WHERE kind = 'CASHIN'), 0) "
                 + "FROM wallet_entries WHERE user_id = :u AND created_at >= date_trunc('day', now())").setParameter("u", userId).getSingleResult();
-        Object commissionTotal = em.createNativeQuery("SELECT COALESCE(SUM(amount_value), 0) FROM wallet_entries WHERE user_id = :u AND kind IN ('CASHOUT_COMMISSION', 'CASHIN_COMMISSION')")
+        Object commissionTotal = em.createNativeQuery("SELECT COALESCE(SUM(amount_value), 0) FROM wallet_entries WHERE user_id = :u AND kind IN ('CASHOUT_COMMISSION', 'CASHIN_COMMISSION', 'WAEC_COMMISSION', 'ABROAD_COMMISSION')")
                 .setParameter("u", userId).getSingleResult();
         List<Object> shop = em.createNativeQuery("SELECT shop_name FROM agent_profiles WHERE user_id = :u").setParameter("u", userId).getResultList();
         Map<String, Object> m = new LinkedHashMap<>();
