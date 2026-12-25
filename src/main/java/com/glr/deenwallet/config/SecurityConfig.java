@@ -107,6 +107,7 @@ public class SecurityConfig {
                                 "/abroad.html",
                                 "/api/public/abroad/**",
                                 "/qr.js",
+                                "/voice-composer.js",
                                 "/human-check.js",
                                 "/api/public/pay/**",
                                 "/api/ussd/**",

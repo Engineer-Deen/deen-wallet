@@ -9409,6 +9409,7 @@
             // The WhatsApp-style reply box: text, emoji, photos, camera and voice notes in one place.
             function tkEnsureComposer() {
                 if (tkComposer) return tkComposer;
+                if (!window.DWVoice) return null;
                 tkComposer = DWVoice.composer(document.getElementById('tk-composer'), {
                     theme: 'light', placeholder: 'Reply', shrink: tkShrink,
                     onError: function (m) { tkError('tk-reply-error', m || null); },
@@ -9466,7 +9467,7 @@
             function tkOpen(id) {
                 tkState.openId = id;
                 tkError('tk-reply-error', null);
-                tkEnsureComposer().clear();
+                var tkCmp = tkEnsureComposer(); if (tkCmp) tkCmp.clear();
                 document.getElementById('tk-thread-title').textContent = 'Loading...';
                 document.getElementById('tk-thread-who').textContent = '';
                 document.getElementById('tk-thread-body').innerHTML = '';

@@ -9499,7 +9499,7 @@
             }
             async function openThread(id) {
                 st.id = id; st.painted = false; showErr('tk-reply-err', '');
-                if (!st.composer) {
+                if (!st.composer && window.DWVoice) {
                     // The WhatsApp-style message box: text, emoji, photos, camera and voice notes in one place.
                     st.composer = DWVoice.composer($('tk-composer'), {
                         theme: 'dark', placeholder: 'Message', shrink,
@@ -9515,7 +9515,7 @@
                         }
                     });
                 }
-                st.composer.clear();
+                if (st.composer) st.composer.clear();
                 mode('thread'); $('tk-th-body').textContent = ''; $('tk-th-title').textContent = 'Loading...';
                 await refreshThread();
                 clearInterval(st.timer);
