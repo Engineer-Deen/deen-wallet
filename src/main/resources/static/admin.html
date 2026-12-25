@@ -1698,6 +1698,7 @@
         .mail-thread::-webkit-scrollbar { width: 6px; }
         .mail-thread::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
         .mail-thread::-webkit-scrollbar-thumb { background: #C5D0D6; border-radius: 6px; }
+        #tk-thread-body.mail-thread { max-height: 34dvh; }
         .mail-who { font-size: 12.5px; color: var(--muted); margin: -2px 0 6px; word-break: break-all; }
         .tk-attach { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
         .tk-add { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--primary, #0B7285); background: transparent; color: var(--primary, #0B7285); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
@@ -3113,10 +3114,8 @@
                         <div class="wallet-sheet-head"><strong id="tk-thread-title">Ticket</strong><button type="button" class="wallet-sheet-close" id="tk-thread-close" aria-label="Close">&times;</button></div>
                         <div id="tk-thread-who" class="mail-who"></div>
                         <div id="tk-thread-body" class="mail-thread"></div>
-                        <div id="tk-reply-wrap" class="wallet-field"><label for="tk-reply-text">Your reply</label><textarea id="tk-reply-text" class="messaging-textarea" maxlength="2000" placeholder="Write your reply..."></textarea></div>
-                        <div class="tk-attach" id="tk-reply-pics"></div>
+                        <div id="tk-reply-wrap"><div id="tk-composer"></div></div>
                         <div class="wallet-note bad hidden" id="tk-reply-error"></div>
-                        <button type="button" class="btn-primary" id="tk-reply-send" style="margin-top:12px;">Send reply</button>
                         <button type="button" class="btn-outline" id="tk-status-btn" style="margin-top:8px;width:100%;"></button>
                     </div>
                 </div>
@@ -3451,6 +3450,44 @@
         </div>
 
         <!-- PAYMENT LINKS -->
+        <div class="scroll hidden" id="tab-transactions">
+            <div class="admin-card">
+                <p class="admin-card-title">Transaction History</p>
+                <p class="admin-card-sub">Read only. Look up a customer's payments and payouts to answer their questions. Search by transaction code, customer name, email, account number, phone number, account holder or a payment reference.</p>
+                <div class="fp-toolbar">
+                    <div class="search-bar"><input id="txh-q" placeholder="Code, customer, phone, account or reference" autocomplete="off" /></div>
+                    <button class="btn-sm refresh" id="txh-refresh">Refresh</button>
+                </div>
+                <div class="kc-chips" id="txh-status">
+                    <button type="button" class="kc-chip on" data-txh-status="ALL">All</button>
+                    <button type="button" class="kc-chip" data-txh-status="COMPLETED">Completed</button>
+                    <button type="button" class="kc-chip" data-txh-status="PENDING">In progress</button>
+                    <button type="button" class="kc-chip" data-txh-status="FAILED">Failed</button>
+                    <button type="button" class="kc-chip" data-txh-status="REFUND">Refunds</button>
+                </div>
+                <div class="kc-chips" id="txh-type">
+                    <button type="button" class="kc-chip on" data-txh-type="ALL">Any service</button>
+                    <button type="button" class="kc-chip" data-txh-type="MOBILE_MONEY">Mobile money</button>
+                    <button type="button" class="kc-chip" data-txh-type="BANK_TRANSFER">Bank</button>
+                    <button type="button" class="kc-chip" data-txh-type="WAEC_RESULT_PIN">WAEC pin</button>
+                    <button type="button" class="kc-chip" data-txh-type="WALLET_RECEIVE">Wallet</button>
+                </div>
+                <div class="fp-toolbar">
+                    <select id="txh-days" class="btn-sm" aria-label="Period">
+                        <option value="0">Any time</option>
+                        <option value="1">Last 24 hours</option>
+                        <option value="7">Last 7 days</option>
+                        <option value="30">Last 30 days</option>
+                        <option value="90">Last 90 days</option>
+                    </select>
+                </div>
+                <div id="txh-loading" class="loading-state hidden"><div class="spinner"></div>Loading transactions…</div>
+                <div id="txh-error" class="error-state hidden"></div>
+                <div id="txh-list"></div>
+                <div style="text-align:center;margin:10px 0;"><button class="btn-outline hidden" id="txh-more" type="button">Load more</button></div>
+            </div>
+        </div>
+
         <div class="scroll hidden" id="tab-payment-links">
             <div class="admin-card">
                 <p class="admin-card-title">Payment Links</p>
@@ -3948,6 +3985,10 @@
     </div>
 
     <!-- Payment link detail -->
+    <div class="modal-overlay" id="txh-modal-overlay">
+        <div class="fp-modal" id="txh-modal"></div>
+    </div>
+
     <div class="modal-overlay" id="plk-modal-overlay">
         <div class="fp-modal" id="plk-modal"></div>
     </div>
@@ -4490,7 +4531,57 @@
             // Android back button: the lock screen can never be skipped with it.
             window.dwOnBackButton = function () {
                 if (pinModalOverlay && pinModalOverlay.classList.contains('active')) return true;
-                return false;
+                var $id = function (id) { return document.getElementById(id); };
+                var shown = function (el) { return !!el && el.offsetParent !== null; };
+
+                // 1. A window that is open: close it, like its Close button.
+                var ask = $id('modal-overlay');
+                if (ask && ask.classList.contains('active')) {
+                    var mc = $id('modal-cancel-btn'), mo = $id('modal-btn');
+                    if (mc && shown(mc)) mc.click(); else if (mo) mo.click(); else ask.classList.remove('active');
+                    return true;
+                }
+                var wins = Array.prototype.filter.call(document.querySelectorAll('.modal-overlay.active'), function (o) { return o.id !== 'pin-modal-overlay' && o.id !== 'modal-overlay'; });
+                if (wins.length) {
+                    var w = wins[wins.length - 1];
+                    w.dispatchEvent(new MouseEvent('click', { bubbles: true }));   // tapping outside the window closes it
+                    if (w.classList.contains('active')) w.classList.remove('active');
+                    return true;
+                }
+                var sheets = document.querySelectorAll('.wallet-sheet-overlay.open');
+                if (sheets.length) {
+                    var sh = sheets[sheets.length - 1];
+                    var sc = sh.querySelector('.wallet-sheet-close, [data-wallet-close], [id$="-close"]');
+                    if (sc) sc.click(); else sh.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+                    if (sh.classList.contains('open') && sh.id !== 'notif-overlay') { sh.classList.remove('open'); sh.setAttribute('aria-hidden', 'true'); }
+                    return true;
+                }
+                var pick = $id('messaging-picker-overlay');
+                if (pick && pick.classList.contains('open')) { $id('messaging-picker-close').click(); return true; }
+
+                // 2. The menu drawer.
+                if (adminDrawer && adminDrawer.classList.contains('open')) { closeAdminDrawer(); return true; }
+
+                // 3. Screens that have their own Back arrow.
+                var backs = [['screen-account-detail', 'account-detail-back-btn'], ['screen-admin-management', 'admin-management-back-btn'], ['screen-profile', 'profile-back-btn'], ['screen-pin', 'pin-back-btn'], ['screen-about', 'about-back-btn']];
+                for (var i = 0; i < backs.length; i++) {
+                    var scr = $id(backs[i][0]);
+                    if (scr && scr.classList.contains('active')) {
+                        if (backs[i][0] === 'screen-admin-management') { var amb = $id('am-back'); if (shown(amb)) { amb.click(); return true; } }
+                        $id(backs[i][1]).click();
+                        return true;
+                    }
+                }
+
+                // 4. Main screen: step back inside a section, then go to the dashboard.
+                var main = $id('screen-main');
+                if (main && main.classList.contains('active')) {
+                    var bs = document.querySelectorAll('#tab-admin-messaging .messaging-back, #tab-metrics .mx-back');
+                    for (var j = 0; j < bs.length; j++) if (shown(bs[j])) { bs[j].click(); return true; }
+                    var cur = Object.keys(tabContents).filter(function (k) { return tabContents[k] && !tabContents[k].classList.contains('hidden'); })[0];
+                    if (cur && cur !== 'dashboard') { drawerNavigate('home'); return true; }
+                }
+                return 'exit';
             };
 
             function hideAdminPinModal() {
@@ -5062,6 +5153,7 @@
                 messaging: document.getElementById('tab-admin-messaging'),
                 'failed-payouts': document.getElementById('tab-failed-payouts'),
                 'payment-links': document.getElementById('tab-payment-links'),
+                'transactions': document.getElementById('tab-transactions'),
                 'crypto': document.getElementById('tab-crypto'),
                 'fees': document.getElementById('tab-fees'),
                 'cashout': document.getElementById('tab-cashout'),
@@ -5075,7 +5167,7 @@
             function showMainSection(section) {
                 if ((section === 'audit' || section === 'metrics' || section === 'fees' || section === 'cashout') && !isSuperAdmin()) section = 'dashboard';
                 section = menuResolve(section);
-                var amKey = { 'kyc': 'kyc', 'failed-payouts': 'failed-payouts', 'payment-links': 'payment-links', 'crypto': 'crypto', 'waec-pins': 'waec', 'users': 'users', 'errors': 'errors', 'wallet': 'wallet', 'messaging': 'messaging', 'xborder': 'send-abroad', 'abroad': 'abroad', 'agents': 'agents' }[section];
+                var amKey = { 'kyc': 'kyc', 'failed-payouts': 'failed-payouts', 'payment-links': 'payment-links', 'transactions': 'transactions', 'crypto': 'crypto', 'waec-pins': 'waec', 'users': 'users', 'errors': 'errors', 'wallet': 'wallet', 'messaging': 'messaging', 'xborder': 'send-abroad', 'abroad': 'abroad', 'agents': 'agents' }[section];
                 if (amKey && adminDeniedSections().indexOf(amKey) >= 0) { showToast('You do not have access to that section. Ask a super admin.'); section = 'dashboard'; }
                 applyRoleNav();
                 menuTabBar(section);
@@ -5099,6 +5191,7 @@
                 if (section === 'messaging') { showMessagingView('hub'); updateMessagingRecipientCount(); loadMailSummary(); }
                 if (section === 'failed-payouts') loadFailedPayouts();
                 if (section === 'payment-links') loadPaymentLinks();
+                if (section === 'transactions') loadTxHistory(false);
                 if (section === 'crypto') loadCryptoOrders();
                 if (section === 'fees') loadFees();
                 if (section === 'cashout') loadCashoutMenu();
@@ -5190,7 +5283,7 @@
             // Menu groups: one drawer item per group, and the group's sections are tabs inside each other.
             // [section, tab label, access key an admin can be denied (or null), super admin only]
             var MENU_GROUPS = [
-                { id: 'cust', tabs: [['users', 'Users', 'users', false], ['kyc', 'KYC', 'kyc', false], ['support', 'Support lookup', null, false]] },
+                { id: 'cust', tabs: [['users', 'Users', 'users', false], ['kyc', 'KYC', 'kyc', false], ['transactions', 'Transactions', 'transactions', false], ['support', 'Support lookup', null, false]] },
                 { id: 'sys', tabs: [['errors', 'Error logs', 'errors', false], ['metrics', 'Server metrics', null, true]] },
                 { id: 'pay', tabs: [['payment-links', 'Payment links', 'payment-links', false], ['crypto', 'Crypto orders', 'crypto', false], ['failed-payouts', 'Failed payouts', 'failed-payouts', false]] },
                 { id: 'intl', tabs: [['xborder', 'Send abroad', 'send-abroad', false], ['abroad', 'Receive abroad', 'abroad', false]] },
@@ -5482,7 +5575,7 @@
                     var box = document.getElementById('ag-list');
                     box.innerHTML = agItems.length ? agItems.map(function (a, i) {
                         return '<div class="audit-row" data-agi="' + i + '" style="cursor:pointer;"><div class="audit-main"><div class="audit-title">' + escapeHtml(a.fullName) + '</div>'
-                            + '<div class="audit-sub">' + escapeHtml(a.shopName) + ' &middot; ' + escapeHtml(a.city) + '<br>' + escapeHtml(a.phone) + (a.emailVerified ? '' : ' &middot; email not confirmed') + '</div></div>'
+                            + '<div class="audit-sub">' + escapeHtml(a.shopName) + ' &middot; ' + escapeHtml(a.city) + (a.agentCode ? ' &middot; Code ' + escapeHtml(a.agentCode) : '') + '<br>' + escapeHtml(a.phone) + (a.emailVerified ? '' : ' &middot; email not confirmed') + '</div></div>'
                             + '<div class="audit-time">' + agPill(a.status) + (a.waecStatus === 'PENDING' ? ' <span class="wallet-pill">WAEC request</span>' : '') + (a.locked ? ' <span class="wallet-pill bad">Locked</span>' : (a.active === false ? ' <span class="wallet-pill bad">Deactivated</span>' : '')) + '<br>' + (wTime(a.createdAt) || '') + '</div></div>';
                     }).join('') : '<div class="wallet-note" style="margin:10px 0;">No agents found.</div>';
                     if (d.hasMore) show(more); else hide(more);
@@ -5509,7 +5602,7 @@
             function renderAgent(d) {
                 agCur = d;
                 var h = '<div class="fp-card-top"><h3 style="margin:0;font-size:17px;">' + escapeHtml(d.fullName) + '</h3>' + agPill(d.status) + '</div>';
-                h += '<div class="fp-section-title">Person</div>' + agRow('Phone', d.phone) + agRow('Email', d.email + (d.emailVerified ? '' : ' (not confirmed)')) + agRow('Account number', d.accountNumber) + agRow('Applied', fpTime(d.createdAt));
+                h += '<div class="fp-section-title">Person</div>' + agRow('Agent code', d.agentCode) + agRow('Phone', d.phone) + agRow('Email', d.email + (d.emailVerified ? '' : ' (not confirmed)')) + agRow('Account number', d.accountNumber) + agRow('Applied', fpTime(d.createdAt));
                 if (d.status === 'APPROVED' || d.status === 'SUSPENDED') {
                     var am = function (n) { return 'SLE ' + (Number(n || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
                     h += '<div class="fp-section-title">Money</div>' + agRow('Wallet balance', am(d.balanceMinor)) + agRow('Cash outs paid', (d.paidCount || 0) + ' (' + am(d.paidMinor) + ')') + agRow('Cash ins', (d.cashInCount || 0) + ' (' + am(d.cashInMinor) + ')') + agRow('Commission earned', am(d.commissionMinor)) + agRow('Withdrawn', am(d.withdrawnMinor));
@@ -6767,6 +6860,89 @@
                 loadPaymentLinks();
             });
             document.getElementById('plk-modal-overlay').addEventListener('click', function (e) { if (e.target === this) closePaymentLinkModal(); });
+
+            // TRANSACTION HISTORY (read only)
+            var txhStatus = 'ALL', txhType = 'ALL', txhTimer = null, txhReq = 0, txhPage = 0, txhRows = [];
+            function txhStatusInfo(s) {
+                if (s === 'COMPLETED') return { cls: 'done', label: 'Completed' };
+                if (s === 'AWAITING_PAYMENT') return { cls: '', label: 'Waiting for payment' };
+                if (s === 'PAID_IN' || s === 'PAYING_OUT') return { cls: '', label: 'In progress' };
+                if (s === 'REFUND_PENDING' || s === 'REFUNDED') return { cls: 'refund', label: s === 'REFUNDED' ? 'Refunded' : 'Refund pending' };
+                if (s === 'CANCELED') return { cls: 'muted', label: 'Canceled' };
+                if (s === 'NEEDS_REVIEW') return { cls: '', label: 'Needs review' };
+                return { cls: '', label: s === 'PAYOUT_FAILED' ? 'Payout failed' : 'Failed' };
+            }
+            function txhService(t) { return { MOBILE_MONEY: 'Mobile money', BANK_TRANSFER: 'Bank transfer', WAEC_RESULT_PIN: 'WAEC pin', WALLET_RECEIVE: 'Wallet' }[t] || t; }
+            function txhDest(t) {
+                if (t.type === 'BANK_TRANSFER') return [t.bankName, t.bankAccount].filter(Boolean).join(' ');
+                if (t.type === 'WALLET_RECEIVE') return 'DeenWallet Transfer wallet';
+                if (t.type === 'WAEC_RESULT_PIN') return 'WAEC pin';
+                return window.dwFundSource(t.destProvider, t.destPhone);
+            }
+            function txhAmt(t, v) { return (t.currency && t.currency !== 'SLE' ? t.currency + ' ' + Number(v).toFixed(2) : fpMoney(v)); }
+            function loadTxHistory(more) {
+                var loading = document.getElementById('txh-loading'), error = document.getElementById('txh-error'), list = document.getElementById('txh-list'), moreBtn = document.getElementById('txh-more');
+                var req = ++txhReq;
+                if (!more) { txhPage = 0; txhRows = []; list.innerHTML = ''; } else txhPage++;
+                hide(error); show(loading); hide(moreBtn);
+                var qs = '?q=' + encodeURIComponent(document.getElementById('txh-q').value.trim()) + '&status=' + txhStatus + '&type=' + txhType + '&days=' + document.getElementById('txh-days').value + '&page=' + txhPage;
+                adminApiRequest('/api/admin/transactions/history' + qs).then(function (d) {
+                    if (req !== txhReq) return;
+                    hide(loading);
+                    (d.items || []).forEach(function (t) {
+                        txhRows.push(t);
+                        var info = txhStatusInfo(t.status), idx = txhRows.length - 1;
+                        var card = document.createElement('div');
+                        card.className = 'fp-card' + (info.cls ? ' ' + info.cls : '');
+                        card.innerHTML =
+                            '<div class="fp-card-top"><span class="fp-code">' + escapeHtml(t.code) + '</span><span class="fp-status ' + info.cls + '">' + escapeHtml(info.label) + '</span></div>' +
+                            '<div class="fp-card-top" style="margin-top:6px;"><span class="fp-amount">' + escapeHtml(txhAmt(t, t.amount)) + '</span><span class="fp-sub" style="margin:0;">' + escapeHtml(txhService(t.type)) + '</span></div>' +
+                            '<div class="fp-sub">' + escapeHtml(t.customerName || 'Unknown customer') + ' · ' + escapeHtml(t.customerAccount || '') + '</div>' +
+                            '<div class="fp-sub">' + escapeHtml(t.payoutState) + ' · ' + escapeHtml(fpTime(t.createdAt)) + '</div>';
+                        card.addEventListener('click', function () { openTxHistory(txhRows[idx]); });
+                        list.appendChild(card);
+                    });
+                    if (!txhRows.length) list.innerHTML = '<div class="wallet-note" style="margin:10px 0;">No transactions found.</div>';
+                    if (d.hasMore) show(moreBtn);
+                }).catch(function (e) { if (req !== txhReq) return; hide(loading); error.textContent = e.message || 'Could not load transactions.'; show(error); });
+            }
+            function closeTxHistory() { document.getElementById('txh-modal-overlay').classList.remove('active'); }
+            function openTxHistory(t) {
+                var info = txhStatusInfo(t.status);
+                var h = '<div class="fp-card-top"><h3 style="margin:0;font-size:17px;">Transaction</h3><span class="fp-status ' + info.cls + '">' + escapeHtml(info.label) + '</span></div>';
+                h += '<div class="fp-code" style="margin-top:6px;">' + escapeHtml(t.code) + '</div>';
+                h += '<div class="fp-section-title">Customer</div>' + fpRow('Name', t.customerName) + fpRow('Email', t.customerEmail) + fpRow('Phone', t.customerPhone) + fpRow('Account number', t.customerAccount);
+                h += '<div class="fp-section-title">Payment (money in)</div>' + fpRow('Status', t.paymentState) + fpRow('Paid from', window.dwFundSource(t.sourceProvider, t.sourcePhone)) +
+                    (t.payerName ? fpRow('Payer name', t.payerName) : '') + fpRow('Received at', t.paidInAt ? fpTime(t.paidInAt) : '—') + fpRow('Payment reference', t.paymentCodeId);
+                h += '<div class="fp-section-title">Payout (money out)</div>' + fpRow('Status', t.payoutState) + fpRow('Service', txhService(t.type)) + fpRow('Sent to', txhDest(t)) +
+                    fpRow('Account holder', t.type === 'BANK_TRANSFER' ? t.bankHolder : t.destHolder) + fpRow('Payout reference', t.payoutId) +
+                    (t.payoutFailedAt ? fpRow('Payout failed at', fpTime(t.payoutFailedAt)) : '') + (t.refundAttempts ? fpRow('Refund tries', String(t.refundAttempts)) : '');
+                h += '<div class="fp-section-title">Amounts</div>' + fpRow('Amount sent', txhAmt(t, t.amount)) + fpRow('Fee', txhAmt(t, t.fee)) + fpRow('Customer paid in total', txhAmt(t, t.total));
+                h += '<div class="fp-section-title">Dates</div>' + fpRow('Started', fpTime(t.createdAt)) + fpRow('Last update', fpTime(t.updatedAt)) + (t.archived ? fpRow('Record', 'Older record (archived)') : '');
+                if (t.failureReason) h += '<div class="fp-section-title">What went wrong</div><div class="fp-reason">' + escapeHtml(t.failureReason) + '</div>';
+                h += '<div class="fp-sub" style="margin-top:8px;">Read only. To resend a failed payout or refund a customer, ask an admin who has Failed Payouts.</div>';
+                h += '<div class="fp-actions"><button class="btn-outline" id="txh-x">Close window</button></div>';
+                document.getElementById('txh-modal').innerHTML = h;
+                document.getElementById('txh-modal-overlay').classList.add('active');
+                document.getElementById('txh-x').addEventListener('click', closeTxHistory);
+            }
+            document.getElementById('txh-q').addEventListener('input', function () { clearTimeout(txhTimer); txhTimer = setTimeout(function () { loadTxHistory(false); }, 350); });
+            document.getElementById('txh-refresh').addEventListener('click', function () { loadTxHistory(false); });
+            document.getElementById('txh-days').addEventListener('change', function () { loadTxHistory(false); });
+            document.getElementById('txh-more').addEventListener('click', function () { loadTxHistory(true); });
+            document.getElementById('txh-status').addEventListener('click', function (e) {
+                var b = e.target.closest('[data-txh-status]'); if (!b) return;
+                txhStatus = b.getAttribute('data-txh-status');
+                document.querySelectorAll('#txh-status .kc-chip').forEach(function (x) { x.classList.toggle('on', x === b); });
+                loadTxHistory(false);
+            });
+            document.getElementById('txh-type').addEventListener('click', function (e) {
+                var b = e.target.closest('[data-txh-type]'); if (!b) return;
+                txhType = b.getAttribute('data-txh-type');
+                document.querySelectorAll('#txh-type .kc-chip').forEach(function (x) { x.classList.toggle('on', x === b); });
+                loadTxHistory(false);
+            });
+            document.getElementById('txh-modal-overlay').addEventListener('click', function (e) { if (e.target === this) closeTxHistory(); });
 
             // CRYPTO ORDERS (send to a crypto wallet)
             var cxoFilter = 'ALL', cxoTimer = null, cxoReq = 0, cxoKind = '';
@@ -9199,7 +9375,7 @@
                     tkRender();
                 });
             }
-            var tkPics = [], tkFiles = {};
+            var tkFiles = {}, tkComposer = null;
             function tkShrink(file) {
                 return new Promise(function (resolve, reject) {
                     var url = URL.createObjectURL(file); var img = new Image();
@@ -9223,30 +9399,29 @@
                     img.src = url;
                 });
             }
-            function tkRenderPics() {
-                var box = document.getElementById('tk-reply-pics'); if (!box) return;
-                box.innerHTML = '';
-                tkPics.forEach(function (p, i) {
-                    var t = document.createElement('div'); t.className = 'tk-thumb';
-                    var im = document.createElement('img'); im.src = p.data; im.alt = '';
-                    var x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Remove photo'); x.textContent = '\u00D7';
-                    x.addEventListener('click', function () { tkPics.splice(i, 1); tkRenderPics(); });
-                    t.appendChild(im); t.appendChild(x); box.appendChild(t);
+
+            function tkLoadVoice(fid) {
+                if (tkFiles[fid]) return Promise.resolve(tkFiles[fid]);
+                return adminApiRequest('/api/admin/tickets/files/' + encodeURIComponent(fid), { timeoutMs: 30000 }).then(function (r) {
+                    tkFiles[fid] = 'data:' + r.contentType + ';base64,' + r.data; return tkFiles[fid];
                 });
-                if (tkPics.length < 3) {
-                    var b = document.createElement('button'); b.type = 'button'; b.className = 'tk-add';
-                    b.textContent = tkPics.length ? '+ Add another photo' : '+ Add photo';
-                    b.addEventListener('click', function () {
-                        var input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*'; input.style.display = 'none';
-                        input.addEventListener('change', function () {
-                            var f = input.files && input.files[0]; input.remove(); if (!f) return;
-                            tkShrink(f).then(function (data) { tkPics.push({ name: (f.name || 'photo').replace(/\.[^.]*$/, '') + '.jpg', data: data }); tkRenderPics(); })
-                                .catch(function (e) { tkError('tk-reply-error', (e && e.message) || 'Could not add that photo.'); });
-                        });
-                        document.body.appendChild(input); input.click();
-                    });
-                    box.appendChild(b);
-                }
+            }
+            // The WhatsApp-style reply box: text, emoji, photos, camera and voice notes in one place.
+            function tkEnsureComposer() {
+                if (tkComposer) return tkComposer;
+                tkComposer = DWVoice.composer(document.getElementById('tk-composer'), {
+                    theme: 'light', placeholder: 'Reply', shrink: tkShrink,
+                    onError: function (m) { tkError('tk-reply-error', m || null); },
+                    onSend: function (payload) {
+                        var id = tkState.openId; if (!id) return Promise.reject(new Error('Please open the ticket again.'));
+                        tkState.busy = true;
+                        return adminApiRequest('/api/admin/tickets/' + encodeURIComponent(id) + '/reply', { method: 'POST', body: payload, timeoutMs: 60000 }).then(function (t) {
+                            tkRenderThread(t); showToast('Reply sent.'); tkLoad(false, true);
+                        }).catch(function (e) { throw new Error(e.message || 'The reply could not be sent.'); })
+                            .then(function (r) { tkState.busy = false; return r; }, function (e) { tkState.busy = false; throw e; });
+                    }
+                });
+                return tkComposer;
             }
             function tkLoadPhoto(img, fid) {
                 function show(url) { img.src = url; img.addEventListener('click', function () {
@@ -9270,25 +9445,28 @@
                         + '<span class="mail-name">' + escapeHtml(out ? 'Support' : (t.customer || 'Customer')) + '</span>'
                         + '<span class="mail-when">' + escapeHtml(mailFullTime(m.at)) + '</span></div>'
                         + (m.body ? '<div class="mail-body">' + escapeHtml(m.body) + '</div>' : '')
-                        + (m.files || []).map(function (f) { return '<img class="tk-img" alt="' + escapeHtml(f.name || 'Photo') + '" data-fid="' + escapeHtml(String(f.id)) + '">'; }).join('')
+                        + (m.files || []).map(function (f) {
+                            if (window.DWVoice && DWVoice.isVoice(f)) return '<div class="tk-voice" data-vfid="' + escapeHtml(String(f.id)) + '" data-dur="' + escapeHtml(String(f.durationMs || 0)) + '"></div>';
+                            return '<img class="tk-img" alt="' + escapeHtml(f.name || 'Photo') + '" data-fid="' + escapeHtml(String(f.id)) + '">';
+                        }).join('')
                         + '</div>';
                 });
                 var box = document.getElementById('tk-thread-body');
                 box.innerHTML = html;
                 box.querySelectorAll('img[data-fid]').forEach(function (im) { tkLoadPhoto(im, im.getAttribute('data-fid')); });
+                box.querySelectorAll('.tk-voice').forEach(function (v) {
+                    v.parentNode.replaceChild(DWVoice.player({ id: v.getAttribute('data-vfid'), durationMs: Number(v.getAttribute('data-dur')) || 0 }, tkLoadVoice), v);
+                });
                 box.scrollTop = box.scrollHeight;
                 var closed = t.status === 'CLOSED';
                 document.getElementById('tk-reply-wrap').classList.toggle('hidden', closed);
-                document.getElementById('tk-reply-send').classList.toggle('hidden', closed);
-                document.getElementById('tk-reply-pics').classList.toggle('hidden', closed);
                 var sb = document.getElementById('tk-status-btn');
                 sb.textContent = closed ? 'Reopen ticket' : 'Close ticket';
             }
             function tkOpen(id) {
                 tkState.openId = id;
                 tkError('tk-reply-error', null);
-                document.getElementById('tk-reply-text').value = '';
-                tkPics = []; tkRenderPics();
+                tkEnsureComposer().clear();
                 document.getElementById('tk-thread-title').textContent = 'Loading...';
                 document.getElementById('tk-thread-who').textContent = '';
                 document.getElementById('tk-thread-body').innerHTML = '';
@@ -9300,19 +9478,7 @@
                     tkRender(); tkSummary();
                 }).catch(function (e) { tkError('tk-reply-error', e.message || 'Could not open this ticket.'); });
             }
-            function tkSendReply() {
-                var id = tkState.openId; if (!id || tkState.busy) return;
-                var text = document.getElementById('tk-reply-text').value.trim();
-                if (!text && !tkPics.length) { tkError('tk-reply-error', 'Please write your reply or add a photo.'); return; }
-                tkState.busy = true;
-                var b = document.getElementById('tk-reply-send'); b.disabled = true; var label = b.textContent; b.textContent = 'Sending...';
-                tkError('tk-reply-error', null);
-                adminApiRequest('/api/admin/tickets/' + encodeURIComponent(id) + '/reply', { method: 'POST', body: { message: text, files: tkPics.map(function (p) { return { name: p.name, data: p.data }; }) }, timeoutMs: 60000 }).then(function (t) {
-                    document.getElementById('tk-reply-text').value = ''; tkPics = []; tkRenderPics();
-                    tkRenderThread(t); showToast('Reply sent.'); tkLoad(false, true);
-                }).catch(function (e) { tkError('tk-reply-error', e.message || 'The reply could not be sent.'); })
-                    .then(function () { tkState.busy = false; b.disabled = false; b.textContent = label; });
-            }
+
             function tkToggleStatus() {
                 var id = tkState.openId; if (!id || tkState.busy) return;
                 tkState.busy = true;
@@ -9328,8 +9494,7 @@
                 if (back) back.addEventListener('click', function () { showMessagingView('hub'); });
                 document.getElementById('tk-refresh').addEventListener('click', function () { tkLoad(false, false); });
                 document.getElementById('tk-more').addEventListener('click', function () { tkLoad(true, false); });
-                document.getElementById('tk-thread-close').addEventListener('click', function () { tkState.openId = null; mailSheet('tk-thread-overlay', false); });
-                document.getElementById('tk-reply-send').addEventListener('click', tkSendReply);
+                document.getElementById('tk-thread-close').addEventListener('click', function () { tkState.openId = null; if (tkComposer) tkComposer.cancel(); mailSheet('tk-thread-overlay', false); });
                 document.getElementById('tk-status-btn').addEventListener('click', tkToggleStatus);
                 var tabs = document.querySelectorAll('#tk-tabs [data-ttab]');
                 tabs.forEach(function (b) { b.addEventListener('click', function () { tkState.tab = b.getAttribute('data-ttab'); tkSetTab(); tkLoad(false, false); }); });
@@ -11017,6 +11182,7 @@
                 { key: 'users', label: 'Users', sub: 'See and manage customer accounts' },
                 { key: 'agents', label: 'Agents', sub: 'Review agent sign-ups and manage agent accounts' },
                 { key: 'kyc', label: 'KYC Verification', sub: 'Review customer ID documents' },
+                { key: 'transactions', label: 'Transaction History', sub: 'Read only: search customers\' payments and payouts (off unless you switch it on)' },
                 { key: 'failed-payouts', label: 'Failed Payouts', sub: 'Resend or refund failed transfers' },
                 { key: 'payment-links', label: 'Payment Links', sub: 'See customers\' payment links and close one' },
                 { key: 'crypto', label: 'Crypto Orders', sub: 'See crypto wallet requests and check their status' },
@@ -11553,6 +11719,7 @@
     </script>
 
     <script src="config.js"></script>
+    <script src="voice-composer.js"></script>
     <script>setTimeout(function(){var splash=document.getElementById('admin-splash');if(splash)splash.classList.add('hide');},900);</script>
 </div>
 </body>

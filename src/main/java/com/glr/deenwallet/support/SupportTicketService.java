@@ -39,11 +39,13 @@ public class SupportTicketService {
     private static final int PAGE = 20;
     private static final int MAX_FILES = 3;
     private static final int MAX_FILE_BYTES = 900_000;
+    private static final int MAX_AUDIO_BYTES = 1_200_000;
+    private static final int MAX_AUDIO_MS = 185_000;
 
-    /** One photo sent by an app: its name and the picture as base64 (a data: address is accepted too). */
-    public record FileIn(String name, String data) { }
+    /** One photo or voice note sent by an app: its name and the file as base64 (a data: address is accepted too); a voice note also says how long it is. */
+    public record FileIn(String name, String data, Integer durationMs) { }
 
-    private record Stored(String name, String type, byte[] bytes) { }
+    private record Stored(String name, String type, byte[] bytes, Integer durationMs) { }
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
@@ -99,7 +101,8 @@ public class SupportTicketService {
     public Map<String, Object> listForUser(UUID userId) {
         List<Map<String, Object>> rows = jdbc.query(
                 "SELECT t.id, t.code, t.subject, t.category, t.status, t.user_unread, t.updated_at, "
-                        + "(SELECT m.body FROM support_ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_body "
+                        + "(SELECT COALESCE(NULLIF(m.body, ''), (SELECT CASE WHEN f.content_type LIKE 'audio/%' THEN '[voice]' ELSE '[photo]' END FROM support_ticket_files f WHERE f.message_id = m.id ORDER BY f.created_at LIMIT 1), '') "
+                        + "FROM support_ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_body "
                         + "FROM support_tickets t WHERE t.user_id = ? ORDER BY t.updated_at DESC LIMIT 50",
                 (rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -128,7 +131,7 @@ public class SupportTicketService {
         return out;
     }
 
-    /** One attached photo of the customer's own ticket, as base64. */
+    /** One attached photo or voice note of the customer's own ticket, as base64. */
     public Map<String, Object> fileForUser(UUID userId, UUID fileId) {
         return loadFile("SELECT f.name, f.content_type, f.data FROM support_ticket_files f JOIN support_tickets t ON t.id = f.ticket_id WHERE f.id = ? AND t.user_id = ?", fileId, userId);
     }
@@ -150,7 +153,7 @@ public class SupportTicketService {
         if ("CLOSED".equals(t.get("status"))) throw new IllegalArgumentException("This ticket is closed. Please open a new ticket.");
         String body = clean(message, 2000);
         final List<Stored> pics = decodeFiles(files);
-        if (body.isEmpty() && pics.isEmpty()) throw new IllegalArgumentException("Please write your message or add a photo.");
+        if (body.isEmpty() && pics.isEmpty()) throw new IllegalArgumentException("Please write your message, add a photo or record a voice note.");
         Integer recent = jdbc.queryForObject("SELECT COUNT(*) FROM support_ticket_messages WHERE sender_id = ? AND sender_role = 'USER' AND created_at > now() - interval '1 hour'",
                 Integer.class, userId);
         if (recent != null && recent >= MAX_MESSAGES_PER_HOUR) throw new IllegalArgumentException("You have sent many messages. Please wait a little before sending more.");
@@ -158,7 +161,7 @@ public class SupportTicketService {
             addMessage(id, "USER", userId, body, pics);
             jdbc.update("UPDATE support_tickets SET status = 'OPEN', admin_unread = TRUE, updated_at = now() WHERE id = ?", id);
         });
-        alertAdmins("Reply on support ticket " + t.get("code"), body.isEmpty() ? "Sent a photo." : snippet(body, 100));
+        alertAdmins("Reply on support ticket " + t.get("code"), body.isEmpty() ? (hasVoice(pics) ? "Sent a voice note." : "Sent a photo.") : snippet(body, 100));
         return detailForUser(userId, id);
     }
 
@@ -196,7 +199,8 @@ public class SupportTicketService {
         listArgs.add(p * PAGE);
         List<Map<String, Object>> rows = jdbc.query(
                 "SELECT t.id, t.code, t.subject, t.category, t.status, t.admin_unread, t.updated_at, u.full_name, "
-                        + "(SELECT m.body FROM support_ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_body "
+                        + "(SELECT COALESCE(NULLIF(m.body, ''), (SELECT CASE WHEN f.content_type LIKE 'audio/%' THEN '[voice]' ELSE '[photo]' END FROM support_ticket_files f WHERE f.message_id = m.id ORDER BY f.created_at LIMIT 1), '') "
+                        + "FROM support_ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_body "
                         + "FROM support_tickets t JOIN users u ON u.id = t.user_id" + where
                         + " ORDER BY t.admin_unread DESC, t.updated_at DESC LIMIT ? OFFSET ?",
                 (rs, i) -> {
@@ -254,12 +258,12 @@ public class SupportTicketService {
         if ("CLOSED".equals(t.get("status"))) throw new IllegalArgumentException("This ticket is closed. Reopen it first to reply.");
         String body = clean(message, 2000);
         final List<Stored> pics = decodeFiles(files);
-        if (body.isEmpty() && pics.isEmpty()) throw new IllegalArgumentException("Please write your reply or add a photo.");
+        if (body.isEmpty() && pics.isEmpty()) throw new IllegalArgumentException("Please write your reply, add a photo or record a voice note.");
         tx.executeWithoutResult(s -> {
             addMessage(id, "ADMIN", admin.getId(), body, pics);
             jdbc.update("UPDATE support_tickets SET status = 'ANSWERED', user_unread = TRUE, admin_unread = FALSE, updated_at = now() WHERE id = ?", id);
         });
-        tellCustomer((UUID) t.get("customerId"), "Support replied to " + t.get("code"), body.isEmpty() ? "Support sent you a photo." : snippet(body, 140));
+        tellCustomer((UUID) t.get("customerId"), "Support replied to " + t.get("code"), body.isEmpty() ? (hasVoice(pics) ? "Support sent you a voice note." : "Support sent you a photo.") : snippet(body, 140));
         audit.record(admin, "SUPPORT", "TICKET_REPLY", "Replied to support ticket " + t.get("code"), id, String.valueOf(t.get("customer")), null, null);
         return adminDetail(id);
     }
@@ -303,13 +307,15 @@ public class SupportTicketService {
 
     private List<Map<String, Object>> messages(UUID ticketId) {
         Map<UUID, List<Map<String, Object>>> pics = new HashMap<>();
-        jdbc.query("SELECT id, message_id, name, content_type, size_bytes FROM support_ticket_files WHERE ticket_id = ? ORDER BY created_at, name",
+        jdbc.query("SELECT id, message_id, name, content_type, size_bytes, duration_ms FROM support_ticket_files WHERE ticket_id = ? ORDER BY created_at, name",
                 (RowCallbackHandler) rs -> {
                     Map<String, Object> f = new LinkedHashMap<>();
                     f.put("id", rs.getObject("id", UUID.class));
                     f.put("name", rs.getString("name"));
                     f.put("type", rs.getString("content_type"));
                     f.put("size", rs.getInt("size_bytes"));
+                    int ms = rs.getInt("duration_ms");
+                    if (!rs.wasNull()) f.put("durationMs", ms);
                     pics.computeIfAbsent(rs.getObject("message_id", UUID.class), k -> new ArrayList<>()).add(f);
                 }, ticketId);
         return jdbc.query("SELECT id, sender_role, body, created_at FROM support_ticket_messages WHERE ticket_id = ? ORDER BY created_at, id",
@@ -328,8 +334,8 @@ public class SupportTicketService {
         UUID mid = UUID.randomUUID();
         jdbc.update("INSERT INTO support_ticket_messages (id, ticket_id, sender_role, sender_id, body) VALUES (?, ?, ?, ?, ?)", mid, ticketId, role, senderId, body);
         for (Stored f : pics) {
-            jdbc.update("INSERT INTO support_ticket_files (id, message_id, ticket_id, name, content_type, size_bytes, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    UUID.randomUUID(), mid, ticketId, f.name(), f.type(), f.bytes().length, f.bytes());
+            jdbc.update("INSERT INTO support_ticket_files (id, message_id, ticket_id, name, content_type, size_bytes, data, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    UUID.randomUUID(), mid, ticketId, f.name(), f.type(), f.bytes().length, f.bytes(), f.durationMs());
         }
     }
 
@@ -341,31 +347,40 @@ public class SupportTicketService {
             m.put("data", Base64.getEncoder().encodeToString(rs.getBytes("data")));
             return m;
         }, args);
-        if (rows.isEmpty()) throw new IllegalArgumentException("This photo was not found.");
+        if (rows.isEmpty()) throw new IllegalArgumentException("This file was not found.");
         return rows.get(0);
     }
 
-    /** Photos only (JPEG, PNG, WebP), at most 3 per message, each at most 900 KB. The kind is read from the bytes, not from what the app says. */
+    /** Photos (JPEG, PNG, WebP, at most 900 KB each) and one voice note per message (at most 1.2 MB, 3 minutes); at most 3 files in all. The kind is read from the bytes, not from what the app says. */
     private static List<Stored> decodeFiles(List<FileIn> in) {
         List<Stored> out = new ArrayList<>();
         if (in == null || in.isEmpty()) return out;
         if (in.size() > MAX_FILES) throw new IllegalArgumentException("You can add up to " + MAX_FILES + " photos to one message.");
+        int voices = 0;
         for (FileIn f : in) {
             if (f == null || f.data() == null || f.data().isBlank()) continue;
             String d = f.data().trim();
             int comma = d.indexOf(',');
             if (d.startsWith("data:") && comma > 0) d = d.substring(comma + 1);
-            if (d.length() > MAX_FILE_BYTES * 4L / 3 + 16) throw new IllegalArgumentException("A photo is too large. Please choose a smaller one.");
+            if (d.length() > MAX_AUDIO_BYTES * 4L / 3 + 16) throw new IllegalArgumentException("A file is too large. Please choose a smaller one.");
             byte[] b;
             try {
                 b = Base64.getMimeDecoder().decode(d);
             } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("A photo could not be read. Please try again.");
+                throw new IllegalArgumentException("A file could not be read. Please try again.");
             }
-            if (b.length > MAX_FILE_BYTES) throw new IllegalArgumentException("A photo is too large. Please choose a smaller one.");
             String type = imageType(b);
-            if (type == null) throw new IllegalArgumentException("Only photos (JPEG, PNG or WebP) can be added.");
-            out.add(new Stored(fileName(f.name(), type), type, b));
+            Integer ms = null;
+            if (type == null) {
+                type = audioType(b);
+                if (type == null) throw new IllegalArgumentException("Only photos (JPEG, PNG or WebP) and voice notes can be added.");
+                if (++voices > 1) throw new IllegalArgumentException("You can send one voice note at a time.");
+                if (b.length > MAX_AUDIO_BYTES) throw new IllegalArgumentException("That voice note is too long. Please record a shorter one.");
+                ms = f.durationMs() == null ? 0 : Math.max(0, Math.min(MAX_AUDIO_MS, f.durationMs()));
+            } else if (b.length > MAX_FILE_BYTES) {
+                throw new IllegalArgumentException("A photo is too large. Please choose a smaller one.");
+            }
+            out.add(new Stored(fileName(f.name(), type), type, b, ms));
         }
         return out;
     }
@@ -378,7 +393,28 @@ public class SupportTicketService {
         return null;
     }
 
+    /** Voice notes: WebM/Opus, Ogg, MP4/M4A, MP3 or AAC, recognised from the first bytes. */
+    private static String audioType(byte[] b) {
+        if (b == null || b.length < 12) return null;
+        if ((b[0] & 0xFF) == 0x1A && (b[1] & 0xFF) == 0x45 && (b[2] & 0xFF) == 0xDF && (b[3] & 0xFF) == 0xA3) return "audio/webm";
+        if (b[0] == 'O' && b[1] == 'g' && b[2] == 'g' && b[3] == 'S') return "audio/ogg";
+        if (b[4] == 'f' && b[5] == 't' && b[6] == 'y' && b[7] == 'p') return "audio/mp4";
+        if (b[0] == 'I' && b[1] == 'D' && b[2] == '3') return "audio/mpeg";
+        if ((b[0] & 0xFF) == 0xFF && (b[1] & 0xF6) == 0xF0) return "audio/aac";
+        if ((b[0] & 0xFF) == 0xFF && (b[1] & 0xE0) == 0xE0) return "audio/mpeg";
+        return null;
+    }
+
+    private static boolean hasVoice(List<Stored> files) {
+        for (Stored f : files) if (f.type().startsWith("audio/")) return true;
+        return false;
+    }
+
     private static String fileName(String name, String type) {
+        if (type.startsWith("audio/")) {
+            String aext = "audio/ogg".equals(type) ? ".ogg" : "audio/mp4".equals(type) ? ".m4a" : "audio/mpeg".equals(type) ? ".mp3" : "audio/aac".equals(type) ? ".aac" : ".webm";
+            return "voice-note" + aext;
+        }
         String ext = "image/png".equals(type) ? ".png" : "image/webp".equals(type) ? ".webp" : ".jpg";
         String n = name == null ? "" : name;
         int slash = Math.max(n.lastIndexOf('/'), n.lastIndexOf('\\'));
@@ -389,7 +425,8 @@ public class SupportTicketService {
     }
 
     private static String previewText(String body) {
-        String s = snippet(body, 80);
+        if ("[voice]".equals(body)) return "Voice note";
+        String s = snippet("[photo]".equals(body) ? "" : body, 80);
         return s.isEmpty() ? "Photo" : s;
     }
 

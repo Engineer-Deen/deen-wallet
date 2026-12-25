@@ -267,7 +267,7 @@ input,select{border-radius:16px;padding:14px 16px}
 
 <div class="card hide" id="v-wallet">
   <div id="w-main">
-    <div class="bal"><button type="button" class="eye" id="w-eye" aria-label="Show or hide amounts"></button><small id="w-name"></small><b id="w-bal">SLE 0.00</b></div>
+    <div class="bal"><button type="button" class="eye" id="w-eye" aria-label="Show or hide amounts"></button><small id="w-name"></small><small id="w-code" style="display:block;margin-top:2px;font-weight:700;letter-spacing:.5px;"></small><b id="w-bal">SLE 0.00</b></div>
     <div class="stats3">
       <div class="stat"><b id="w-ci">0</b><small>Cash ins today</small></div>
       <div class="stat"><b id="w-today">0</b><small>Cash outs today</small></div>
@@ -652,7 +652,7 @@ input,select{border-radius:16px;padding:14px 16px}
     });
   }
   function profileRows(m) {
-    return [['Name', m.fullName], ['Phone', m.phone], ['Email', m.email], ['Shop', m.shopName], ['Address', [m.address, m.city].filter(Boolean).join(', ')], ['ID', IDN[m.idType] || m.idType], ['Account number', m.accountNumber]];
+    return [['Name', m.fullName], ['Phone', m.phone], ['Email', m.email], ['Shop', m.shopName], ['Address', [m.address, m.city].filter(Boolean).join(', ')], ['ID', IDN[m.idType] || m.idType], ['Agent code', m.agentCode], ['Account number', m.accountNumber]];
   }
   function clearSession() { store(TK, ''); store(RK, ''); me = null; pmReset(); }
   function toLogin(msg) { clearSession(); show('v-login'); if (msg) say('l-msg', msg); }
@@ -811,6 +811,7 @@ input,select{border-radius:16px;padding:14px 16px}
   function loadWallet() {
     return api('/api/agent/wallet', { auth: true }).then(function (w) {
       $('w-name').textContent = (w.fullName || '') + (w.shopName ? ' - ' + w.shopName : '');
+      $('w-code').textContent = w.agentCode ? 'Agent code: ' + w.agentCode : '';
       $('w-bal').dataset.v = money(w.balanceMinor);
       $('w-ci').textContent = String(w.todayCashInCount || 0);
       $('w-today').textContent = String(w.todayCount || 0);

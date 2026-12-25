@@ -104,10 +104,12 @@ public class AgentWalletService {
                 + "FROM wallet_entries WHERE user_id = :u AND created_at >= date_trunc('day', now())").setParameter("u", userId).getSingleResult();
         Object commissionTotal = em.createNativeQuery("SELECT COALESCE(SUM(amount_value), 0) FROM wallet_entries WHERE user_id = :u AND kind IN ('CASHOUT_COMMISSION', 'CASHIN_COMMISSION', 'WAEC_COMMISSION', 'ABROAD_COMMISSION')")
                 .setParameter("u", userId).getSingleResult();
-        List<Object> shop = em.createNativeQuery("SELECT shop_name FROM agent_profiles WHERE user_id = :u").setParameter("u", userId).getResultList();
+        List<Object> shop = em.createNativeQuery("SELECT shop_name, agent_code FROM agent_profiles WHERE user_id = :u").setParameter("u", userId).getResultList();
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("fullName", u.getFullName());
-        m.put("shopName", shop.isEmpty() ? "" : String.valueOf(shop.get(0)));
+        Object[] shopRow = shop.isEmpty() ? null : (Object[]) shop.get(0);
+        m.put("shopName", shopRow == null || shopRow[0] == null ? "" : String.valueOf(shopRow[0]));
+        m.put("agentCode", shopRow == null || shopRow[1] == null ? "" : String.valueOf(shopRow[1]));
         m.put("balanceMinor", bal.isEmpty() ? 0L : num(bal.get(0)));
         m.put("pinSet", u.getPinHash() != null && !u.getPinHash().isEmpty());
         m.put("todayCount", num(day[0]));

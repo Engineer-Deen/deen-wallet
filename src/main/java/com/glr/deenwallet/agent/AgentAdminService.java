@@ -124,15 +124,15 @@ public class AgentAdminService {
         boolean search = !needle.isEmpty();
         String like = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
         StringBuilder sql = new StringBuilder("SELECT CAST(u.id AS text), u.full_name, u.phone, u.email, p.shop_name, p.city, p.status, p.created_at, u.email_verified, u.active, u.locked, "
-                + "(SELECT w.status FROM agent_waec_access w WHERE w.user_id = p.user_id) "
+                + "(SELECT w.status FROM agent_waec_access w WHERE w.user_id = p.user_id), p.agent_code "
                 + "FROM agent_profiles p JOIN users u ON u.id = p.user_id WHERE 1 = 1");
         if (filter) sql.append(" AND p.status = :st");
         if ("WAEC".equals(st)) sql.append(" AND p.user_id IN (SELECT user_id FROM agent_waec_access WHERE status = 'PENDING')");
-        if (search) sql.append(" AND (lower(u.full_name) LIKE :q ESCAPE '\\' OR u.phone LIKE :q ESCAPE '\\' OR lower(u.email) LIKE :q ESCAPE '\\' OR lower(p.shop_name) LIKE :q ESCAPE '\\')");
+        if (search) sql.append(" AND (lower(u.full_name) LIKE :q ESCAPE '\\' OR u.phone LIKE :q ESCAPE '\\' OR lower(u.email) LIKE :q ESCAPE '\\' OR lower(p.shop_name) LIKE :q ESCAPE '\\' OR upper(p.agent_code) LIKE :q2 ESCAPE '\\')");
         sql.append(" ORDER BY p.created_at DESC LIMIT :lim OFFSET :off");
         jakarta.persistence.Query query = em.createNativeQuery(sql.toString());
         if (filter) query.setParameter("st", st);
-        if (search) query.setParameter("q", like);
+        if (search) query.setParameter("q", like).setParameter("q2", like.toUpperCase(Locale.ROOT));
         int p = Math.max(0, page);
         query.setParameter("lim", PAGE + 1).setParameter("off", p * PAGE);
         List<Object[]> rows = query.getResultList();
@@ -152,6 +152,7 @@ public class AgentAdminService {
             m.put("active", !Boolean.FALSE.equals(r[9]));
             m.put("locked", Boolean.TRUE.equals(r[10]));
             m.put("waecStatus", r[11]);
+            m.put("agentCode", r[12]);
             items.add(m);
         }
         Map<String, Object> out = new LinkedHashMap<>();
@@ -163,7 +164,7 @@ public class AgentAdminService {
     @SuppressWarnings("unchecked")
     public Map<String, Object> detail(UUID id) {
         List<Object[]> rows = em.createNativeQuery("SELECT p.status, p.shop_name, p.address, p.city, p.id_type, p.id_number_enc, p.reject_reason, rv.full_name, p.reviewed_at, p.created_at, "
-                + "u.full_name, u.phone, u.email, u.email_verified, u.account_number, u.active, u.locked, u.login_failed_attempts, u.login_locked_until, u.pin_attempts "
+                + "u.full_name, u.phone, u.email, u.email_verified, u.account_number, u.active, u.locked, u.login_failed_attempts, u.login_locked_until, u.pin_attempts, p.agent_code "
                 + "FROM agent_profiles p JOIN users u ON u.id = p.user_id LEFT JOIN users rv ON rv.id = p.reviewed_by WHERE p.user_id = :id")
                 .setParameter("id", id).getResultList();
         if (rows.isEmpty()) throw new IllegalArgumentException("Agent application not found.");
@@ -196,6 +197,7 @@ public class AgentAdminService {
         m.put("loginFailedAttempts", r[17] == null ? 0 : ((Number) r[17]).intValue());
         m.put("loginLockedUntil", iso(r[18]));
         m.put("pinAttempts", r[19] == null ? 0 : ((Number) r[19]).intValue());
+        m.put("agentCode", r[20]);
         Object[] st = (Object[]) em.createNativeQuery("SELECT "
                 + "COALESCE((SELECT balance_value FROM admin_wallets WHERE user_id = :id), 0), "
                 + "COUNT(*) FILTER (WHERE kind = 'CASHOUT_PAID'), COALESCE(SUM(amount_value) FILTER (WHERE kind = 'CASHOUT_PAID'), 0), "

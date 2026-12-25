@@ -2797,6 +2797,23 @@
         #screen-wallet-add, #screen-wallet-pay, #screen-wallet-history { --bg:#0B1F27; --card:#122B35; --border:#1F3C48; --text:#EAF4F6; --muted:#8FB0B9; background:#0B1F27; color:#EAF4F6; }
         #screen-wallet-add .ussd-back, #screen-wallet-pay .ussd-back, #screen-wallet-history .ussd-back { color:#EAF4F6; padding-left:0; }
         #screen-wallet-add .wl-panel:first-of-type, #screen-wallet-pay .wl-panel:first-of-type { margin-top:6px; }
+        /* A wallet transaction opens its own summary, like a Home transaction */
+        #screen-wallet-tx { --bg:#0B1F27; --card:#122B35; --border:#1F3C48; --text:#EAF4F6; --muted:#8FB0B9; background:#0B1F27; color:#EAF4F6; }
+        #screen-wallet-tx .ussd-back { color:#EAF4F6; padding-left:0; }
+        #wtx-card { background:#12303b; border:1px solid #1c4654; border-radius:26px; padding:22px 18px 10px; margin-top:6px; text-align:center; }
+        #wtx-icon { width:64px; height:64px; border-radius:50%; margin:0 auto 12px; display:flex; align-items:center; justify-content:center; font-size:30px; background:#15414f; }
+        #wtx-icon.success { background:rgba(73,179,127,.18); }
+        #wtx-icon.pending { background:rgba(231,185,90,.18); }
+        #wtx-icon.failed { background:rgba(255,138,143,.18); }
+        #wtx-title { margin:0; font-size:19px; font-weight:800; color:#fff; }
+        #wtx-amount { margin:8px 0 2px; font-size:30px; font-weight:800; color:#fff; letter-spacing:-.5px; }
+        #wtx-ref { margin:0 0 14px; font-size:12.5px; color:#9db5bc; word-break:break-all; }
+        #wtx-rows { text-align:left; border-top:1px solid #173a46; }
+        #wtx-rows .wtx-row { display:flex; justify-content:space-between; gap:14px; padding:13px 0; border-bottom:1px solid #173a46; font-size:14.5px; }
+        #wtx-rows .wtx-row:last-child { border-bottom:0; }
+        #wtx-rows .wtx-l { color:#9db5bc; flex:0 0 auto; }
+        #wtx-rows .wtx-v { color:#fff; font-weight:700; text-align:right; word-break:break-word; }
+        #wtx-go { display:block; width:100%; margin:6px 0 14px; padding:14px; border:0; border-radius:14px; background:#15414f; color:#7fd6e3; font:inherit; font-size:15px; font-weight:800; cursor:pointer; }
 
         /* TRUSTED DEVICES */
         .devices-list { display:flex; flex-direction:column; gap:12px; margin-top:4px; }
@@ -4750,6 +4767,21 @@
         </div>
     </div>
 
+    <!-- WALLET: one transaction's own summary -->
+    <div class="screen" id="screen-wallet-tx">
+        <div class="scroll">
+            <button class="ussd-back" id="wtx-back-btn" type="button">&#8592; Back</button>
+            <div id="wtx-card">
+                <div id="wtx-icon" class="success">&#9989;</div>
+                <p id="wtx-title"></p>
+                <p id="wtx-amount"></p>
+                <p id="wtx-ref"></p>
+                <button type="button" id="wtx-go" class="hidden">Continue payment</button>
+                <div id="wtx-rows"></div>
+            </div>
+        </div>
+    </div>
+
     <!-- WALLET: ADD MONEY (own screen) -->
     <div class="screen" id="screen-wallet-add">
         <div class="scroll">
@@ -5522,15 +5554,13 @@
                 </div>
                 <div class="tk-thread" id="tk-th-body"></div>
                 <div id="tk-th-reply">
-                    <label class="tk-field"><span>Your reply</span><textarea id="tk-reply" maxlength="2000" placeholder="Write your reply"></textarea></label>
-                    <div class="tk-attach" id="tk-reply-pics"></div>
+                    <div id="tk-composer"></div>
                     <div class="tk-err hidden" id="tk-reply-err"></div>
                 </div>
                 <p class="support-note hidden" id="tk-th-closed">This ticket is closed. Open a new ticket if you still need help.</p>
                 <div class="tk-actions">
                     <button type="button" class="btn-outline" id="tk-th-back">Back</button>
                     <button type="button" class="btn-outline" id="tk-th-close">Close ticket</button>
-                    <button type="button" class="btn-primary" id="tk-th-send">Send</button>
                 </div>
             </div>
 
@@ -5728,6 +5758,7 @@
 <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-messaging-compat.js"></script>
 
 <script src="deenwallet-client.js?v=xb4"></script>
+<script src="voice-composer.js"></script>
 <script src="qr.js"></script>
 <script>
     // SECURITY: escape any server-supplied string (holder names, error
@@ -5972,7 +6003,7 @@
                 b.setAttribute('aria-pressed', hideBal ? 'true' : 'false');
                 $('wl-eye-slash').style.display = hideBal ? '' : 'none';
             }
-            function active() { return $('screen-wallet').classList.contains('active') || $('screen-wallet-add').classList.contains('active') || $('screen-wallet-pay').classList.contains('active') || $('screen-wallet-history').classList.contains('active'); }
+            function active() { return $('screen-wallet-tx').classList.contains('active') || $('screen-wallet').classList.contains('active') || $('screen-wallet-add').classList.contains('active') || $('screen-wallet-pay').classList.contains('active') || $('screen-wallet-history').classList.contains('active'); }
             // Add money and each service open as their own screen; Back returns to the Wallet tab.
             function goSub(id) {
                 document.querySelectorAll('.screen').forEach((el) => el.classList.remove('active'));
@@ -5981,7 +6012,7 @@
                 if (typeof window.hidePrimaryNav === 'function') window.hidePrimaryNav();
             }
             function goWallet() { if (typeof window.showPrimaryScreen === 'function') window.showPrimaryScreen('wallet'); }
-            function onSub() { return $('screen-wallet-add').classList.contains('active') || $('screen-wallet-pay').classList.contains('active') || $('screen-wallet-history').classList.contains('active'); }
+            function onSub() { return $('screen-wallet-tx').classList.contains('active') || $('screen-wallet-add').classList.contains('active') || $('screen-wallet-pay').classList.contains('active') || $('screen-wallet-history').classList.contains('active'); }
             function authFail(e) { if (e && (e.status === 401 || e.status === 403)) { showAuthRequiredModal(e.message || 'Session expired. Please log in again.'); return true; } return false; }
 
             // ---- wallet rows (same look as Recent Activity on Home)
@@ -6002,7 +6033,7 @@
                 list.forEach((e) => {
                     const info = rowInfo(e);
                     const row = document.createElement('div');
-                    row.className = 'recent-activity-item' + (info.tap ? ' tap' : '');
+                    row.className = 'recent-activity-item tap';
                     const main = document.createElement('div');
                     main.className = 'recent-activity-main';
                     const name = document.createElement('span');
@@ -6020,7 +6051,7 @@
                     if (info.tap) {
                         const hint = document.createElement('span');
                         hint.className = 'recent-activity-hint';
-                        hint.textContent = 'Tap to continue';
+                        hint.textContent = 'Tap to view';
                         meta.appendChild(hint);
                     }
                     main.appendChild(name);
@@ -6030,12 +6061,11 @@
                     amt.textContent = info.sign + numText(e.amountMinor) + ' SLE';
                     row.appendChild(main);
                     row.appendChild(amt);
-                    if (info.tap) {
-                        row.setAttribute('role', 'button');
-                        row.tabIndex = 0;
-                        row.addEventListener('click', () => resumePending(e));
-                        row.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); resumePending(e); } });
-                    }
+                    row.setAttribute('role', 'button');
+                    row.tabIndex = 0;
+                    const fromHist = box.id === 'wl-hist-list';
+                    row.addEventListener('click', () => openWalletTx(e, fromHist));
+                    row.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openWalletTx(e, fromHist); } });
                     box.appendChild(row);
                 });
             }
@@ -6523,6 +6553,7 @@
                     const st = r && r.entry ? r.entry.status : '';
                     showToast(st === 'COMPLETED' ? 'That payment went through. Your balance is updated.' : 'That payment was not completed. No money was taken.');
                     load(true);
+                    if ($('screen-wallet-tx').classList.contains('active')) goWallet();
                     if ($('screen-wallet-history').classList.contains('active')) loadHistory(true);
                 } catch (err) {
                     if (authFail(err)) return;
@@ -6531,6 +6562,57 @@
                     resuming = false;
                 }
             }
+
+            // ---- one wallet transaction opens its own summary (Home does the same with its transactions)
+            let wtxFromHist = false;
+            function wtxInfo(e) {
+                const t = rowInfo(e);
+                if (e.kind === 'TRANSFER_OUT') return { title: 'Money Sent', icon: '✅', cls: 'success', type: 'DeenWallet transfer (sent)' };
+                if (e.kind === 'TRANSFER_IN') return { title: 'Money Received', icon: '✅', cls: 'success', type: 'DeenWallet transfer (received)' };
+                if (e.kind === 'SPEND') return { title: 'Payment Made', icon: '✅', cls: 'success', type: 'Payment from your wallet' };
+                if (e.kind === 'REFUND') return { title: 'Refund Received', icon: '↩️', cls: 'success', type: 'Refund to your wallet' };
+                if (e.kind === 'RECEIVE') return { title: 'Payment Received', icon: '✅', cls: 'success', type: 'Money received in your wallet' };
+                if (e.status === 'COMPLETED') return { title: 'Money Added to Wallet', icon: '✅', cls: 'success', type: 'Add money' };
+                if (e.status === 'PENDING') return { title: 'Waiting for Payment', icon: '⏳', cls: 'pending', type: 'Add money' };
+                return { title: 'Payment Not Completed', icon: '⚠️', cls: 'failed', type: 'Add money' };
+            }
+            function openWalletTx(e, fromHist) {
+                wtxFromHist = !!fromHist;
+                const t = rowInfo(e), w = wtxInfo(e);
+                const topup = !['TRANSFER_OUT', 'TRANSFER_IN', 'SPEND', 'REFUND', 'RECEIVE'].includes(e.kind);
+                $('wtx-icon').textContent = w.icon;
+                $('wtx-icon').className = w.cls;
+                $('wtx-title').textContent = w.title;
+                $('wtx-amount').textContent = t.sign + numText(e.amountMinor) + ' SLE';
+                const ref = e.reference || e.id || '';
+                $('wtx-ref').textContent = ref ? 'Transaction ID: ' + ref : '';
+                const rows = [];
+                rows.push(['Type', w.type]);
+                if (topup) rows.push(['Paid with', e.method === 'BANK' ? 'Bank' : e.method === 'MOMO' ? 'Mobile money' : 'Card']);
+                if (e.note) rows.push(['Details', e.note]);
+                rows.push([topup ? 'Amount added' : 'Amount', numText(e.amountMinor) + ' SLE']);
+                if (e.feeMinor > 0) rows.push(['Fee', numText(e.feeMinor) + ' SLE']);
+                if (topup && e.feeMinor > 0) rows.push(['Total paid', numText(e.amountMinor + e.feeMinor) + ' SLE']);
+                rows.push(['Status', t.label]);
+                let when = '';
+                try { when = new Date(e.completedAt || e.createdAt).toLocaleString(); } catch (_) { when = ''; }
+                rows.push([e.completedAt ? 'Completed' : 'Started', when || '—']);
+                const box = $('wtx-rows');
+                box.textContent = '';
+                rows.forEach((r) => {
+                    const row = document.createElement('div'); row.className = 'wtx-row';
+                    const l = document.createElement('span'); l.className = 'wtx-l'; l.textContent = r[0];
+                    const v = document.createElement('span'); v.className = 'wtx-v'; v.textContent = r[1];
+                    row.appendChild(l); row.appendChild(v); box.appendChild(row);
+                });
+                const go = $('wtx-go');
+                go.classList.toggle('hidden', !t.tap);
+                go.onclick = t.tap ? () => resumePending(e) : null;
+                goSub('screen-wallet-tx');
+            }
+            $('wtx-back-btn').addEventListener('click', () => {
+                if (wtxFromHist) goSub('screen-wallet-history'); else goWallet();
+            });
 
             // ---- View all: the whole wallet history
             const hist = { rows: [], page: 0, more: false, busy: false, seq: 0, error: '' };
@@ -9244,7 +9326,7 @@
         (function () {
             const $ = (id) => document.getElementById(id);
             const LABEL = { OPEN: 'Waiting for support', ANSWERED: 'Support replied', CLOSED: 'Closed' };
-            const st = { id: null, timer: null, busy: false, closed: false, has: false, newPics: [], replyPics: [], files: new Map(), rows: [], tab: 'OPEN' };
+            const st = { id: null, timer: null, busy: false, closed: false, has: false, newPics: [], files: new Map(), composer: null, rows: [], tab: 'OPEN' };
             const EMPTY = { OPEN: 'No open tickets.', ANSWERED: 'No answered tickets yet.', CLOSED: 'No closed tickets.' };
             function authBad(e) {
                 if (e && (e.status === 401 || e.status === 403) && typeof showAuthRequiredModal === 'function') { showAuthRequiredModal(e.message || 'Session expired. Please log in again.'); return true; }
@@ -9266,7 +9348,7 @@
                 $('tk-center').classList.toggle('hidden', m !== 'center');
                 $('tk-new').classList.toggle('hidden', m !== 'new');
                 $('tk-thread').classList.toggle('hidden', m !== 'thread');
-                if (m !== 'thread') { clearInterval(st.timer); st.timer = null; st.id = null; }
+                if (m !== 'thread') { clearInterval(st.timer); st.timer = null; st.id = null; if (st.composer) st.composer.cancel(); }
             }
             function showErr(id, msg) { const el = $(id); el.textContent = msg || ''; el.classList.toggle('hidden', !msg); }
             // The number on the Support tab and on "Message Support": tickets with a reply the customer has not opened yet.
@@ -9328,6 +9410,11 @@
                 const v = document.createElement('div'); v.className = 'tk-viewer';
                 const im = document.createElement('img'); im.src = url; im.alt = 'Photo'; v.appendChild(im);
                 v.addEventListener('click', () => v.remove()); document.body.appendChild(v);
+            }
+            async function loadVoice(fid) {
+                let url = st.files.get(fid);
+                if (!url) { const r = await apiRequest('/api/tickets/files/' + encodeURIComponent(fid)); url = 'data:' + r.contentType + ';base64,' + r.data; st.files.set(fid, url); }
+                return url;
             }
             async function loadPhoto(img, fid) {
                 try {
@@ -9396,6 +9483,7 @@
                     const d = document.createElement('div'); d.className = 'tk-msg ' + (m.from === 'ADMIN' ? 'admin' : 'user');
                     if (m.body) d.appendChild(document.createTextNode(m.body));
                     (m.files || []).forEach((f) => {
+                        if (window.DWVoice && DWVoice.isVoice(f)) { d.appendChild(DWVoice.player(f, loadVoice)); return; }
                         const im = document.createElement('img'); im.className = 'tk-img'; im.alt = f.name || 'Photo';
                         d.appendChild(im); loadPhoto(im, f.id);
                     });
@@ -9406,13 +9494,28 @@
                 st.painted = true;
                 st.closed = t.status === 'CLOSED';
                 $('tk-th-reply').classList.toggle('hidden', st.closed);
-                $('tk-th-send').classList.toggle('hidden', st.closed);
                 $('tk-th-close').classList.toggle('hidden', st.closed);
                 $('tk-th-closed').classList.toggle('hidden', !st.closed);
             }
             async function openThread(id) {
-                st.id = id; st.painted = false; $('tk-reply').value = ''; showErr('tk-reply-err', '');
-                st.replyPics = []; renderPics('tk-reply-pics', st.replyPics);
+                st.id = id; st.painted = false; showErr('tk-reply-err', '');
+                if (!st.composer) {
+                    // The WhatsApp-style message box: text, emoji, photos, camera and voice notes in one place.
+                    st.composer = DWVoice.composer($('tk-composer'), {
+                        theme: 'dark', placeholder: 'Message', shrink,
+                        onError: (m) => showErr('tk-reply-err', m),
+                        onSend: async (payload) => {
+                            if (!st.id) throw new Error('Please open the ticket again.');
+                            st.busy = true;
+                            try {
+                                const t = await apiRequest('/api/tickets/' + encodeURIComponent(st.id) + '/messages', { method: 'POST', body: payload });
+                                st.painted = false; paintThread(t);
+                            } catch (e) { if (authBad(e)) return; throw new Error(e.message || 'Could not send your message. Please try again.'); }
+                            finally { st.busy = false; }
+                        }
+                    });
+                }
+                st.composer.clear();
                 mode('thread'); $('tk-th-body').textContent = ''; $('tk-th-title').textContent = 'Loading...';
                 await refreshThread();
                 clearInterval(st.timer);
@@ -9453,18 +9556,7 @@
                 finally { st.busy = false; b.disabled = false; b.textContent = label; }
             });
             $('tk-th-back').addEventListener('click', () => { mode('center'); loadList(); });
-            $('tk-th-send').addEventListener('click', async () => {
-                if (st.busy || !st.id) return;
-                const text = $('tk-reply').value.trim();
-                if (!text && !st.replyPics.length) { showErr('tk-reply-err', 'Please write your reply or add a photo.'); return; }
-                st.busy = true; const b = $('tk-th-send'); const label = b.textContent; b.disabled = true; b.textContent = 'Sending...';
-                showErr('tk-reply-err', '');
-                try {
-                    const t = await apiRequest('/api/tickets/' + encodeURIComponent(st.id) + '/messages', { method: 'POST', body: { message: text, files: filesOf(st.replyPics) } });
-                    $('tk-reply').value = ''; st.replyPics = []; renderPics('tk-reply-pics', st.replyPics); st.painted = false; paintThread(t);
-                } catch (e) { if (!authBad(e)) showErr('tk-reply-err', e.message || 'Could not send your reply. Please try again.'); }
-                finally { st.busy = false; b.disabled = false; b.textContent = label; }
-            });
+
             $('tk-th-close').addEventListener('click', async () => {
                 if (st.busy || !st.id) return;
                 const go = await showConfirmModal('\u2705', 'Close this ticket?', 'You will not be able to reply to it afterwards. You can open a new ticket any time.', 'Close ticket', false);
@@ -14544,6 +14636,7 @@
         }
         function cxHandleBack() {
             if (cxaScanClose) { cxaScanClose(); return true; }
+            if (plEl('screen-cryptoacct').classList.contains('active') && !plEl('cxa-rev').classList.contains('hidden')) { plEl('cxa-rev-back').click(); return true; }
             if (plEl('screen-cryptonew').classList.contains('active')) { plEl('cxn-back').click(); return true; }
             if (plEl('screen-cryptoacct').classList.contains('active')) { plEl('cxa-back').click(); return true; }
             if (plEl('screen-crypto').classList.contains('active')) { plEl('cx-back').click(); return true; }
@@ -14701,7 +14794,11 @@
 
             // 3. Close the normal in-app modal before navigating away.
             if (modalOverlay && modalOverlay.classList.contains('active')) {
-                modalOverlay.classList.remove('active');
+                // Same as tapping Cancel (or OK on a plain notice), so whatever is waiting on the answer carries on.
+                const mc = document.getElementById('modal-cancel-btn'), mo = document.getElementById('modal-btn');
+                if (mc && !mc.classList.contains('hidden')) mc.click();
+                else if (mo) mo.click();
+                else modalOverlay.classList.remove('active');
                 return true;
             }
 
@@ -14719,11 +14816,18 @@
                 document.getElementById('wl-add-back-btn').click();
                 return true;
             }
+            if (document.getElementById('screen-wallet-tx').classList.contains('active')) {
+                document.getElementById('wtx-back-btn').click();
+                return true;
+            }
             if (document.getElementById('screen-wallet-history').classList.contains('active')) {
                 document.getElementById('wl-hist-back-btn').click();
                 return true;
             }
             if (document.getElementById('screen-wallet-pay').classList.contains('active')) {
+                // Cash out by DeenWallet agent steps back to the cash out choices first, like its own Back button.
+                const cd = document.getElementById('wl-cashdw');
+                if (cd && !cd.classList.contains('hidden')) { document.getElementById('wl-cd-back').click(); return true; }
                 document.getElementById('wl-pay-back-btn').click();
                 return true;
             }
@@ -14743,6 +14847,20 @@
                     returnToCustomerHome();
                     return true;
                 }
+            }
+
+            // 4b. Support: step back inside Message Support (ticket -> your tickets -> support) before leaving it.
+            if (screenSupport.classList.contains('active')) {
+                const sv = (id) => { const x = document.getElementById(id); return !!x && !x.classList.contains('hidden'); };
+                if (sv('tk-thread')) { document.getElementById('tk-th-back').click(); return true; }
+                if (sv('tk-new')) { document.getElementById('tk-new-cancel').click(); return true; }
+                if (sv('tk-center')) { document.getElementById('tk-center-back').click(); return true; }
+            }
+
+            // 4c. Wallet: on the Card slide, Back goes to the first slide before leaving the Wallet tab.
+            if (screenWallet.classList.contains('active')) {
+                const sl = document.getElementById('wl-slides');
+                if (sl && sl.scrollLeft > 20) { sl.scrollTo({ left: 0, behavior: 'smooth' }); return true; }
             }
 
             // 5. Existing primary screens follow their normal app navigation.

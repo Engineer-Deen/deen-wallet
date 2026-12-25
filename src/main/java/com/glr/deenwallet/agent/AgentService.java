@@ -122,10 +122,11 @@ public class AgentService {
                     .build();
             u = users.saveAndFlush(u);
             final UUID id = u.getId();
-            em.createNativeQuery("INSERT INTO agent_profiles (user_id, status, shop_name, address, city, id_type, id_number_enc, id_number_hash) "
-                            + "VALUES (:u, 'PENDING', :shop, :addr, :city, :t, :enc, :h)")
+            em.createNativeQuery("INSERT INTO agent_profiles (user_id, status, shop_name, address, city, id_type, id_number_enc, id_number_hash, agent_code) "
+                            + "VALUES (:u, 'PENDING', :shop, :addr, :city, :t, :enc, :h, :code)")
                     .setParameter("u", id).setParameter("shop", shop).setParameter("addr", address).setParameter("city", city)
                     .setParameter("t", idType).setParameter("enc", crypto.encryptText(idNumber, "agent-id:" + id)).setParameter("h", idHash)
+                    .setParameter("code", AgentCodes.next(em))
                     .executeUpdate();
             storeDoc(id, "FRONT", front);
             storeDoc(id, "BACK", back);
@@ -250,7 +251,7 @@ public class AgentService {
 
     @SuppressWarnings("unchecked")
     public Map<String, Object> me(UUID userId) {
-        List<Object[]> rows = em.createNativeQuery("SELECT p.status, p.shop_name, p.address, p.city, p.id_type, p.reject_reason, u.full_name, u.email, u.phone, u.account_number "
+        List<Object[]> rows = em.createNativeQuery("SELECT p.status, p.shop_name, p.address, p.city, p.id_type, p.reject_reason, u.full_name, u.email, u.phone, u.account_number, p.agent_code "
                 + "FROM agent_profiles p JOIN users u ON u.id = p.user_id WHERE p.user_id = :u").setParameter("u", userId).getResultList();
         if (rows.isEmpty()) throw new IllegalArgumentException("Agent account not found.");
         Object[] r = rows.get(0);
@@ -265,6 +266,7 @@ public class AgentService {
         m.put("email", r[7]);
         m.put("phone", r[8]);
         m.put("accountNumber", r[9]);
+        m.put("agentCode", r[10]);
         return m;
     }
 
