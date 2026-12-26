@@ -137,7 +137,8 @@ input,select{border-radius:16px;padding:14px 16px}
 #w-hist:empty,#w-hall:empty{display:none}
 #w-hist .hrow:last-child,#w-hall .hrow:last-child{border-bottom:0}
 #w-hist>.sub,#w-hall>.sub{margin:14px 0;text-align:center}
-.hrow{padding:13px 0}
+.hrow{padding:13px 0;cursor:pointer}.hrow:active{opacity:.65}
+.tx-amt{text-align:center;font-size:30px;font-weight:800;margin:10px 0 2px}.tx-ok{text-align:center;color:var(--ok);font-weight:700;font-size:13px;margin-bottom:12px}
 .panel-head{margin-bottom:14px}.panel-head h2{font-size:20px}
 .panel-head button{border-radius:50%;border:1px solid var(--bd);background:var(--card);width:40px;height:40px}
 .pay-box{border-radius:22px;padding:16px}
@@ -450,6 +451,18 @@ input,select{border-radius:16px;padding:14px 16px}
     <div class="panel-head"><button type="button" data-back aria-label="Back">&#8592;</button><h2>History</h2></div>
     <div id="w-hall"></div>
     <button class="link hide" id="w-hmore">Load more</button>
+  </div>
+
+  <div id="w-panel-tx" class="hide">
+    <div class="panel-head"><button type="button" id="tx-back" aria-label="Back">&#8592;</button><h2>Transaction</h2></div>
+    <div class="tx-amt" id="tx-amt"></div>
+    <div class="tx-ok" id="tx-ok"></div>
+    <div id="tx-rows"></div>
+    <div id="tx-btns">
+      <button type="button" class="btn" id="tx-share">Share receipt</button>
+      <button type="button" class="btn ghost" id="tx-save">Save receipt</button>
+    </div>
+    <div class="msg" id="tx-msg"></div>
   </div>
 </div>
 
@@ -810,6 +823,7 @@ input,select{border-radius:16px;padding:14px 16px}
   function when(iso) { try { return new Date(iso).toLocaleString(); } catch (e) { return ''; } }
   function loadWallet() {
     return api('/api/agent/wallet', { auth: true }).then(function (w) {
+      agentInfo = w;
       $('w-name').textContent = (w.fullName || '') + (w.shopName ? ' - ' + w.shopName : '');
       $('w-code').textContent = w.agentCode ? 'Agent code: ' + w.agentCode : '';
       $('w-bal').dataset.v = money(w.balanceMinor);
@@ -832,7 +846,7 @@ input,select{border-radius:16px;padding:14px 16px}
       throw e;
     });
   }
-  var PANELS = ['cashin', 'cashout', 'withdraw', 'waec', 'abroad', 'remit', 'history'];
+  var PANELS = ['cashin', 'cashout', 'withdraw', 'waec', 'abroad', 'remit', 'history', 'tx'];
   function openPanel(name) {
     PANELS.forEach(function (p) { $('w-panel-' + p).classList.toggle('hide', p !== name); });
     $('w-main').classList.toggle('hide', !!name);
@@ -1071,8 +1085,115 @@ input,select{border-radius:16px;padding:14px 16px}
     l.appendChild(t); l.appendChild(s);
     var outgoing = e.kind === 'WITHDRAWAL' || e.kind === 'CASHIN' || e.kind === 'WAEC_SALE' || e.kind === 'ABROAD_SEND';
     a.className = 'a ' + (outgoing ? 'out' : 'in'); a.textContent = (outgoing ? '-' : '+') + money(e.amountMinor);
-    row.appendChild(l); row.appendChild(a); return row;
+    row.appendChild(l); row.appendChild(a);
+    row.onclick = function () { openTx(e); };
+    return row;
   }
+  // ----- one transaction: details page with a receipt that can be shared or saved
+  var agentInfo = null, txCur = null, txFrom = '';
+  var RCPT = { CASHOUT_PAID: 'Cash out', CASHIN: 'Cash in', WAEC_SALE: 'WAEC pins', ABROAD_SEND: 'Money sent abroad' };
+  function openTx(e) {
+    txCur = e; txFrom = $('w-panel-history').classList.contains('hide') ? '' : 'history';
+    var outgoing = e.kind === 'WITHDRAWAL' || e.kind === 'CASHIN' || e.kind === 'WAEC_SALE' || e.kind === 'ABROAD_SEND';
+    $('tx-amt').textContent = (outgoing ? '-' : '+') + money(e.amountMinor);
+    $('tx-ok').textContent = 'Successful';
+    var rows = [['Receipt no.', e.receiptNo || ''], ['Type', KIND[e.kind] || e.kind], ['Date', when(e.at)]];
+    if (e.customerName) rows.push(['Customer', e.customerName]);
+    if (e.note) rows.push(['Details', e.note]);
+    rows.push(['Your balance after', money(e.balanceAfterMinor)]);
+    fillRows($('tx-rows'), rows);
+    $('tx-btns').classList.toggle('hide', !RCPT[e.kind]);
+    say('tx-msg', '');
+    openPanel('tx');
+  }
+  $('tx-back').onclick = function () { openPanel(txFrom); };
+  function wrapText(ctx, text, maxW) {
+    var words = String(text || '').split(/\s+/), lines = [], cur = '';
+    words.forEach(function (w) {
+      var t = cur ? cur + ' ' + w : w;
+      if (cur && ctx.measureText(t).width > maxW) { lines.push(cur); cur = w; } else cur = t;
+    });
+    if (cur) lines.push(cur);
+    return lines.length ? lines : [''];
+  }
+  // The receipt picture. It never shows the agent's balance or commission.
+  function receiptCanvas(e) {
+    return new Promise(function (resolve) {
+      var info = agentInfo || {}, W = 720, S = 2, FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+      var rows = [['Receipt no.', e.receiptNo || ''], ['Type', RCPT[e.kind]], ['Date', when(e.at)]];
+      if (e.customerName) rows.push(['Customer', e.customerName]);
+      if ((e.kind === 'WAEC_SALE' || e.kind === 'ABROAD_SEND') && e.note) rows.push(['Details', e.note]);
+      rows.push(['Agent', info.shopName || info.fullName || '']);
+      if (info.agentCode) rows.push(['Agent code', info.agentCode]);
+      var scratch = document.createElement('canvas').getContext('2d'); scratch.font = '600 26px ' + FONT;
+      var laid = rows.map(function (r) { return [r[0], wrapText(scratch, r[1], 400)]; });
+      var rowsH = 0; laid.forEach(function (r) { rowsH += 30 + r[1].length * 34; });
+      var H = 150 + 250 + rowsH + 150;
+      var img = new Image();
+      function draw(logo) {
+        var cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
+        var c = cv.getContext('2d'); c.scale(S, S);
+        c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
+        var g = c.createLinearGradient(0, 0, W, 150); g.addColorStop(0, '#0b3d2e'); g.addColorStop(1, '#14684c');
+        c.fillStyle = g; c.fillRect(0, 0, W, 150);
+        c.fillStyle = '#ffffff'; c.textBaseline = 'middle';
+        var x = 40;
+        if (logo) { var lh = 70, lw = lh * logo.width / logo.height; c.drawImage(logo, x, 40, lw, lh); x += lw + 18; }
+        c.textAlign = 'left'; c.font = '800 34px ' + FONT; c.fillText('DeenWallet Transfer', x, 66);
+        c.font = '500 22px ' + FONT; c.globalAlpha = .85; c.fillText('Agent receipt', x, 104); c.globalAlpha = 1;
+        c.textAlign = 'center'; c.fillStyle = '#64756d'; c.font = '600 24px ' + FONT; c.fillText(RCPT[e.kind], W / 2, 205);
+        c.fillStyle = '#14201b'; c.font = '800 64px ' + FONT; c.fillText(money(e.amountMinor), W / 2, 268);
+        c.fillStyle = '#e3f5ec'; var pw = 190; c.beginPath(); if (c.roundRect) c.roundRect(W / 2 - pw / 2, 308, pw, 46, 23); else c.rect(W / 2 - pw / 2, 308, pw, 46); c.fill();
+        c.fillStyle = '#1e8e5a'; c.font = '700 24px ' + FONT; c.fillText('Successful', W / 2, 332);
+        var y = 390;
+        laid.forEach(function (r) {
+          c.strokeStyle = '#dfe7e2'; c.lineWidth = 1; c.beginPath(); c.moveTo(40, y); c.lineTo(W - 40, y); c.stroke();
+          c.textAlign = 'left'; c.fillStyle = '#64756d'; c.font = '500 24px ' + FONT; c.fillText(r[0], 40, y + 32);
+          c.textAlign = 'right'; c.fillStyle = '#14201b'; c.font = '600 26px ' + FONT;
+          r[1].forEach(function (ln, i) { c.fillText(ln, W - 40, y + 32 + i * 34); });
+          y += 30 + r[1].length * 34;
+        });
+        c.strokeStyle = '#dfe7e2'; c.beginPath(); c.moveTo(40, y); c.lineTo(W - 40, y); c.stroke();
+        c.textAlign = 'center'; c.fillStyle = '#14684c'; c.font = '700 24px ' + FONT; c.fillText('Thank you for using DeenWallet Transfer', W / 2, y + 56);
+        c.fillStyle = '#64756d'; c.font = '500 20px ' + FONT; c.fillText('Keep this receipt as proof of your transaction.', W / 2, y + 92);
+        resolve(cv);
+      }
+      img.onload = function () { draw(img); }; img.onerror = function () { draw(null); };
+      img.src = '/assets/brand-logos/deenwallet-logo-sm.png';
+    });
+  }
+  function txBlob(done) { receiptCanvas(txCur).then(function (cv) { cv.toBlob(function (b) { done(b); }, 'image/png'); }); }
+  function saveBlob(blob, name) {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.style.display = 'none';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  }
+  $('tx-save').onclick = function () {
+    var e = txCur; if (!e) return;
+    txBlob(function (blob) {
+      if (!blob) { say('tx-msg', 'Could not create the receipt. Please try again.'); return; }
+      saveBlob(blob, 'DeenWallet-receipt-' + (e.receiptNo || 'transaction') + '.png');
+      say('tx-msg', 'Receipt saved to your phone.', true);
+    });
+  };
+  $('tx-share').onclick = function () {
+    var e = txCur; if (!e) return;
+    txBlob(function (blob) {
+      if (!blob) { say('tx-msg', 'Could not create the receipt. Please try again.'); return; }
+      var name = 'DeenWallet-receipt-' + (e.receiptNo || 'transaction') + '.png';
+      var text = 'DeenWallet Transfer receipt ' + (e.receiptNo || '') + ' - ' + RCPT[e.kind] + ' ' + money(e.amountMinor);
+      try {
+        var f = new File([blob], name, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) {
+          navigator.share({ files: [f], title: 'DeenWallet Transfer receipt', text: text }).catch(function (err) { if (!err || err.name !== 'AbortError') say('tx-msg', 'Could not share. Use Save receipt instead.'); });
+          return;
+        }
+      } catch (x) { }
+      if (navigator.share) { navigator.share({ title: 'DeenWallet Transfer receipt', text: text }).catch(function () { }); return; }
+      saveBlob(blob, name);
+      say('tx-msg', 'Sharing is not available here, so the receipt was saved to your phone instead.', true);
+    });
+  };
   function loadRecent() {
     api('/api/agent/history?page=0', { auth: true }).then(function (d) {
       var box = $('w-hist'), items = d.items || []; box.innerHTML = '';
