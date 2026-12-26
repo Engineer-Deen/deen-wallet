@@ -28,6 +28,8 @@ public class CashOutController {
 
     public record PayIn(String code, String pin) { }
 
+    public record AgentPayIn(String code, BigDecimal amount, String requestId) { }
+
     private final CashOutService service;
     private final UserRepository users;
 
@@ -44,6 +46,18 @@ public class CashOutController {
     @PostMapping("/api/my-wallet/cashout")
     public ResponseEntity<CashOutService.Open> request(@jakarta.validation.Valid @RequestBody RequestBodyIn r) {
         return ResponseEntity.ok(service.request(currentUserId(), r.amount(), r.requestId()));
+    }
+
+    /** Pay-with-agent-code, step 1: the agent's name and business, the fee and the total. Nothing is taken. */
+    @GetMapping("/api/my-wallet/cashout/agent/lookup")
+    public ResponseEntity<CashOutService.AgentLookup> agentLookup(@RequestParam String code, @RequestParam BigDecimal amount) {
+        return ResponseEntity.ok(service.lookupAgentCode(currentUserId(), code, amount));
+    }
+
+    /** Pay-with-agent-code, step 2: the app asked for the PIN, then the money goes to the agent's wallet. */
+    @PostMapping("/api/my-wallet/cashout/agent/pay")
+    public ResponseEntity<CashOutService.AgentPaid> agentPay(@RequestBody AgentPayIn r) {
+        return ResponseEntity.ok(service.payAgentCode(currentUserId(), r.code(), r.amount(), r.requestId()));
     }
 
     @PostMapping("/api/my-wallet/cashout/{id}/cancel")

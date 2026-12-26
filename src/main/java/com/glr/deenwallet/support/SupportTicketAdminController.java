@@ -5,6 +5,7 @@ import com.glr.deenwallet.user.UserRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -56,13 +57,17 @@ public class SupportTicketAdminController {
 
     @GetMapping("/{id}")
     public ResponseEntity<Map<String, Object>> detail(@PathVariable("id") UUID id) {
-        admin();
-        return ResponseEntity.ok(service.adminDetail(id));
+        return ResponseEntity.ok(service.adminDetail(id, admin()));
     }
 
     @PostMapping("/{id}/reply")
     public ResponseEntity<Map<String, Object>> reply(@PathVariable("id") UUID id, @RequestBody Reply r) {
         return ResponseEntity.ok(service.adminReply(admin(), id, r.message(), r.files()));
+    }
+
+    @DeleteMapping("/{id}/messages/{mid}")
+    public ResponseEntity<Map<String, Object>> deleteMessage(@PathVariable("id") UUID id, @PathVariable("mid") UUID mid, @RequestParam(value = "scope", defaultValue = "me") String scope) {
+        return ResponseEntity.ok(service.adminDeleteMessage(admin(), id, mid, "all".equalsIgnoreCase(scope)));
     }
 
     /** status: CLOSED or OPEN (reopen). */

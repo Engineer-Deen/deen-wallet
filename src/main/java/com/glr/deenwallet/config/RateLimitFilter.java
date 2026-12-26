@@ -101,6 +101,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("admcashlook", "GET", "/api/admin/wallet/cashout/lookup", 20, 300, true),
             new Rule("admcashpay", "POST", "/api/admin/wallet/cashout/pay", 10, 60, true),
             new Rule("wlcash", "POST", "/api/my-wallet/cashout", 6, 60, true),
+            new Rule("wlagentlook", "GET", "/api/my-wallet/cashout/agent/lookup", 15, 300, true),
             // Wallet money, payment links and transfers abroad
             new Rule("wlpay", "POST", "/api/my-wallet/pay", 6, 60, true),
             new Rule("wlsend", "POST", "/api/my-wallet/send", 6, 60, true),

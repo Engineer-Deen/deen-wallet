@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Read-only Transaction History for admins (/api/admin/transactions/history). A super admin switches it on for each admin
@@ -69,7 +71,8 @@ public class AdminTransactionHistoryController {
                 + "t.source_provider_id, t.source_phone, t.destination_provider_id, t.destination_phone, t.destination_holder_name, "
                 + "t.destination_bank_name, t.destination_bank_account_number, t.destination_bank_holder_name, t.monime_payment_code_id, t.monime_payout_id, t.failure_reason, t.created_at, t.updated_at, "
                 + "t.paid_in_at, t.payout_failed_at, t.refund_attempt, t.payer_name, t.archived, u.full_name, u.email, u.phone, u.account_number "
-                + "FROM (" + live + " UNION ALL " + old + ") t JOIN users u ON u.id = t.user_id WHERE COALESCE(u.role, 'USER') = 'USER'");
+                + "FROM (" + live + " UNION ALL " + old + ") t JOIN users u ON u.id = t.user_id WHERE (COALESCE(u.role, 'USER') = 'USER'"
+                + (search ? " OR (u.role = 'AGENT' AND upper(t.transaction_code) = :exactUp)" : "") + ")");
         switch (st) {
             case "COMPLETED" -> sql.append(" AND t.status = 'COMPLETED'");
             case "PENDING" -> sql.append(" AND t.status IN ('AWAITING_PAYMENT','PAID_IN','PAYING_OUT')");
@@ -84,7 +87,7 @@ public class AdminTransactionHistoryController {
             sql.append(" AND (lower(t.transaction_code) LIKE :q ESCAPE '\\' OR lower(u.full_name) LIKE :q ESCAPE '\\' OR lower(u.email) LIKE :q ESCAPE '\\' "
                     + "OR lower(u.account_number) LIKE :q ESCAPE '\\' OR lower(t.destination_holder_name) LIKE :q ESCAPE '\\' OR lower(t.payer_name) LIKE :q ESCAPE '\\' "
                     + "OR lower(t.destination_bank_holder_name) LIKE :q ESCAPE '\\' OR t.destination_bank_account_number LIKE :q ESCAPE '\\' "
-                    + "OR t.monime_payment_code_id = :exact OR t.monime_payout_id = :exact");
+                    + "OR t.monime_payment_code_id = :exact OR t.monime_payout_id = :exact OR CAST(t.id AS text) = :exactLow");
             if (phoneSearch) {
                 sql.append(" OR regexp_replace(COALESCE(t.source_phone,''), '\\D', '', 'g') LIKE :dg OR regexp_replace(COALESCE(t.destination_phone,''), '\\D', '', 'g') LIKE :dg "
                         + "OR regexp_replace(COALESCE(u.phone,''), '\\D', '', 'g') LIKE :dg");
@@ -96,7 +99,7 @@ public class AdminTransactionHistoryController {
         if (typed) query.setParameter("ty", ty);
         if (d > 0) query.setParameter("days", d);
         if (search) {
-            query.setParameter("q", like).setParameter("exact", q.trim());
+            query.setParameter("q", like).setParameter("exact", q.trim()).setParameter("exactUp", needle.toUpperCase(Locale.ROOT)).setParameter("exactLow", needle);
             if (phoneSearch) query.setParameter("dg", "%" + digits + "%");
         }
         int p = Math.max(0, page);
@@ -144,10 +147,132 @@ public class AdminTransactionHistoryController {
             m.put("payoutState", payoutState(status0, type0, paidIn));
             items.add(m);
         }
+        if (search && p == 0) items.addAll(0, otherIds(needle));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("items", items);
         out.put("hasMore", rows.size() > PAGE);
         return ResponseEntity.ok(out);
+    }
+
+    private static final Pattern WL_ID = Pattern.compile("^wl-(\\d{8})-([0-9a-f]{8})$");
+    private static final Pattern AX_ID = Pattern.compile("^ax-([0-9a-f]{8})$");
+    private static final Pattern ANY_UUID = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+
+    /** Finds wallet movements (WL-... or the old long wallet code) and agent transfers abroad (AX-...). needle is lower case. */
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> otherIds(String needle) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        String hex = null, full = null;
+        boolean clean = false;
+        Matcher wl = WL_ID.matcher(needle);
+        if (wl.matches()) { hex = wl.group(2); clean = true; }
+        else {
+            Matcher u = ANY_UUID.matcher(needle);
+            if (u.find()) { full = u.group(); hex = full.substring(0, 8); }
+        }
+        if (hex != null) {
+            List<Object[]> rows = em.createNativeQuery("SELECT CAST(e.id AS text), e.kind, e.status, e.method, e.amount_minor, e.fee_minor, e.reference, e.created_at, e.completed_at, e.note, "
+                            + "u.full_name, u.email, u.phone, u.account_number FROM customer_wallet_entries e JOIN users u ON u.id = e.user_id "
+                            + "WHERE COALESCE(u.role, 'USER') IN ('USER', 'AGENT') AND (lower(e.reference) LIKE :pat OR CAST(e.id AS text) LIKE :idp) ORDER BY e.created_at DESC LIMIT 20")
+                    .setParameter("pat", "%-" + hex + "-%").setParameter("idp", hex + "-%").getResultList();
+            for (Object[] r : rows) {
+                String id = String.valueOf(r[0]);
+                String ref = r[6] == null ? "" : String.valueOf(r[6]);
+                java.time.Instant created = instant(r[7]);
+                String code = com.glr.deenwallet.userwallet.UserWalletService.cleanId(ref, UUID.fromString(id), created);
+                boolean ok = clean ? code.equalsIgnoreCase(needle) : (ref + " " + id).toLowerCase(Locale.ROOT).contains(full);
+                if (!ok) continue;
+                String kind = String.valueOf(r[1]);
+                String status = String.valueOf(r[2]);
+                long minor = ((Number) r[4]).longValue(), fee = ((Number) r[5]).longValue();
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", id);
+                m.put("code", code);
+                m.put("status", "COMPLETED".equals(status) ? "COMPLETED" : "PENDING".equals(status) ? "AWAITING_PAYMENT" : "FAILED");
+                m.put("type", "WALLET_" + kind);
+                m.put("currency", "SLE");
+                m.put("amount", money(minor));
+                m.put("fee", money(fee));
+                m.put("total", money(minor + fee));
+                m.put("createdAt", iso(r[7]));
+                m.put("customerName", r[10]);
+                m.put("customerEmail", r[11]);
+                m.put("customerPhone", r[12]);
+                m.put("customerAccount", r[13]);
+                m.put("paymentState", "");
+                m.put("payoutState", walletKind(kind) + " - " + ("COMPLETED".equals(status) ? "completed" : "PENDING".equals(status) ? "waiting" : "failed"));
+                m.put("simple", true);
+                List<List<String>> d = new ArrayList<>();
+                d.add(List.of("Type", walletKind(kind)));
+                d.add(List.of("Status", "COMPLETED".equals(status) ? "Completed" : "PENDING".equals(status) ? "Waiting" : "Failed"));
+                if (r[3] != null) d.add(List.of("Method", "MOMO".equals(r[3]) ? "Mobile money" : "BANK".equals(r[3]) ? "Bank" : "CARD".equals(r[3]) ? "Card" : "DEEN".equals(r[3]) ? "DeenWallet" : String.valueOf(r[3])));
+                if (r[9] != null) d.add(List.of("Details", String.valueOf(r[9])));
+                d.add(List.of("Started", iso(r[7])));
+                if (r[8] != null) d.add(List.of("Completed", iso(r[8])));
+                m.put("details", d);
+                out.add(m);
+            }
+        }
+        Matcher ax = AX_ID.matcher(needle);
+        if (ax.matches()) {
+            List<Object[]> rows = em.createNativeQuery("SELECT CAST(t.id AS text), t.status, t.country_name, t.dest_provider_name, t.recipient_first, t.recipient_last, t.recipient_phone, "
+                            + "t.send_minor, t.dw_fee_minor, t.total_minor, t.receive_amount, t.receive_currency, t.sender_name, t.created_at, t.completed_at, u.full_name, u.email, u.phone, u.account_number "
+                            + "FROM agent_abroad_transfers t JOIN users u ON u.id = t.agent_id WHERE CAST(t.id AS text) LIKE :p ORDER BY t.created_at DESC LIMIT 5")
+                    .setParameter("p", ax.group(1) + "-%").getResultList();
+            for (Object[] r : rows) {
+                String status = String.valueOf(r[1]);
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", r[0]);
+                m.put("code", "AX-" + ax.group(1).toUpperCase(Locale.ROOT));
+                m.put("status", "COMPLETED".equals(status) ? "COMPLETED" : "REFUNDED".equals(status) ? "REFUNDED" : "PAYING_OUT");
+                m.put("type", "AGENT_ABROAD");
+                m.put("currency", "SLE");
+                m.put("amount", money(r[7]));
+                m.put("fee", money(r[8]));
+                m.put("total", money(r[9]));
+                m.put("createdAt", iso(r[13]));
+                m.put("customerName", r[15] + " (agent)");
+                m.put("customerEmail", r[16]);
+                m.put("customerPhone", r[17]);
+                m.put("customerAccount", r[18]);
+                m.put("paymentState", "");
+                m.put("payoutState", "COMPLETED".equals(status) ? "Delivered abroad" : "REFUNDED".equals(status) ? "Refunded to the agent" : "Being sent abroad");
+                m.put("simple", true);
+                List<List<String>> d = new ArrayList<>();
+                d.add(List.of("Type", "Agent transfer abroad"));
+                d.add(List.of("Status", "COMPLETED".equals(status) ? "Delivered" : "REFUNDED".equals(status) ? "Refunded" : "Being sent"));
+                d.add(List.of("Country", String.valueOf(r[2])));
+                d.add(List.of("Paid out through", String.valueOf(r[3])));
+                d.add(List.of("Receiver", r[4] + " " + r[5]));
+                d.add(List.of("Receiver phone", String.valueOf(r[6])));
+                d.add(List.of("Receiver gets", r[10] + " " + r[11]));
+                d.add(List.of("Sender (walk-in customer)", String.valueOf(r[12])));
+                d.add(List.of("Started", iso(r[13])));
+                if (r[14] != null) d.add(List.of("Finished", iso(r[14])));
+                m.put("details", d);
+                out.add(m);
+            }
+        }
+        return out;
+    }
+
+    private static String walletKind(String kind) {
+        return switch (kind) {
+            case "TOPUP" -> "Wallet top-up";
+            case "TRANSFER_OUT" -> "DeenWallet transfer sent";
+            case "TRANSFER_IN" -> "DeenWallet transfer received";
+            case "SPEND" -> "Paid from the wallet";
+            case "REFUND" -> "Refund to the wallet";
+            case "RECEIVE" -> "Money received into the wallet";
+            default -> kind;
+        };
+    }
+
+    private static java.time.Instant instant(Object o) {
+        if (o instanceof Timestamp ts) return ts.toInstant();
+        if (o instanceof java.time.Instant i) return i;
+        if (o instanceof java.time.OffsetDateTime odt) return odt.toInstant();
+        return java.time.Instant.now();
     }
 
     private static String paymentState(String status, boolean paidIn) {

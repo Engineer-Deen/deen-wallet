@@ -57,6 +57,12 @@ public class CashOutService {
 
     public record Paid(String customerName, long amountMinor, long commissionMinor) { }
 
+    public record AgentLookup(String agentName, String shopName, String agentCode, long amountMinor, long feeMinor, long totalMinor) { }
+
+    public record AgentPaid(String agentName, String shopName, long amountMinor, long feeMinor, long totalMinor, long balanceMinor, String transactionId) { }
+
+    private record AgentRef(UUID id, String name, String shop, String code) { }
+
     @PersistenceContext
     private EntityManager em;
 
@@ -243,6 +249,108 @@ public class CashOutService {
         } catch (RuntimeException e) {
             log.warn("Cash out expiry check failed: {}", e.toString());
         }
+    }
+
+    // Customer pays an agent with the agent's code: instant, no waiting code
+    @SuppressWarnings("unchecked")
+    private AgentRef findAgent(UUID customerId, String code) {
+        String c = code == null ? "" : code.replaceAll("\\s", "").toUpperCase(java.util.Locale.ROOT);
+        if (!c.matches("[A-Z0-9]{6}")) throw new IllegalArgumentException("Enter the agent's 6-character code.");
+        List<Object> rows = em.createNativeQuery("SELECT CAST(user_id AS text) FROM agent_profiles WHERE upper(agent_code) = :c AND status = 'APPROVED' LIMIT 1")
+                .setParameter("c", c).getResultList();
+        String notFound = "We could not find an active agent with this code. Check the code and try again.";
+        if (rows.isEmpty()) throw new IllegalArgumentException(notFound);
+        User agent = users.findById(UUID.fromString(String.valueOf(rows.get(0)))).orElseThrow(() -> new IllegalArgumentException(notFound));
+        if (!"AGENT".equals(agent.getRole()) || !agent.isActive() || agent.isLocked()) throw new IllegalArgumentException(notFound);
+        if (agent.getId().equals(customerId)) throw new IllegalArgumentException("You cannot cash out to your own agent account.");
+        List<Object> shop = em.createNativeQuery("SELECT shop_name FROM agent_profiles WHERE user_id = :u").setParameter("u", agent.getId()).getResultList();
+        String name = agent.getFullName() == null || agent.getFullName().isBlank() ? "DeenWallet agent" : agent.getFullName().trim().replaceAll("\\s+", " ");
+        return new AgentRef(agent.getId(), name, shop.isEmpty() || shop.get(0) == null ? "" : String.valueOf(shop.get(0)), c);
+    }
+
+    private long[] agentQuote(UUID customerId, BigDecimal amount) {
+        final long minor = toMinor(amount);
+        final long min = PlatformSettings.minor(PlatformSettings.CASHOUT_MIN), max = PlatformSettings.minor(PlatformSettings.CASHOUT_MAX);
+        if (minor < min) throw new IllegalArgumentException("The smallest cash out is " + money(min) + ".");
+        if (minor > max) throw new IllegalArgumentException("The largest cash out is " + money(max) + ".");
+        long fee = feeOf(minor, PlatformSettings.fraction(PlatformSettings.CASHOUT_FEE));
+        return new long[] {minor, fee, minor + fee};
+    }
+
+    /** Step 1: finds the agent by code and shows the name, the business, the fee and the total. Nothing is taken. */
+    public AgentLookup lookupAgentCode(UUID customerId, String code, BigDecimal amount) {
+        requireCustomer(customerId);
+        AgentRef a = findAgent(customerId, code);
+        long[] q = agentQuote(customerId, amount);
+        long bal = balances.findById(customerId).map(UserWallet::getBalanceMinor).orElse(0L);
+        if (q[2] > bal) throw new IllegalArgumentException("Your balance is too low for this.");
+        return new AgentLookup(a.name(), a.shop(), a.code(), q[0], q[1], q[2]);
+    }
+
+    /**
+     * Step 2: the customer confirmed with the PIN. In ONE database transaction the amount and the fee leave the customer's balance, a PAID cash out
+     * is written (so Admin > Cash Out and the reports include it) and the agent's wallet is credited with the amount plus the fee as commission.
+     * requestId makes a double tap return the first result instead of paying twice.
+     */
+    @SuppressWarnings("unchecked")
+    public AgentPaid payAgentCode(UUID customerId, String code, BigDecimal amount, String requestId) {
+        final User cust = requireCustomer(customerId);
+        final AgentRef agent = findAgent(customerId, code);
+        final long[] q = agentQuote(customerId, amount);
+        final String rid = requestId == null ? "" : requestId.trim();
+        if (!rid.matches("[A-Za-z0-9-]{8,64}")) throw new IllegalArgumentException("Please close this window and try again.");
+        final UUID id = UUID.randomUUID();
+        final UUID[] done = new UUID[] {id};
+        try {
+            tx.executeWithoutResult(st -> {
+                List<Object> same = em.createNativeQuery("SELECT CAST(id AS text) FROM wallet_cashouts WHERE customer_id = :c AND request_id = :r")
+                        .setParameter("c", customerId).setParameter("r", rid).getResultList();
+                if (!same.isEmpty()) { done[0] = null; return; }     // the same tap again: nothing more to do
+                em.createNativeQuery("INSERT INTO wallet_cashouts (id, customer_id, amount_minor, fee_minor, code, status, request_id, agent_id, expires_at, paid_at, closed_at) "
+                                + "VALUES (:id, :c, :a, :f, :code, 'PAID', :r, :ag, now(), now(), now())")
+                        .setParameter("id", id).setParameter("c", customerId).setParameter("a", q[0]).setParameter("f", q[1])
+                        .setParameter("code", agent.code()).setParameter("r", rid).setParameter("ag", agent.id()).executeUpdate();
+                if (!customerWallet.debitForTransaction(customerId, id, q[2], q[1], "Cash out at " + (agent.shop().isBlank() ? agent.name() : agent.shop()) + " (agent code)")) {
+                    throw new IllegalArgumentException("Your balance is too low for this.");   // rolls the cash out row back too
+                }
+                long after = wallet.credit(agent.id(), q[0]);
+                wallet.insertEntry(agent.id(), "CASHOUT_PAID", q[0], after, "Paid cash to " + cust.getFullName() + " (cash out by agent code)",
+                        cust.getId(), cust.getFullName(), null, agent.id());
+                if (q[1] > 0) {
+                    long afterCommission = wallet.credit(agent.id(), q[1]);
+                    wallet.insertEntry(agent.id(), "CASHOUT_COMMISSION", q[1], afterCommission, "Commission on a cash out of " + money(q[0]),
+                            cust.getId(), cust.getFullName(), null, agent.id());
+                }
+                sweeps.accrue("co-" + id, WalletSweepService.MAIN, q[0] + q[1], "Cash out " + id);
+            });
+        } catch (DataIntegrityViolationException e) {
+            throw new IllegalStateException("Could not complete the cash out. Please try again.");
+        }
+        long balance = balances.findById(customerId).map(UserWallet::getBalanceMinor).orElse(0L);
+        if (done[0] == null) {
+            // A repeat of a request that already went through: report it again without touching any money.
+            List<Object[]> rows = em.createNativeQuery("SELECT CAST(id AS text), amount_minor, fee_minor FROM wallet_cashouts WHERE customer_id = :c AND request_id = :r")
+                    .setParameter("c", customerId).setParameter("r", rid).getResultList();
+            Object[] r = rows.get(0);
+            long a = ((Number) r[1]).longValue(), f = ((Number) r[2]).longValue();
+            return new AgentPaid(agent.name(), agent.shop(), a, f, a + f, balance, UserWalletService.cleanId("ws-" + r[0], UUID.fromString(String.valueOf(r[0])), Instant.now()));
+        }
+        log.info("Cash out {} by agent code: customer {} paid agent {} {} minor units (+{} fee)", id, customerId, agent.id(), q[0], q[1]);
+        audit.record(cust, "WALLET", "CASHOUT_AGENT_CODE", "Cash out of " + money(q[0]) + " with agent code " + agent.code(), agent.id(), agent.name(), null, null);
+        wallet.agentNotice(agent.id(), "Cash out paid", "A customer paid you by your agent code. Give the customer the cash. The amount and your commission were added to your wallet.", new String[][] {
+                {"Customer", cust.getFullName()}, {"Cash to give", money(q[0])}, {"Your commission", money(q[1])},
+                {"Wallet balance", money(wallet.agentBalanceMinor(agent.id()))}});
+        try {
+            String msg = "You paid " + money(q[2]) + " to " + agent.name() + (agent.shop().isBlank() ? "" : " (" + agent.shop() + ")") + ". Collect " + money(q[0]) + " in cash from the agent.";
+            notifications.create(customerId, "WALLET_SPEND", "DEBIT - Cash out at an agent", msg, null, null);
+            push.sendToUser(customerId, "DEBIT - Cash out at an agent", msg, Map.of("type", "WALLET_SPEND"));
+            String agentMsg = cust.getFullName() + " paid you " + money(q[0]) + " by your agent code. Give the customer the cash.";
+            notifications.create(agent.id(), "WALLET_TOPUP", "CREDIT - Cash out paid", agentMsg, null, null);
+            push.sendToUser(agent.id(), "CREDIT - Cash out paid", agentMsg, Map.of("type", "WALLET_TOPUP"));
+        } catch (RuntimeException e) {
+            log.warn("Could not send the cash out {} notices: {}", id, e.toString());
+        }
+        return new AgentPaid(agent.name(), agent.shop(), q[0], q[1], q[2], balance, UserWalletService.cleanId("ws-" + id, id, Instant.now()));
     }
 
     // Agent side (an admin)

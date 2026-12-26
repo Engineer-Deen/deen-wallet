@@ -66,6 +66,17 @@
             var r = new FileReader(); r.onload = function () { resolve(String(r.result)); }; r.onerror = function () { reject(new Error('Could not read the recording.')); }; r.readAsDataURL(blob);
         });
     }
+    // A recording comes from the server as a base64 text link. Playing a multi-hundred-kilobyte text link directly is unreliable on some phones,
+    // so it is turned into a real audio file in memory first.
+    function dwBlobUrl(url) {
+        try {
+            var m = /^data:([^;,]+)[^,]*;base64,(.*)$/.exec(url);
+            if (!m) return url;
+            var bin = atob(m[2]), n = bin.length, bytes = new Uint8Array(n);
+            for (var i = 0; i < n; i++) bytes[i] = bin.charCodeAt(i);
+            return URL.createObjectURL(new Blob([bytes], { type: m[1] }));
+        } catch (e) { return url; }
+    }
     function pickType() {
         if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
         var list = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/mp4'];
@@ -163,9 +174,11 @@
             if (busy || rec) return;
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { err('Voice notes are not available on this phone.'); return; }
             err('');
-            navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+            navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, sampleRate: { ideal: 48000 }, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).catch(function () {
+                return navigator.mediaDevices.getUserMedia({ audio: true });
+            }).then(function (stream) {
                 var type = pickType(), mr;
-                try { mr = type ? new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond: 24000 }) : new MediaRecorder(stream); }
+                try { mr = type ? new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond: 32000 }) : new MediaRecorder(stream); }
                 catch (e) { stream.getTracks().forEach(function (t) { t.stop(); }); err('Voice notes are not available on this phone.'); return; }
                 var r = { mr: mr, stream: stream, chunks: [], type: type, t0: Date.now() };
                 mr.ondataavailable = function (e) { if (e.data && e.data.size) r.chunks.push(e.data); };
@@ -238,7 +251,8 @@
             if (audio) { audio.playbackRate = rate; audio.play(); return; }
             loading = true; btn.disabled = true;
             Promise.resolve(load(file.id)).then(function (url) {
-                audio = new Audio(url); audio.preload = 'auto'; audio.playbackRate = rate;
+                audio = new Audio(dwBlobUrl(url)); audio.preload = 'auto'; audio.playbackRate = rate;
+                try { audio.preservesPitch = true; audio.webkitPreservesPitch = true; } catch (e) { /* older phones keep the default */ }
                 audio.addEventListener('play', function () { state(true); current = wrap._stop; });
                 audio.addEventListener('pause', function () { state(false); if (current === wrap._stop) current = null; });
                 audio.addEventListener('timeupdate', function () { paint(Math.min(total, audio.currentTime * 1000)); });

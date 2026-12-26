@@ -2,7 +2,9 @@ package com.glr.deenwallet.support;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -56,6 +58,12 @@ public class SupportTicketController {
     @PostMapping("/{id}/messages")
     public ResponseEntity<Map<String, Object>> reply(@PathVariable("id") UUID id, @RequestBody Message r) {
         return ResponseEntity.ok(service.userReply(me(), id, r.message(), r.files()));
+    }
+
+    /** scope: "me" hides the message for the customer only; "all" shows "This message was deleted" to both sides. */
+    @DeleteMapping("/{id}/messages/{mid}")
+    public ResponseEntity<Map<String, Object>> deleteMessage(@PathVariable("id") UUID id, @PathVariable("mid") UUID mid, @RequestParam(value = "scope", defaultValue = "me") String scope) {
+        return ResponseEntity.ok(service.userDeleteMessage(me(), id, mid, "all".equalsIgnoreCase(scope)));
     }
 
     @PostMapping("/{id}/close")

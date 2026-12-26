@@ -2624,18 +2624,36 @@
         .tk-field textarea { min-height:110px; resize:vertical; }
         .tk-err { margin-top:10px; padding:10px 12px; border-radius:12px; background:#FDE8E8; color:#B42318; font-size:13px; }
         .tk-thread { max-height:46dvh; overflow-y:auto; margin:10px 0 4px; padding:0 2px 4px; }
+        /* An open ticket is a full chat page: title on top, messages in the middle, message box at the bottom. */
+        .tk-th-head { display:flex; align-items:center; gap:10px; padding-bottom:10px; border-bottom:1px solid #1F3C48; }
+        #screen-support.tk-chat .subscreen-heading { display:none; }
+        #screen-support.tk-chat .scroll { display:flex; flex-direction:column; overflow:hidden; padding-top:12px; padding-bottom:10px; }
+        #screen-support.tk-chat #tk-thread { flex:1; min-height:0; display:flex; flex-direction:column; margin:0; }
+        #screen-support.tk-chat #tk-th-body { flex:1; min-height:0; max-height:none; }
+        #screen-support.tk-chat #tk-th-reply, #screen-support.tk-chat .tk-th-actions, #screen-support.tk-chat #tk-th-closed { flex:0 0 auto; }
+        #screen-support.tk-chat .tk-th-actions { margin-top:8px; }
+        #screen-support.tk-chat .tk-th-actions .btn-outline { padding:9px 12px; font-size:13px; }
         .tk-msg { width:88%; margin-top:10px; padding:10px 12px; border-radius:14px; background:#F3F6F8; font-size:14px; line-height:1.45; white-space:pre-wrap; word-break:break-word; }
         .tk-msg.admin { margin-right:auto; border-top-left-radius:4px; }
         .tk-msg.user { margin-left:auto; background:#E3F3F6; border-top-right-radius:4px; }
         .tk-msg small { display:block; margin-top:5px; font-size:11px; color:var(--muted); }
+        .tk-msg { position:relative; }
+        .tk-msg.has-menu { padding-right:32px; }
+        .tk-msg.deleted { font-style:italic; opacity:.65; }
+        .tk-more { position:absolute; top:3px; right:4px; width:28px; height:28px; border:0; border-radius:50%; background:transparent; color:inherit; opacity:.6; font-size:19px; line-height:1; cursor:pointer; }
+        .tk-sheet-ov { position:fixed; inset:0; z-index:99998; background:rgba(0,0,0,.55); display:flex; align-items:flex-end; justify-content:center; }
+        .tk-sheet { width:min(100%,480px); padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px)); border-radius:20px 20px 0 0; background:#122B35; display:flex; flex-direction:column; gap:8px; }
+        .tk-sheet-btn { padding:14px; border:1px solid #24485A; border-radius:14px; background:#16323D; color:#EAF4F6; font:inherit; font-size:15px; font-weight:700; cursor:pointer; }
+        .tk-sheet-btn.danger { color:#FF8A8A; }
+        .tk-sheet-btn.cancel { background:transparent; color:#8FB0B9; }
         .tk-actions { display:flex; gap:10px; margin-top:12px; }
         .tk-actions > button { flex:1; margin-top:0; }
 
-        .tk-attach { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; }
-        .tk-add { padding:9px 12px; border-radius:12px; border:1px solid var(--primary); background:transparent; color:var(--primary); font:inherit; font-size:13px; font-weight:800; cursor:pointer; }
-        .tk-thumb { position:relative; width:56px; height:56px; border-radius:10px; overflow:hidden; border:1px solid #DCE6EA; }
-        .tk-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
-        .tk-thumb button { position:absolute; top:2px; right:2px; width:18px; height:18px; padding:0; border:0; border-radius:50%; background:rgba(0,0,0,.65); color:#fff; font-size:11px; line-height:18px; cursor:pointer; }
+        .tk-chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:2px; }
+        .tk-chip { padding:9px 14px; border-radius:999px; border:1px solid #1F3C48; background:transparent; color:#8FB0B9; font:inherit; font-size:13.5px; font-weight:700; cursor:pointer; }
+        .tk-chip.on { background:#2AA0B4; border-color:#2AA0B4; color:#fff; }
+        .tk-new-lead { margin:0 0 4px; font-size:13.5px; }
+        .tk-new-tip { margin:8px 2px 0; font-size:12px; color:#8FB0B9; }
         .tk-img { display:block; max-width:100%; max-height:190px; min-width:90px; min-height:60px; margin-top:8px; border-radius:10px; background:rgba(127,127,127,.18); cursor:pointer; }
         .tk-viewer { position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,.9); display:flex; align-items:center; justify-content:center; padding:14px; }
         .tk-viewer img { max-width:100%; max-height:100%; border-radius:8px; }
@@ -4925,6 +4943,57 @@
                 <div class="wl-actions"><button type="button" class="wl-ghost" id="wl-cash-ok">Back</button></div>
             </div>
 
+            <div class="wl-panel hidden" id="wl-cdm">
+                <div class="wl-panel-title">DeenWallet Cash Out</div>
+                <p class="wl-small" style="margin-top:0;">Choose how you want to cash out.</p>
+                <div class="wl-provs">
+                    <button type="button" class="wl-prov live" id="wl-cdm-code"><span class="wl-prov-logo"><img src="assets/brand-logos/deenwallet-logo-sm.png" alt="DeenWallet" decoding="async" data-logo-fallback="DeenWallet" /></span><span class="wl-prov-name">Get a cash code</span><span class="wl-prov-live">An agent pays you</span></button>
+                    <button type="button" class="wl-prov live" id="wl-cdm-agent"><span class="wl-prov-logo"><img src="assets/brand-logos/deenwallet-logo-sm.png" alt="DeenWallet" decoding="async" data-logo-fallback="DeenWallet" /></span><span class="wl-prov-name">Pay with agent code</span><span class="wl-prov-live">Enter the agent's code</span></button>
+                </div>
+                <div class="wl-actions"><button type="button" class="wl-ghost" id="wl-cdm-back">Back</button></div>
+            </div>
+
+            <div class="wl-panel hidden" id="wl-cda">
+                <div class="wl-panel-title">Pay with agent code</div>
+                <div id="wl-cda-form">
+                    <p class="wl-small" style="margin-top:0;">Ask the agent for their 6-character agent code. Enter it with the cash amount you want. After you confirm, the agent gives you the cash.</p>
+                    <label class="wl-field-label" for="wl-cda-code">Agent code</label>
+                    <input class="wl-input" id="wl-cda-code" type="text" maxlength="6" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Agent code" style="text-transform:uppercase;letter-spacing:3px;" />
+                    <label class="wl-field-label" for="wl-cda-amt">Cash amount (SLE)</label>
+                    <input class="wl-input" id="wl-cda-amt" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" />
+                    <p class="wl-small" id="wl-cda-limits"></p>
+                    <div class="wl-error hidden" id="wl-cda-error"></div>
+                    <div class="wl-actions"><button type="button" class="wl-primary" id="wl-cda-next" disabled>Find agent</button></div>
+                    <div class="wl-actions"><button type="button" class="wl-ghost" id="wl-cda-back">Back</button></div>
+                </div>
+                <div class="hidden" id="wl-cda-review">
+                    <p class="wl-small" style="margin-top:0;">Check the agent and the amounts. Then confirm with your PIN.</p>
+                    <div class="wl-fee">
+                        <div class="wl-fee-row"><span>Agent name</span><span id="wl-cda-r-name">&mdash;</span></div>
+                        <div class="wl-fee-row"><span>Business</span><span id="wl-cda-r-shop">&mdash;</span></div>
+                        <div class="wl-fee-row"><span>Agent code</span><span id="wl-cda-r-code">&mdash;</span></div>
+                        <div class="wl-fee-row"><span>Cash you receive</span><span id="wl-cda-r-amount">&mdash;</span></div>
+                        <div class="wl-fee-row"><span>Service fee</span><span id="wl-cda-r-fee">&mdash;</span></div>
+                        <div class="wl-fee-row total"><span>Taken from your balance</span><span id="wl-cda-r-total">&mdash;</span></div>
+                    </div>
+                    <div class="wl-error hidden" id="wl-cda-rerror"></div>
+                    <div class="wl-actions"><button type="button" class="wl-primary" id="wl-cda-pay">Confirm and pay</button></div>
+                    <div class="wl-actions"><button type="button" class="wl-ghost" id="wl-cda-edit">Change</button></div>
+                </div>
+                <div class="hidden" id="wl-cda-done">
+                    <p class="wl-small" style="margin-top:0;"><b>Cash out complete.</b> Collect your cash from the agent now.</p>
+                    <div class="wl-fee">
+                        <div class="wl-fee-row"><span>Agent name</span><span id="wl-cda-d-name">&mdash;</span></div>
+                        <div class="wl-fee-row"><span>Business</span><span id="wl-cda-d-shop">&mdash;</span></div>
+                        <div class="wl-fee-row total"><span>Cash to collect</span><span id="wl-cda-d-amount">&mdash;</span></div>
+                        <div class="wl-fee-row"><span>Service fee</span><span id="wl-cda-d-fee">&mdash;</span></div>
+                        <div class="wl-fee-row"><span>Paid from your balance</span><span id="wl-cda-d-total">&mdash;</span></div>
+                        <div class="wl-fee-row"><span>Transaction ID</span><span id="wl-cda-d-id">&mdash;</span></div>
+                    </div>
+                    <div class="wl-actions"><button type="button" class="wl-primary" id="wl-cda-done-ok">Done</button></div>
+                </div>
+            </div>
+
             <div class="wl-panel hidden" id="wl-cashdw">
                 <div class="wl-panel-title">DeenWallet Cash Out</div>
                 <div class="hidden" id="wl-cd-open">
@@ -5530,26 +5599,29 @@
 
             <div class="support-card hidden" id="tk-new">
                 <h2>New ticket</h2>
-                <label class="tk-field"><span>What is it about?</span>
-                    <select id="tk-cat">
-                        <option value="GENERAL">General question</option>
-                        <option value="TRANSACTION">A transaction</option>
-                        <option value="WALLET">My DeenWallet balance</option>
-                        <option value="ACCOUNT">My account</option>
-                        <option value="KYC">ID verification (KYC)</option>
-                        <option value="OTHER">Something else</option>
-                    </select></label>
-                <label class="tk-field"><span>Subject</span><input id="tk-subject" maxlength="120" autocomplete="off" placeholder="A few words"></label>
-                <label class="tk-field"><span>Transaction reference (if any)</span><input id="tk-ref" maxlength="60" autocomplete="off" placeholder="For example DW-20261214-ABCDEFGH"></label>
-                <label class="tk-field"><span>Your message</span><textarea id="tk-msg" maxlength="2000" placeholder="Tell us what happened"></textarea></label>
-                <div class="tk-attach" id="tk-new-pics"></div>
+                <p class="tk-new-lead">Tell us what you need help with. We reply here and in your notifications.</p>
+                <div class="tk-field"><span>What is it about?</span>
+                    <div class="tk-chips" id="tk-cats">
+                        <button type="button" class="tk-chip on" data-tk-cat="GENERAL">General</button>
+                        <button type="button" class="tk-chip" data-tk-cat="TRANSACTION">A transaction</button>
+                        <button type="button" class="tk-chip" data-tk-cat="WALLET">My wallet</button>
+                        <button type="button" class="tk-chip" data-tk-cat="ACCOUNT">My account</button>
+                        <button type="button" class="tk-chip" data-tk-cat="KYC">ID verification</button>
+                        <button type="button" class="tk-chip" data-tk-cat="OTHER">Something else</button>
+                    </div></div>
+                <label class="tk-field"><span>Subject</span><input id="tk-subject" maxlength="120" autocomplete="off" placeholder="For example: Money not received"></label>
+                <label class="tk-field"><span>Transaction reference (optional)</span><input id="tk-ref" maxlength="60" autocomplete="off" placeholder="For example DW-20261214-ABCDEFGH"></label>
+                <div class="tk-field" style="margin-bottom:0;"><span>Describe the problem</span>
+                    <div id="tk-new-composer"></div>
+                    <p class="tk-new-tip">Type your message, add photos or record a voice note, then tap the green button to send your ticket.</p></div>
                 <div class="tk-err hidden" id="tk-new-err"></div>
-                <div class="tk-actions"><button type="button" class="btn-outline" id="tk-new-cancel">Cancel</button><button type="button" class="btn-primary" id="tk-new-send">Send</button></div>
+                <div class="tk-actions"><button type="button" class="btn-outline" id="tk-new-cancel">Cancel</button></div>
             </div>
 
             <div class="support-card hidden" id="tk-thread">
-                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
-                    <div style="min-width:0;"><h2 id="tk-th-title" style="margin:0 0 4px;word-break:break-word;"></h2><small id="tk-th-sub" style="color:var(--muted);"></small></div>
+                <div class="tk-th-head">
+                    <button type="button" class="tk-back" id="tk-th-back" aria-label="Back">&#8249;</button>
+                    <div style="min-width:0;flex:1;"><h2 id="tk-th-title" style="margin:0 0 3px;font-size:16px;word-break:break-word;"></h2><small id="tk-th-sub" style="color:var(--muted);"></small></div>
                     <span class="tk-pill" id="tk-th-pill"></span>
                 </div>
                 <div class="tk-thread" id="tk-th-body"></div>
@@ -5558,8 +5630,7 @@
                     <div class="tk-err hidden" id="tk-reply-err"></div>
                 </div>
                 <p class="support-note hidden" id="tk-th-closed">This ticket is closed. Open a new ticket if you still need help.</p>
-                <div class="tk-actions">
-                    <button type="button" class="btn-outline" id="tk-th-back">Back</button>
+                <div class="tk-actions tk-th-actions">
                     <button type="button" class="btn-outline" id="tk-th-close">Close ticket</button>
                 </div>
             </div>
@@ -5569,11 +5640,7 @@
                 <h2>Need help?</h2>
                 <p>If you have a transaction issue, account problem, or general query, contact DeenWallet Transfer administration.</p>
 
-                <a class="support-channel" href="https://wa.me/23280613600" target="_blank" rel="noopener noreferrer">
-                    <span class="support-channel-icon">&#128222;</span>
-                    <span class="support-channel-copy"><strong>WhatsApp Support</strong><small data-support-wa-text>+232 806 13600</small></span>
-                    <span class="support-channel-arrow">&#8250;</span>
-                </a>
+
 
                 <a class="support-channel" href="mailto:support@deenwallapp.com">
                     <span class="support-channel-icon">&#9993;</span>
@@ -5606,7 +5673,7 @@
 
             <div class="support-hours-card">
                 <div class="support-hours-icon" aria-hidden="true"><i class="ic ic-clock" aria-hidden="true"></i></div>
-                <div><strong>Support contact</strong><p>Choose WhatsApp for a direct conversation, email for written support, or message us here in the app.</p></div>
+                <div><strong>Support contact</strong><p>Send us an email, or message us here in the app and we reply in the app.</p></div>
             </div>
         </div>
     </div>
@@ -5743,8 +5810,7 @@
             Your account has been locked due to multiple failed PIN attempts.
             Please contact support to unlock your account.
         </p>
-        <button class="modal-btn" id="locked-whatsapp-btn" style="background:#25D366;">&#128222; Contact Support on
-            WhatsApp</button>
+        <button class="modal-btn" id="locked-whatsapp-btn">&#9993; Contact Support by Email</button>
         <button class="btn-outline" id="locked-check-btn" style="margin-top:10px;width:100%;">↻ Check account status</button>
         <button class="btn-secondary" id="locked-logout-btn" style="margin-top:8px;width:100%;">Log out</button>
     </div>
@@ -6584,7 +6650,7 @@
                 $('wtx-icon').className = w.cls;
                 $('wtx-title').textContent = w.title;
                 $('wtx-amount').textContent = t.sign + numText(e.amountMinor) + ' SLE';
-                const ref = e.reference || e.id || '';
+                const ref = e.txId || '';
                 $('wtx-ref').textContent = ref ? 'Transaction ID: ' + ref : '';
                 const rows = [];
                 rows.push(['Type', w.type]);
@@ -7006,6 +7072,8 @@
                 const rm = $('wl-remit'); if (rm) hide(rm);
                 const ca = $('wl-cash'); if (ca) hide(ca);
                 const cd = $('wl-cashdw'); if (cd) hide(cd);
+                const cdm = $('wl-cdm'); if (cdm) hide(cdm);
+                const cda = $('wl-cda'); if (cda) hide(cda);
                 abStop();
             }
             // Airtime is not built yet: the tile opens a "Coming soon" notice instead of a payment form.
@@ -7131,15 +7199,19 @@
                 cashPaint();
             }
             async function openCashDw() {
-                hide($('wl-cash'));
+                hide($('wl-cash')); hide($('wl-cdm'));
                 $('wl-cd-input').value = '';
                 cashReqId = cashNewId();
                 show($('wl-cashdw'));
                 await cashLoad();
             }
-            $('wl-cash-dw').addEventListener('click', () => { openCashDw(); });
+            // DeenWallet Cash Out: first choose the way: the cash code (old) or the agent code (new).
+            $('wl-cash-dw').addEventListener('click', () => { hide($('wl-cash')); show($('wl-cdm')); });
+            $('wl-cdm-back').addEventListener('click', () => { hide($('wl-cdm')); show($('wl-cash')); });
+            $('wl-cdm-code').addEventListener('click', () => { openCashDw(); });
+            $('wl-cdm-agent').addEventListener('click', () => { openCda(); });
             $('wl-cd-input').addEventListener('input', cashRefresh);
-            $('wl-cd-back').addEventListener('click', () => { hide($('wl-cashdw')); show($('wl-cash')); load(true); });
+            $('wl-cd-back').addEventListener('click', () => { cashPollStop(); hide($('wl-cashdw')); show($('wl-cdm')); load(true); });
             $('wl-cd-go').addEventListener('click', () => {
                 const amt = cashAmountMinor();
                 if (!cashCfg || amt === null || cashBusy) return;
@@ -7173,6 +7245,85 @@
                 await cashLoad();
                 load(true);
             });
+
+            // ---- Cash out with an agent code: code + amount, then the agent's name and the charges, then the PIN
+            let cdaQ = null, cdaReqId = '', cdaBusy = false;
+            const CDA_STEPS = ['wl-cda-form', 'wl-cda-review', 'wl-cda-done'];
+            function cdaStep(id) { CDA_STEPS.forEach((x) => hide($(x))); show($(id)); }
+            function cdaErr(id, msg) { const e = $(id); if (!msg) { hide(e); return; } e.textContent = msg; show(e); }
+            function cdaAmountMinor() {
+                const raw = $('wl-cda-amt').value.trim();
+                if (!/^\d+(\.\d{1,2})?$/.test(raw)) return null;
+                const m = Math.round(Number(raw) * 100);
+                return m > 0 ? m : null;
+            }
+            function cdaCodeOk() { return /^[A-Za-z0-9]{6}$/.test($('wl-cda-code').value.trim()); }
+            function cdaRefresh() { $('wl-cda-next').disabled = !(cdaCodeOk() && cdaAmountMinor() !== null); cdaErr('wl-cda-error', ''); }
+            async function openCda() {
+                hide($('wl-cdm'));
+                $('wl-cda-code').value = ''; $('wl-cda-amt').value = ''; $('wl-cda-limits').textContent = '';
+                cdaQ = null; cdaReqId = cashNewId();
+                cdaStep('wl-cda-form'); show($('wl-cda')); cdaRefresh();
+                try {
+                    const c = await apiRequest('/api/my-wallet/cashout');
+                    $('wl-cda-limits').textContent = 'Your balance: ' + money(c.balanceMinor) + '. You can cash out from ' + money(c.minMinor) + ' to ' + money(c.maxMinor) + ' at a time.'
+                        + (Number(c.feePercent) > 0 ? ' Fee: ' + Number(c.feePercent) + '%.' : ' There is no fee.');
+                    if (!c.enabled) cdaErr('wl-cda-error', 'Cash out is not available right now. Please try again later.');
+                } catch (e) { authFail(e); }
+            }
+            $('wl-cda-code').addEventListener('input', () => { const i = $('wl-cda-code'); i.value = i.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); cdaRefresh(); });
+            $('wl-cda-amt').addEventListener('input', cdaRefresh);
+            $('wl-cda-back').addEventListener('click', () => { hide($('wl-cda')); show($('wl-cdm')); });
+            $('wl-cda-edit').addEventListener('click', () => { cdaStep('wl-cda-form'); cdaRefresh(); });
+            $('wl-cda-next').addEventListener('click', async () => {
+                const amt = cdaAmountMinor();
+                if (!cdaCodeOk() || amt === null || cdaBusy) return;
+                cdaBusy = true; cdaErr('wl-cda-error', '');
+                const btn = $('wl-cda-next'); btn.disabled = true; btn.textContent = 'Checking...';
+                try {
+                    const q = await apiRequest('/api/my-wallet/cashout/agent/lookup?code=' + encodeURIComponent($('wl-cda-code').value.trim().toUpperCase()) + '&amount=' + (amt / 100).toFixed(2));
+                    cdaQ = q;
+                    $('wl-cda-r-name').textContent = q.agentName;
+                    $('wl-cda-r-shop').textContent = q.shopName || '-';
+                    $('wl-cda-r-code').textContent = q.agentCode;
+                    $('wl-cda-r-amount').textContent = money(q.amountMinor);
+                    $('wl-cda-r-fee').textContent = q.feeMinor > 0 ? money(q.feeMinor) : 'Free';
+                    $('wl-cda-r-total').textContent = money(q.totalMinor);
+                    cdaErr('wl-cda-rerror', '');
+                    $('wl-cda-pay').disabled = false;
+                    cdaStep('wl-cda-review');
+                } catch (e) {
+                    if (authFail(e)) return;
+                    cdaErr('wl-cda-error', (e && e.message) || 'Could not find this agent. Please try again.');
+                } finally { cdaBusy = false; btn.textContent = 'Find agent'; btn.disabled = !(cdaCodeOk() && cdaAmountMinor() !== null); }
+            });
+            $('wl-cda-pay').addEventListener('click', () => {
+                if (!cdaQ || cdaBusy) return;
+                const q = cdaQ;
+                showPinModal('Pay ' + money(q.totalMinor) + ' from your balance to get ' + money(q.amountMinor) + ' in cash from ' + q.agentName + '. Enter your PIN to confirm.', async () => {
+                    if (cdaBusy) return;
+                    cdaBusy = true; cdaErr('wl-cda-rerror', '');
+                    const btn = $('wl-cda-pay'); btn.disabled = true;
+                    try {
+                        const r = await apiRequest('/api/my-wallet/cashout/agent/pay', { method: 'POST', body: { code: q.agentCode, amount: q.amountMinor / 100, requestId: cdaReqId } });
+                        cdaReqId = cashNewId();
+                        $('wl-cda-d-name').textContent = r.agentName;
+                        $('wl-cda-d-shop').textContent = r.shopName || '-';
+                        $('wl-cda-d-amount').textContent = money(r.amountMinor);
+                        $('wl-cda-d-fee').textContent = r.feeMinor > 0 ? money(r.feeMinor) : 'Free';
+                        $('wl-cda-d-total').textContent = money(r.totalMinor);
+                        $('wl-cda-d-id').textContent = r.transactionId;
+                        cdaQ = null;
+                        cdaStep('wl-cda-done');
+                        load(true);
+                    } catch (e) {
+                        if (authFail(e)) return;
+                        cdaErr('wl-cda-rerror', (e && e.message) || 'The cash out could not be completed. Please try again.');
+                        btn.disabled = false;
+                    } finally { cdaBusy = false; }
+                });
+            });
+            $('wl-cda-done-ok').addEventListener('click', () => leavePay());
 
             // ---- Receive from abroad: the customer's permanent link and the money that came through it
             const AB_COUNTRY = { BEN: 'Benin', BFA: 'Burkina Faso', CMR: 'Cameroon', CIV: "Cote d'Ivoire", COD: 'DR Congo', COG: 'Congo', ETH: 'Ethiopia', GAB: 'Gabon', GHA: 'Ghana', KEN: 'Kenya', LSO: 'Lesotho', MDG: 'Madagascar', MLI: 'Mali', MWI: 'Malawi', MOZ: 'Mozambique', NGA: 'Nigeria', RWA: 'Rwanda', SEN: 'Senegal', SLE: 'Sierra Leone', TZA: 'Tanzania', TGO: 'Togo', UGA: 'Uganda', ZMB: 'Zambia' };
@@ -7715,9 +7866,7 @@
             lockedWhatsappBtn.addEventListener('click', function (e) {
                 e.stopPropagation();
                 e.preventDefault();
-                const number = (typeof getSupportWhatsApp === 'function' ? getSupportWhatsApp() : '+23280613600');
-                const cleanNumber = number.replace(/[^0-9+]/g, '');
-                window.open('https://wa.me/' + cleanNumber, '_blank');
+                window.location.href = 'mailto:support@deenwallapp.com';
             });
         }
 
@@ -9326,7 +9475,7 @@
         (function () {
             const $ = (id) => document.getElementById(id);
             const LABEL = { OPEN: 'Waiting for support', ANSWERED: 'Support replied', CLOSED: 'Closed' };
-            const st = { id: null, timer: null, busy: false, closed: false, has: false, newPics: [], files: new Map(), composer: null, rows: [], tab: 'OPEN' };
+            const st = { id: null, timer: null, busy: false, closed: false, has: false, cat: 'GENERAL', files: new Map(), composer: null, newComposer: null, rows: [], tab: 'OPEN' };
             const EMPTY = { OPEN: 'No open tickets.', ANSWERED: 'No answered tickets yet.', CLOSED: 'No closed tickets.' };
             function authBad(e) {
                 if (e && (e.status === 401 || e.status === 403) && typeof showAuthRequiredModal === 'function') { showAuthRequiredModal(e.message || 'Session expired. Please log in again.'); return true; }
@@ -9348,6 +9497,7 @@
                 $('tk-center').classList.toggle('hidden', m !== 'center');
                 $('tk-new').classList.toggle('hidden', m !== 'new');
                 $('tk-thread').classList.toggle('hidden', m !== 'thread');
+                $('screen-support').classList.toggle('tk-chat', m === 'thread');
                 if (m !== 'thread') { clearInterval(st.timer); st.timer = null; st.id = null; if (st.composer) st.composer.cancel(); }
             }
             function showErr(id, msg) { const el = $(id); el.textContent = msg || ''; el.classList.toggle('hidden', !msg); }
@@ -9381,31 +9531,7 @@
                     img.src = url;
                 });
             }
-            function renderPics(boxId, list) {
-                const box = $(boxId); if (!box) return; box.textContent = '';
-                list.forEach((p, i) => {
-                    const t = document.createElement('div'); t.className = 'tk-thumb';
-                    const im = document.createElement('img'); im.src = p.data; im.alt = '';
-                    const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Remove photo'); x.textContent = '\u00D7';
-                    x.addEventListener('click', () => { list.splice(i, 1); renderPics(boxId, list); });
-                    t.appendChild(im); t.appendChild(x); box.appendChild(t);
-                });
-                if (list.length < 3) {
-                    const b = document.createElement('button'); b.type = 'button'; b.className = 'tk-add';
-                    b.textContent = list.length ? '+ Add another photo' : '+ Add photo';
-                    b.addEventListener('click', () => {
-                        const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*'; input.style.display = 'none';
-                        input.addEventListener('change', async () => {
-                            const f = input.files && input.files[0]; input.remove(); if (!f) return;
-                            try { const data = await shrink(f); list.push({ name: (f.name || 'photo').replace(/\.[^.]*$/, '') + '.jpg', data }); renderPics(boxId, list); }
-                            catch (e) { showToast((e && e.message) || 'Could not add that photo.'); }
-                        });
-                        document.body.appendChild(input); input.click();
-                    });
-                    box.appendChild(b);
-                }
-            }
-            function filesOf(list) { return list.map((p) => ({ name: p.name, data: p.data })); }
+
             function viewPhoto(url) {
                 const v = document.createElement('div'); v.className = 'tk-viewer';
                 const im = document.createElement('img'); im.src = url; im.alt = 'Photo'; v.appendChild(im);
@@ -9473,6 +9599,27 @@
                     paintList();
                 } catch (e) { if (!authBad(e)) showToast(e.message || 'Could not load your tickets.'); }
             }
+            // Delete a message: for me (only I stop seeing it) or for everyone (both sides see "This message was deleted").
+            function msgMenu(m) {
+                const old = document.querySelector('.tk-sheet-ov'); if (old) old.remove();
+                const ov = document.createElement('div'); ov.className = 'tk-sheet-ov';
+                const sh = document.createElement('div'); sh.className = 'tk-sheet';
+                const close = () => ov.remove();
+                const mk = (txt, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tk-sheet-btn ' + (cls || ''); b.textContent = txt; b.addEventListener('click', fn); sh.appendChild(b); };
+                const del = async (scope) => {
+                    close();
+                    try {
+                        const t = await apiRequest('/api/tickets/' + encodeURIComponent(st.id) + '/messages/' + encodeURIComponent(m.id) + '?scope=' + scope, { method: 'DELETE' });
+                        paintThread(t);
+                    } catch (e) { if (!authBad(e)) showToast(e.message || 'Could not delete the message.'); }
+                };
+                mk('Delete for me', '', () => del('me'));
+                if (m.canDeleteAll) mk('Delete for everyone', 'danger', () => del('all'));
+                mk('Cancel', 'cancel', close);
+                ov.appendChild(sh);
+                ov.addEventListener('click', (ev) => { if (ev.target === ov) close(); });
+                document.body.appendChild(ov);
+            }
             function paintThread(t) {
                 $('tk-th-title').textContent = t.subject;
                 $('tk-th-sub').textContent = t.code + (t.reference ? ' \u00B7 ' + t.reference : '');
@@ -9481,6 +9628,11 @@
                 box.textContent = '';
                 (t.messages || []).forEach((m) => {
                     const d = document.createElement('div'); d.className = 'tk-msg ' + (m.from === 'ADMIN' ? 'admin' : 'user');
+                    if (m.deleted) {
+                        d.classList.add('deleted'); d.appendChild(document.createTextNode('\u{1F6AB} This message was deleted'));
+                        const sd = document.createElement('small'); sd.textContent = (m.from === 'ADMIN' ? 'DeenWallet Transfer support' : 'You') + ' \u00B7 ' + when(m.at);
+                        d.appendChild(sd); box.appendChild(d); return;
+                    }
                     if (m.body) d.appendChild(document.createTextNode(m.body));
                     (m.files || []).forEach((f) => {
                         if (window.DWVoice && DWVoice.isVoice(f)) { d.appendChild(DWVoice.player(f, loadVoice)); return; }
@@ -9488,7 +9640,13 @@
                         d.appendChild(im); loadPhoto(im, f.id);
                     });
                     const sm = document.createElement('small'); sm.textContent = (m.from === 'ADMIN' ? 'DeenWallet Transfer support' : 'You') + ' \u00B7 ' + when(m.at);
-                    d.appendChild(sm); box.appendChild(d);
+                    d.appendChild(sm);
+                    d.classList.add('has-menu');
+                    const mb = document.createElement('button'); mb.type = 'button'; mb.className = 'tk-more'; mb.setAttribute('aria-label', 'Message options'); mb.innerHTML = '&#8942;';
+                    mb.addEventListener('click', () => msgMenu(m));
+                    d.addEventListener('contextmenu', (ev) => { ev.preventDefault(); msgMenu(m); });
+                    d.appendChild(mb);
+                    box.appendChild(d);
                 });
                 if (atEnd || !st.painted) box.scrollTop = box.scrollHeight;
                 st.painted = true;
@@ -9539,22 +9697,35 @@
                 st.tab = b.getAttribute('data-tk-tab'); paintList();
             });
             $('tk-create').addEventListener('click', () => {
-                $('tk-subject').value = ''; $('tk-ref').value = ''; $('tk-msg').value = ''; $('tk-cat').value = 'GENERAL'; showErr('tk-new-err', '');
-                st.newPics = []; renderPics('tk-new-pics', st.newPics);
+                $('tk-subject').value = ''; $('tk-ref').value = ''; showErr('tk-new-err', '');
+                pickCat('GENERAL');
+                if (!st.newComposer && window.DWVoice) {
+                    // The same WhatsApp-style box as inside a ticket: the first message can be text, photos or a voice note.
+                    st.newComposer = DWVoice.composer($('tk-new-composer'), {
+                        theme: 'dark', placeholder: 'Describe the problem', shrink,
+                        onError: (m) => showErr('tk-new-err', m),
+                        onSend: async (payload) => {
+                            const subject = $('tk-subject').value.trim();
+                            if (subject.length < 3) { $('tk-subject').focus(); throw new Error('Please write a short subject first (at least 3 letters).'); }
+                            st.busy = true;
+                            try {
+                                const r = await apiRequest('/api/tickets', { method: 'POST', body: { subject, category: st.cat, reference: $('tk-ref').value, message: payload.message, files: payload.files } });
+                                showToast('Your ticket ' + r.code + ' was sent.');
+                                st.busy = false; await openThread(r.id);
+                            } catch (e) { if (authBad(e)) return; throw new Error(e.message || 'Could not send your ticket. Please try again.'); }
+                            finally { st.busy = false; }
+                        }
+                    });
+                }
+                if (st.newComposer) st.newComposer.clear();
                 mode('new');
             });
-            $('tk-new-cancel').addEventListener('click', () => { mode('center'); loadList(); });
-            $('tk-new-send').addEventListener('click', async () => {
-                if (st.busy) return;
-                st.busy = true; const b = $('tk-new-send'); const label = b.textContent; b.disabled = true; b.textContent = 'Sending...';
-                showErr('tk-new-err', '');
-                try {
-                    const r = await apiRequest('/api/tickets', { method: 'POST', body: { subject: $('tk-subject').value, category: $('tk-cat').value, reference: $('tk-ref').value, message: $('tk-msg').value, files: filesOf(st.newPics) } });
-                    showToast('Your ticket ' + r.code + ' was sent.');
-                    st.busy = false; await openThread(r.id);
-                } catch (e) { if (!authBad(e)) showErr('tk-new-err', e.message || 'Could not send your ticket. Please try again.'); }
-                finally { st.busy = false; b.disabled = false; b.textContent = label; }
-            });
+            function pickCat(c) {
+                st.cat = c;
+                document.querySelectorAll('#tk-cats [data-tk-cat]').forEach((b) => b.classList.toggle('on', b.getAttribute('data-tk-cat') === c));
+            }
+            $('tk-cats').addEventListener('click', (e) => { const b = e.target.closest('[data-tk-cat]'); if (b) pickCat(b.getAttribute('data-tk-cat')); });
+            $('tk-new-cancel').addEventListener('click', () => { if (st.newComposer) st.newComposer.cancel(); mode('center'); loadList(); });
             $('tk-th-back').addEventListener('click', () => { mode('center'); loadList(); });
 
             $('tk-th-close').addEventListener('click', async () => {
@@ -14825,6 +14996,13 @@
                 return true;
             }
             if (document.getElementById('screen-wallet-pay').classList.contains('active')) {
+                // Cash out with an agent code: review -> form -> choices -> cash out list, like its own buttons.
+                const sh = (id) => { const x = document.getElementById(id); return !!x && !x.classList.contains('hidden'); };
+                if (sh('wl-cda')) {
+                    document.getElementById(sh('wl-cda-review') ? 'wl-cda-edit' : sh('wl-cda-done') ? 'wl-cda-done-ok' : 'wl-cda-back').click();
+                    return true;
+                }
+                if (sh('wl-cdm')) { document.getElementById('wl-cdm-back').click(); return true; }
                 // Cash out by DeenWallet agent steps back to the cash out choices first, like its own Back button.
                 const cd = document.getElementById('wl-cashdw');
                 if (cd && !cd.classList.contains('hidden')) { document.getElementById('wl-cd-back').click(); return true; }
@@ -14852,6 +15030,7 @@
             // 4b. Support: step back inside Message Support (ticket -> your tickets -> support) before leaving it.
             if (screenSupport.classList.contains('active')) {
                 const sv = (id) => { const x = document.getElementById(id); return !!x && !x.classList.contains('hidden'); };
+                const tkSheet = document.querySelector('.tk-sheet-ov'); if (tkSheet) { tkSheet.remove(); return true; }
                 if (sv('tk-thread')) { document.getElementById('tk-th-back').click(); return true; }
                 if (sv('tk-new')) { document.getElementById('tk-new-cancel').click(); return true; }
                 if (sv('tk-center')) { document.getElementById('tk-center-back').click(); return true; }

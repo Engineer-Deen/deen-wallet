@@ -70,11 +70,12 @@ public class SupportTicketService {
         String subj = clean(subject, 120);
         String body = clean(message, 2000);
         if (subj.length() < 3) throw new IllegalArgumentException("Please write a short subject (at least 3 letters).");
-        if (body.length() < 3) throw new IllegalArgumentException("Please write your message.");
+
         String cat = category == null ? "GENERAL" : category.trim().toUpperCase();
         if (!CATEGORIES.contains(cat)) cat = "GENERAL";
         String ref = clean(reference, 60);
         final List<Stored> pics = decodeFiles(files);
+        if (body.length() < 3 && pics.isEmpty()) throw new IllegalArgumentException("Please describe the problem: write a message, add a photo or record a voice note.");
         Integer open = jdbc.queryForObject("SELECT COUNT(*) FROM support_tickets WHERE user_id = ? AND status <> 'CLOSED'", Integer.class, userId);
         if (open != null && open >= MAX_OPEN_PER_USER) {
             throw new IllegalArgumentException("You already have " + MAX_OPEN_PER_USER + " open tickets. Please wait for a reply or close one first.");
@@ -101,7 +102,7 @@ public class SupportTicketService {
     public Map<String, Object> listForUser(UUID userId) {
         List<Map<String, Object>> rows = jdbc.query(
                 "SELECT t.id, t.code, t.subject, t.category, t.status, t.user_unread, t.updated_at, "
-                        + "(SELECT COALESCE(NULLIF(m.body, ''), (SELECT CASE WHEN f.content_type LIKE 'audio/%' THEN '[voice]' ELSE '[photo]' END FROM support_ticket_files f WHERE f.message_id = m.id ORDER BY f.created_at LIMIT 1), '') "
+                        + "(SELECT COALESCE(NULLIF(CASE WHEN m.deleted_at IS NOT NULL THEN '[deleted]' ELSE m.body END, ''), (SELECT CASE WHEN f.content_type LIKE 'audio/%' THEN '[voice]' ELSE '[photo]' END FROM support_ticket_files f WHERE f.message_id = m.id ORDER BY f.created_at LIMIT 1), '') "
                         + "FROM support_ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_body "
                         + "FROM support_tickets t WHERE t.user_id = ? ORDER BY t.updated_at DESC LIMIT 50",
                 (rs, i) -> {
@@ -133,18 +134,18 @@ public class SupportTicketService {
 
     /** One attached photo or voice note of the customer's own ticket, as base64. */
     public Map<String, Object> fileForUser(UUID userId, UUID fileId) {
-        return loadFile("SELECT f.name, f.content_type, f.data FROM support_ticket_files f JOIN support_tickets t ON t.id = f.ticket_id WHERE f.id = ? AND t.user_id = ?", fileId, userId);
+        return loadFile("SELECT f.name, f.content_type, f.data FROM support_ticket_files f JOIN support_tickets t ON t.id = f.ticket_id WHERE f.id = ? AND t.user_id = ? AND NOT EXISTS (SELECT 1 FROM support_ticket_messages dm WHERE dm.id = f.message_id AND dm.deleted_at IS NOT NULL)", fileId, userId);
     }
 
     public Map<String, Object> fileForAdmin(UUID fileId) {
-        return loadFile("SELECT f.name, f.content_type, f.data FROM support_ticket_files f WHERE f.id = ?", fileId);
+        return loadFile("SELECT f.name, f.content_type, f.data FROM support_ticket_files f WHERE f.id = ? AND NOT EXISTS (SELECT 1 FROM support_ticket_messages dm WHERE dm.id = f.message_id AND dm.deleted_at IS NOT NULL)", fileId);
     }
 
     public Map<String, Object> detailForUser(UUID userId, UUID id) {
         Map<String, Object> t = ownTicket(userId, id);
         jdbc.update("UPDATE support_tickets SET user_unread = FALSE WHERE id = ? AND user_unread", id);
         t.put("unread", false);
-        t.put("messages", messages(id));
+        t.put("messages", messages(id, userId, "USER", false));
         return t;
     }
 
@@ -199,7 +200,7 @@ public class SupportTicketService {
         listArgs.add(p * PAGE);
         List<Map<String, Object>> rows = jdbc.query(
                 "SELECT t.id, t.code, t.subject, t.category, t.status, t.admin_unread, t.updated_at, u.full_name, "
-                        + "(SELECT COALESCE(NULLIF(m.body, ''), (SELECT CASE WHEN f.content_type LIKE 'audio/%' THEN '[voice]' ELSE '[photo]' END FROM support_ticket_files f WHERE f.message_id = m.id ORDER BY f.created_at LIMIT 1), '') "
+                        + "(SELECT COALESCE(NULLIF(CASE WHEN m.deleted_at IS NOT NULL THEN '[deleted]' ELSE m.body END, ''), (SELECT CASE WHEN f.content_type LIKE 'audio/%' THEN '[voice]' ELSE '[photo]' END FROM support_ticket_files f WHERE f.message_id = m.id ORDER BY f.created_at LIMIT 1), '') "
                         + "FROM support_ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_body "
                         + "FROM support_tickets t JOIN users u ON u.id = t.user_id" + where
                         + " ORDER BY t.admin_unread DESC, t.updated_at DESC LIMIT ? OFFSET ?",
@@ -226,6 +227,10 @@ public class SupportTicketService {
     }
 
     public Map<String, Object> adminDetail(UUID id) {
+        return adminDetail(id, null);
+    }
+
+    public Map<String, Object> adminDetail(UUID id, User viewer) {
         Map<String, Object> t = jdbc.query(
                 "SELECT t.id, t.code, t.subject, t.category, t.reference, t.status, t.created_at, t.updated_at, u.id AS uid, u.full_name, u.email, u.phone, u.account_number "
                         + "FROM support_tickets t JOIN users u ON u.id = t.user_id WHERE t.id = ?",
@@ -249,7 +254,7 @@ public class SupportTicketService {
                 }, id);
         if (t == null) throw new IllegalArgumentException("This ticket was not found.");
         jdbc.update("UPDATE support_tickets SET admin_unread = FALSE WHERE id = ? AND admin_unread", id);
-        t.put("messages", messages(id));
+        t.put("messages", messages(id, viewer == null ? null : viewer.getId(), "ADMIN", viewer != null && "SUPER_ADMIN".equals(viewer.getRole())));
         return t;
     }
 
@@ -265,7 +270,7 @@ public class SupportTicketService {
         });
         tellCustomer((UUID) t.get("customerId"), "Support replied to " + t.get("code"), body.isEmpty() ? (hasVoice(pics) ? "Support sent you a voice note." : "Support sent you a photo.") : snippet(body, 140));
         audit.record(admin, "SUPPORT", "TICKET_REPLY", "Replied to support ticket " + t.get("code"), id, String.valueOf(t.get("customer")), null, null);
-        return adminDetail(id);
+        return adminDetail(id, admin);
     }
 
     /** status: CLOSED or OPEN (reopen). */
@@ -281,7 +286,48 @@ public class SupportTicketService {
         }
         audit.record(admin, "SUPPORT", close ? "TICKET_CLOSED" : "TICKET_REOPENED", (close ? "Closed" : "Reopened") + " support ticket " + t.get("code"),
                 id, String.valueOf(t.get("customer")), null, null);
-        return adminDetail(id);
+        return adminDetail(id, admin);
+    }
+
+    /** The customer deletes one of the messages of their own ticket: for themselves only, or for everyone (own messages only). */
+    public Map<String, Object> userDeleteMessage(UUID userId, UUID ticketId, UUID messageId, boolean everyone) {
+        ownTicket(userId, ticketId);
+        deleteMessage(ticketId, messageId, "USER", userId, everyone, false);
+        return detailForUser(userId, ticketId);
+    }
+
+    /** An admin deletes a message: for themselves only, or for everyone (own replies; the Super Admin can remove any support reply). */
+    public Map<String, Object> adminDeleteMessage(User admin, UUID ticketId, UUID messageId, boolean everyone) {
+        adminDetail(ticketId);
+        deleteMessage(ticketId, messageId, "ADMIN", admin.getId(), everyone, "SUPER_ADMIN".equals(admin.getRole()));
+        return adminDetail(ticketId, admin);
+    }
+
+    private void deleteMessage(UUID ticketId, UUID messageId, String role, UUID viewerId, boolean everyone, boolean superAdmin) {
+        List<Map<String, Object>> rows = jdbc.query("SELECT sender_role, sender_id, deleted_at FROM support_ticket_messages WHERE id = ? AND ticket_id = ?",
+                (rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("role", rs.getString("sender_role"));
+                    m.put("sender", rs.getObject("sender_id", UUID.class));
+                    m.put("deleted", rs.getTimestamp("deleted_at") != null);
+                    return m;
+                }, messageId, ticketId);
+        if (rows.isEmpty()) throw new IllegalArgumentException("This message was not found.");
+        Map<String, Object> m = rows.get(0);
+        if (Boolean.TRUE.equals(m.get("deleted"))) return;
+        if (everyone) {
+            if (!canDeleteForAll(role, viewerId, superAdmin, String.valueOf(m.get("role")), (UUID) m.get("sender")))
+                throw new IllegalArgumentException("You can delete for everyone only the messages you sent.");
+            jdbc.update("UPDATE support_ticket_messages SET deleted_at = now(), deleted_by = ? WHERE id = ? AND deleted_at IS NULL", viewerId, messageId);
+        } else {
+            jdbc.update("INSERT INTO support_message_hides (message_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING", messageId, viewerId);
+        }
+    }
+
+    private static boolean canDeleteForAll(String viewerRole, UUID viewerId, boolean superAdmin, String senderRole, UUID senderId) {
+        if (!viewerRole.equals(senderRole)) return false;
+        if ("USER".equals(viewerRole)) return viewerId != null && viewerId.equals(senderId);
+        return superAdmin || (viewerId != null && viewerId.equals(senderId));
     }
 
     // ------------------------------------------------------------------ helpers
@@ -305,7 +351,7 @@ public class SupportTicketService {
         return t;
     }
 
-    private List<Map<String, Object>> messages(UUID ticketId) {
+    private List<Map<String, Object>> messages(UUID ticketId, UUID viewerId, String viewerRole, boolean superAdmin) {
         Map<UUID, List<Map<String, Object>>> pics = new HashMap<>();
         jdbc.query("SELECT id, message_id, name, content_type, size_bytes, duration_ms FROM support_ticket_files WHERE ticket_id = ? ORDER BY created_at, name",
                 (RowCallbackHandler) rs -> {
@@ -318,16 +364,21 @@ public class SupportTicketService {
                     if (!rs.wasNull()) f.put("durationMs", ms);
                     pics.computeIfAbsent(rs.getObject("message_id", UUID.class), k -> new ArrayList<>()).add(f);
                 }, ticketId);
-        return jdbc.query("SELECT id, sender_role, body, created_at FROM support_ticket_messages WHERE ticket_id = ? ORDER BY created_at, id",
+        final UUID viewer = viewerId == null ? new UUID(0L, 0L) : viewerId;
+        return jdbc.query("SELECT id, sender_role, sender_id, body, created_at, deleted_at FROM support_ticket_messages WHERE ticket_id = ? "
+                        + "AND NOT EXISTS (SELECT 1 FROM support_message_hides h WHERE h.message_id = support_ticket_messages.id AND h.user_id = ?) ORDER BY created_at, id",
                 (rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
+                    boolean deleted = rs.getTimestamp("deleted_at") != null;
                     m.put("id", rs.getObject("id", UUID.class));
                     m.put("from", rs.getString("sender_role"));
-                    m.put("body", rs.getString("body"));
+                    m.put("body", deleted ? "" : rs.getString("body"));
                     m.put("at", ts(rs.getTimestamp("created_at")));
-                    m.put("files", pics.getOrDefault(rs.getObject("id", UUID.class), List.of()));
+                    m.put("files", deleted ? List.of() : pics.getOrDefault(rs.getObject("id", UUID.class), List.of()));
+                    m.put("deleted", deleted);
+                    m.put("canDeleteAll", !deleted && canDeleteForAll(viewerRole, viewerId, superAdmin, rs.getString("sender_role"), rs.getObject("sender_id", UUID.class)));
                     return m;
-                }, ticketId);
+                }, ticketId, viewer);
     }
 
     private void addMessage(UUID ticketId, String role, UUID senderId, String body, List<Stored> pics) {
@@ -425,6 +476,7 @@ public class SupportTicketService {
     }
 
     private static String previewText(String body) {
+        if ("[deleted]".equals(body)) return "Message deleted";
         if ("[voice]".equals(body)) return "Voice note";
         String s = snippet("[photo]".equals(body) ? "" : body, 80);
         return s.isEmpty() ? "Photo" : s;

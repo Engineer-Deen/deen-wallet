@@ -75,7 +75,7 @@ public class UserWalletService {
     private long minSle;
 
     public record EntryView(UUID id, String kind, String status, String method, long amountMinor, long feeMinor,
-                            String reference, Instant createdAt, Instant completedAt, String note) { }
+                            String reference, Instant createdAt, Instant completedAt, String note, String txId) { }
 
     public record Summary(boolean enabled, long balanceMinor, boolean firstTopupDone, long minTopupMinor, long maxTopupMinor,
                           java.math.BigDecimal topupFeePercent, boolean kycVerified, List<EntryView> entries, boolean canSpend,
@@ -130,7 +130,28 @@ public class UserWalletService {
 
     private static EntryView view(WalletEntry e) {
         return new EntryView(e.getId(), e.getKind(), e.getStatus(), e.getMethod(), e.getAmountMinor(), e.getFeeMinor(),
-                e.getReference(), e.getCreatedAt(), e.getCompletedAt(), e.getNote());
+                e.getReference(), e.getCreatedAt(), e.getCompletedAt(), e.getNote(), cleanId(e));
+    }
+
+    private static final java.util.regex.Pattern ID_TAIL = java.util.regex.Pattern.compile("([0-9a-fA-F]{8})-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
+    private static final java.time.format.DateTimeFormatter ID_DAY = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd").withZone(java.time.ZoneOffset.UTC);
+
+    /**
+     * The clean transaction ID a customer sees for a wallet movement: WL-20261214-1A2B3C4D. The code part comes from the id inside the
+     * reference (so the sender and the receiver of one DeenWallet transfer see the same ID); the long random reference is never shown.
+     */
+    public static String cleanId(WalletEntry e) {
+        return cleanId(e.getReference(), e.getId(), e.getCreatedAt());
+    }
+
+    public static String cleanId(String reference, UUID id, Instant createdAt) {
+        String hex = null;
+        if (reference != null) {
+            java.util.regex.Matcher m = ID_TAIL.matcher(reference);
+            if (m.find()) hex = m.group(1);
+        }
+        if (hex == null) hex = id.toString().substring(0, 8);
+        return "WL-" + ID_DAY.format(createdAt == null ? Instant.now() : createdAt) + "-" + hex.toUpperCase(Locale.ROOT);
     }
 
     /** The provider's id for this top-up: the payment code for mobile money, the checkout page for card and bank. */

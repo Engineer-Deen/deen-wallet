@@ -1698,8 +1698,27 @@
         .mail-thread::-webkit-scrollbar { width: 6px; }
         .mail-thread::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
         .mail-thread::-webkit-scrollbar-thumb { background: #C5D0D6; border-radius: 6px; }
-        #tk-thread-body.mail-thread { max-height: 34dvh; }
+        /* A ticket opens as its own page: details on top, messages in the middle, reply box at the bottom. */
+        #tab-admin-messaging.tk-open { display: flex; flex-direction: column; overflow: hidden; }
+        #messaging-ticket-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+        .tkv-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .tkv-title { min-width: 0; font-size: 14px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .tkv-who { display: flex; align-items: center; gap: 12px; margin: 4px 0 6px; padding: 10px 12px; border-radius: 14px; background: #F3F6F8; border: 1px solid #E3E9EC; }
+        .tkv-av { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; }
+        .tkv-who-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+        .tkv-who-main strong { font-size: 14.5px; }
+        .tkv-who-main span { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+        #messaging-ticket-view #tk-thread-body.mail-thread { flex: 1; min-height: 0; max-height: none; }
+        #messaging-ticket-view #tk-reply-wrap { flex: 0 0 auto; }
         .mail-who { font-size: 12.5px; color: var(--muted); margin: -2px 0 6px; word-break: break-all; }
+        .mail-msg.deleted { opacity: .7; }
+        .mail-msg.deleted .mail-body { font-style: italic; color: var(--muted); }
+        .mail-more { margin-left: 6px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; }
+        .tk-sheet-ov { position: fixed; inset: 0; z-index: 99998; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+        .tk-sheet { width: min(100%, 480px); padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px)); border-radius: 20px 20px 0 0; background: var(--bg); display: flex; flex-direction: column; gap: 8px; }
+        .tk-sheet-btn { padding: 14px; border: 1px solid #DCE6EA; border-radius: 14px; background: #fff; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+        .tk-sheet-btn.danger { color: #C0392B; }
+        .tk-sheet-btn.cancel { background: transparent; color: var(--muted); }
         .tk-attach { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
         .tk-add { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--primary, #0B7285); background: transparent; color: var(--primary, #0B7285); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
         .tk-thumb { position: relative; width: 56px; height: 56px; border-radius: 10px; overflow: hidden; border: 1px solid #DCE6EA; }
@@ -3109,16 +3128,18 @@
                     <button type="button" class="btn-sm refresh hidden" id="tk-more" style="margin:10px 0 4px;width:100%;">Load more</button>
                 </div>
 
-                <div class="wallet-sheet-overlay" id="tk-thread-overlay" aria-hidden="true">
-                    <div class="wallet-sheet">
-                        <div class="wallet-sheet-head"><strong id="tk-thread-title">Ticket</strong><button type="button" class="wallet-sheet-close" id="tk-thread-close" aria-label="Close">&times;</button></div>
-                        <div id="tk-thread-who" class="mail-who"></div>
-                        <div id="tk-thread-body" class="mail-thread"></div>
-                        <div id="tk-reply-wrap"><div id="tk-composer"></div></div>
-                        <div class="wallet-note bad hidden" id="tk-reply-error"></div>
-                        <button type="button" class="btn-outline" id="tk-status-btn" style="margin-top:8px;width:100%;"></button>
-                    </div>
+            </div>
+
+            <div id="messaging-ticket-view" class="hidden">
+                <div class="tkv-top">
+                    <button type="button" class="messaging-back" id="tk-thread-back">&#8592; Tickets</button>
+                    <button type="button" class="btn-sm refresh" id="tk-status-btn"></button>
                 </div>
+                <div class="tkv-title" id="tk-thread-title">Ticket</div>
+                <div id="tk-thread-who" class="tkv-who"></div>
+                <div id="tk-thread-body" class="mail-thread"></div>
+                <div id="tk-reply-wrap"><div id="tk-composer"></div></div>
+                <div class="wallet-note bad hidden" id="tk-reply-error"></div>
             </div>
 
             <div id="messaging-email-view" class="hidden">
@@ -3385,41 +3406,8 @@
 
         <!-- SUPPORT -->
         <div class="scroll hidden" id="tab-support">
+            <!-- Support Settings (the lookup box was removed) -->
             <div class="admin-card">
-                <p class="admin-card-title">Support Lookup</p>
-                <p class="admin-card-sub">Find transactions by ID, email, or phone</p>
-                <div class="support-lookup">
-                    <input id="support-search" placeholder="Transaction ID (e.g., DW-20260905-A7B3C)" />
-                    <button class="btn-primary" id="support-lookup-btn">🔍 Look up</button>
-                </div>
-                <div id="support-result" class="support-result hidden">
-                    <div class="support-card">
-                        <div class="support-row"><span class="label">Transaction Code</span><span class="value"
-                                                                                                  id="support-txn-code">—</span></div>
-                        <div class="support-row"><span class="label">Status</span><span class="value"
-                                                                                        id="support-txn-status">—</span></div>
-                        <div class="support-row"><span class="label">Amount</span><span class="value"
-                                                                                        id="support-txn-amount">—</span></div>
-                        <div class="support-row"><span class="label">Total Charged</span><span class="value"
-                                                                                               id="support-txn-total">—</span></div>
-                        <div class="support-row"><span class="label">Source</span><span class="value"
-                                                                                        id="support-txn-source">—</span></div>
-                        <div class="support-row"><span class="label">Recipient</span><span class="value"
-                                                                                           id="support-txn-recipient">—</span></div>
-                        <div class="support-row"><span class="label">User</span><span class="value"
-                                                                                      id="support-txn-user">—</span></div>
-                        <div class="support-row" style="border-bottom:none;"><span class="label">Created</span><span
-                                class="value" id="support-txn-created">—</span></div>
-                        <div class="support-row" id="support-txn-link-row" style="display:none;"><span class="label">Payment link</span><span
-                                class="value" id="support-txn-link">—</span></div>
-                        <div class="support-row" id="support-txn-reason-row" style="display:none;border-bottom:none;"><span class="label">Failure Reason</span><span
-                                class="value" id="support-txn-reason">—</span></div>
-                    </div>
-                </div>
-                <div id="support-error" class="error-state hidden"></div>
-            </div>
-            <!-- WhatsApp Settings -->
-            <div class="admin-card" style="margin-top:14px;">
                 <p class="admin-card-title">Support Settings</p>
                 <p class="admin-card-sub">Configure the WhatsApp number for support</p>
                 <div class="whatsapp-input-row">
@@ -3455,7 +3443,7 @@
                 <p class="admin-card-title">Transaction History</p>
                 <p class="admin-card-sub">Read only. Look up a customer's payments and payouts to answer their questions. Search by transaction code, customer name, email, account number, phone number, account holder or a payment reference.</p>
                 <div class="fp-toolbar">
-                    <div class="search-bar"><input id="txh-q" placeholder="Code, customer, phone, account or reference" autocomplete="off" /></div>
+                    <div class="search-bar"><input id="txh-q" placeholder="Any transaction ID, customer, phone or account" autocomplete="off" /></div>
                     <button class="btn-sm refresh" id="txh-refresh">Refresh</button>
                 </div>
                 <div class="kc-chips" id="txh-status">
@@ -4548,6 +4536,8 @@
                     if (w.classList.contains('active')) w.classList.remove('active');
                     return true;
                 }
+                var tkSheet = document.querySelector('.tk-sheet-ov');
+                if (tkSheet) { tkSheet.remove(); return true; }
                 var sheets = document.querySelectorAll('.wallet-sheet-overlay.open');
                 if (sheets.length) {
                     var sh = sheets[sheets.length - 1];
@@ -5283,7 +5273,7 @@
             // Menu groups: one drawer item per group, and the group's sections are tabs inside each other.
             // [section, tab label, access key an admin can be denied (or null), super admin only]
             var MENU_GROUPS = [
-                { id: 'cust', tabs: [['users', 'Users', 'users', false], ['kyc', 'KYC', 'kyc', false], ['transactions', 'Transactions', 'transactions', false], ['support', 'Support lookup', null, false]] },
+                { id: 'cust', tabs: [['users', 'Users', 'users', false], ['kyc', 'KYC', 'kyc', false], ['transactions', 'Transactions', 'transactions', false], ['support', 'Support', null, false]] },
                 { id: 'sys', tabs: [['errors', 'Error logs', 'errors', false], ['metrics', 'Server metrics', null, true]] },
                 { id: 'pay', tabs: [['payment-links', 'Payment links', 'payment-links', false], ['crypto', 'Crypto orders', 'crypto', false], ['failed-payouts', 'Failed payouts', 'failed-payouts', false]] },
                 { id: 'intl', tabs: [['xborder', 'Send abroad', 'send-abroad', false], ['abroad', 'Receive abroad', 'abroad', false]] },
@@ -6834,7 +6824,7 @@
                         '<div class="fp-card-top"><span class="fp-code">' + escapeHtml(p.reference) + '</span><span class="fp-sub" style="margin:0;">' + escapeHtml(plkPayState(p.status)) + '</span></div>' +
                         '<div class="fp-card-top" style="margin-top:4px;"><span class="fp-amount">' + escapeHtml(fpMoney(p.totalMinor / 100)) + '</span><span class="fp-sub" style="margin:0;">' + escapeHtml(fpTime(p.createdAt)) + '</span></div>' +
                         '<div class="fp-sub">Payer: ' + escapeHtml(p.payerName || 'no name given') + ' · ' + escapeHtml((p.payerProvider || '') + ' ' + (p.payerPhone || '')) + '</div>' +
-                        (p.failureReason ? '<div class="fp-reason">' + escapeHtml(p.failureReason) + '</div>' : '') + '</div>';
+                        (p.failureReason ? '<div class="fp-reason">' + escapeHtml(dwHideUuid(p.failureReason)) + '</div>' : '') + '</div>';
                 });
                 h += '<div class="fp-sub" style="margin-top:8px;">To resend a failed payout or refund a payer, open Failed Payouts and search the payment reference.</div>';
                 h += '<div class="fp-actions">' + (l.status === 'ACTIVE' ? '<button class="btn-danger" id="plk-close-link" style="padding:11px;border-radius:12px;border:0;background:var(--error);color:#fff;font-weight:700;cursor:pointer;">Close this link</button>' : '') +
@@ -6872,7 +6862,7 @@
                 if (s === 'NEEDS_REVIEW') return { cls: '', label: 'Needs review' };
                 return { cls: '', label: s === 'PAYOUT_FAILED' ? 'Payout failed' : 'Failed' };
             }
-            function txhService(t) { return { MOBILE_MONEY: 'Mobile money', BANK_TRANSFER: 'Bank transfer', WAEC_RESULT_PIN: 'WAEC pin', WALLET_RECEIVE: 'Wallet' }[t] || t; }
+            function txhService(t) { return { MOBILE_MONEY: 'Mobile money', BANK_TRANSFER: 'Bank transfer', WAEC_RESULT_PIN: 'WAEC pin', WALLET_RECEIVE: 'Wallet', AGENT_ABROAD: 'Agent transfer abroad', WALLET_TOPUP: 'Wallet top-up', WALLET_TRANSFER_OUT: 'Wallet transfer sent', WALLET_TRANSFER_IN: 'Wallet transfer received', WALLET_SPEND: 'Paid from wallet', WALLET_REFUND: 'Wallet refund' }[t] || t; }
             function txhDest(t) {
                 if (t.type === 'BANK_TRANSFER') return [t.bankName, t.bankAccount].filter(Boolean).join(' ');
                 if (t.type === 'WALLET_RECEIVE') return 'DeenWallet Transfer wallet';
@@ -6909,6 +6899,19 @@
             function closeTxHistory() { document.getElementById('txh-modal-overlay').classList.remove('active'); }
             function openTxHistory(t) {
                 var info = txhStatusInfo(t.status);
+                if (t.simple) {
+                    var s = '<div class="fp-card-top"><h3 style="margin:0;font-size:17px;">Transaction</h3><span class="fp-status ' + info.cls + '">' + escapeHtml(info.label) + '</span></div>';
+                    s += '<div class="fp-code" style="margin-top:6px;">' + escapeHtml(t.code) + '</div>';
+                    s += '<div class="fp-section-title">' + (t.type === 'AGENT_ABROAD' ? 'Agent' : 'Customer') + '</div>' + fpRow('Name', t.customerName) + fpRow('Email', t.customerEmail) + fpRow('Phone', t.customerPhone) + fpRow('Account number', t.customerAccount);
+                    s += '<div class="fp-section-title">Details</div>';
+                    (t.details || []).forEach(function (r) { s += fpRow(r[0], /^(Started|Completed|Finished)$/.test(r[0]) ? fpTime(r[1]) : r[1]); });
+                    s += '<div class="fp-section-title">Amounts</div>' + fpRow('Amount', txhAmt(t, t.amount)) + fpRow('Fee', txhAmt(t, t.fee)) + fpRow('Total', txhAmt(t, t.total));
+                    s += '<div class="fp-sub" style="margin-top:8px;">Read only.</div><div class="fp-actions"><button class="btn-outline" id="txh-x">Close window</button></div>';
+                    document.getElementById('txh-modal').innerHTML = s;
+                    document.getElementById('txh-modal-overlay').classList.add('active');
+                    document.getElementById('txh-x').addEventListener('click', closeTxHistory);
+                    return;
+                }
                 var h = '<div class="fp-card-top"><h3 style="margin:0;font-size:17px;">Transaction</h3><span class="fp-status ' + info.cls + '">' + escapeHtml(info.label) + '</span></div>';
                 h += '<div class="fp-code" style="margin-top:6px;">' + escapeHtml(t.code) + '</div>';
                 h += '<div class="fp-section-title">Customer</div>' + fpRow('Name', t.customerName) + fpRow('Email', t.customerEmail) + fpRow('Phone', t.customerPhone) + fpRow('Account number', t.customerAccount);
@@ -6919,7 +6922,7 @@
                     (t.payoutFailedAt ? fpRow('Payout failed at', fpTime(t.payoutFailedAt)) : '') + (t.refundAttempts ? fpRow('Refund tries', String(t.refundAttempts)) : '');
                 h += '<div class="fp-section-title">Amounts</div>' + fpRow('Amount sent', txhAmt(t, t.amount)) + fpRow('Fee', txhAmt(t, t.fee)) + fpRow('Customer paid in total', txhAmt(t, t.total));
                 h += '<div class="fp-section-title">Dates</div>' + fpRow('Started', fpTime(t.createdAt)) + fpRow('Last update', fpTime(t.updatedAt)) + (t.archived ? fpRow('Record', 'Older record (archived)') : '');
-                if (t.failureReason) h += '<div class="fp-section-title">What went wrong</div><div class="fp-reason">' + escapeHtml(t.failureReason) + '</div>';
+                if (t.failureReason) h += '<div class="fp-section-title">What went wrong</div><div class="fp-reason">' + escapeHtml(dwHideUuid(t.failureReason)) + '</div>';
                 h += '<div class="fp-sub" style="margin-top:8px;">Read only. To resend a failed payout or refund a customer, ask an admin who has Failed Payouts.</div>';
                 h += '<div class="fp-actions"><button class="btn-outline" id="txh-x">Close window</button></div>';
                 document.getElementById('txh-modal').innerHTML = h;
@@ -6972,7 +6975,7 @@
                                 '<div class="fp-card-top" style="margin-top:6px;"><span class="fp-amount">' + escapeHtml(o.kind === 'WITHDRAWAL' ? (o.amount + ' ' + o.asset) : fpMoney(o.amountMinor / 100)) + '</span><span class="fp-sub" style="margin:0;">' + escapeHtml(o.kind === 'WITHDRAWAL' ? o.chain : (o.asset + ' · ' + o.chain)) + '</span></div>' +
                                 '<div class="fp-sub">Customer: ' + escapeHtml(o.ownerName || '—') + ' · ' + escapeHtml(o.ownerEmail || '') + '</div>' +
                                 '<div class="fp-sub">' + escapeHtml(cxoOp(o.operator)) + ' · ' + escapeHtml(fpTime(o.createdAt)) + '</div>' +
-                                (o.failureReason ? '<div class="fp-reason">' + escapeHtml(o.failureReason) + '</div>' : '');
+                                (o.failureReason ? '<div class="fp-reason">' + escapeHtml(dwHideUuid(o.failureReason)) + '</div>' : '');
                             card.addEventListener('click', function () { openCryptoOrder(o.id); });
                             list.appendChild(card);
                         });
@@ -7088,7 +7091,7 @@
                                 '<span class="fp-sub">' + escapeHtml(fpTime(c.failedAt)) + '</span></div>' +
                                 '<div class="fp-sub">' + escapeHtml(c.customerName || 'Unknown customer') + ' · paid from ' + escapeHtml(window.dwFundSource(null, c.sourcePhone)) + '</div>' +
                                 '<div class="fp-sub">To: ' + escapeHtml(c.recipient || '—') + '</div>' +
-                                (c.failureReason ? '<div class="fp-reason">' + escapeHtml(c.failureReason) + '</div>' : '');
+                                (c.failureReason ? '<div class="fp-reason">' + escapeHtml(dwHideUuid(c.failureReason)) + '</div>' : '');
                             card.addEventListener('click', function () { openFailedPayout(c.id); });
                             list.appendChild(card);
                         });
@@ -7114,7 +7117,18 @@
                 t = t.replace(/WAEC pin sale retry/i, 'Retried selling the WAEC pin');
                 return t;
             }
+            // Raw long random codes (36 characters with dashes) mean nothing to staff. They are never shown; real reference codes are.
+            var DW_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+            function dwHideUuid(v) {
+                if (typeof v !== 'string' || !DW_UUID.test(v)) { DW_UUID.lastIndex = 0; return v; }
+                DW_UUID.lastIndex = 0;
+                var s = v.replace(DW_UUID, '').replace(/^[\s:#,._-]+|[\s:#,._-]+$/g, '');
+                return /^[a-z]{0,8}(-[a-z]{1,8})?$/i.test(s) ? '' : s;
+            }
             function fpRow(label, value) {
+                var hidden = dwHideUuid(value);
+                if (hidden === '' && typeof value === 'string' && value !== '') return '';
+                value = hidden;
                 return '<div class="fp-row"><span class="l">' + escapeHtml(label) + '</span><span class="v">' + escapeHtml(value === null || value === undefined || value === '' ? '—' : value) + '</span></div>';
             }
 
@@ -7140,7 +7154,7 @@
                 var html = '';
                 html += '<div class="fp-card-top"><h3 style="margin:0;font-size:17px;">Failed payout</h3><span class="fp-status ' + info.cls + '">' + escapeHtml(info.label) + '</span></div>';
                 html += '<div class="fp-code" style="margin-top:6px;">' + escapeHtml(d.transactionCode) + '</div>';
-                if (d.failureReason) html += '<div class="fp-reason" style="margin-top:8px;"><strong>Why it failed:</strong> ' + escapeHtml(d.failureReason) + '</div>';
+                if (d.failureReason) html += '<div class="fp-reason" style="margin-top:8px;"><strong>Why it failed:</strong> ' + escapeHtml(dwHideUuid(d.failureReason)) + '</div>';
 
                 html += '<div class="fp-section-title">Customer who paid</div>';
                 if (c) {
@@ -9295,6 +9309,10 @@
                 if (emailView) emailView.classList.toggle('hidden', view !== 'email');
                 var tkView = document.getElementById('messaging-tickets-view');
                 if (tkView) tkView.classList.toggle('hidden', view !== 'tickets');
+                var tkThread = document.getElementById('messaging-ticket-view');
+                if (tkThread) tkThread.classList.toggle('hidden', view !== 'ticket');
+                var tkTab = document.getElementById('tab-admin-messaging');
+                if (tkTab) tkTab.classList.toggle('tk-open', view === 'ticket');
                 if (view === 'hub' && typeof tkSummary === 'function') tkSummary();
                 var scroller = document.getElementById('tab-admin-messaging');
                 if (scroller) scroller.scrollTop = 0;
@@ -9433,18 +9451,48 @@
                     tkFiles[fid] = 'data:' + r.contentType + ';base64,' + r.data; show(tkFiles[fid]);
                 }).catch(function () { img.alt = 'Photo could not be loaded'; });
             }
+            // Delete a message: for me (only I stop seeing it) or for everyone (both sides see "This message was deleted").
+            function tkMsgMenu(mid, canAll) {
+                var id = tkState.openId; if (!id) return;
+                var old = document.querySelector('.tk-sheet-ov'); if (old) old.remove();
+                var ov = document.createElement('div'); ov.className = 'tk-sheet-ov';
+                var sh = document.createElement('div'); sh.className = 'tk-sheet';
+                function close() { ov.remove(); }
+                function mk(txt, cls, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'tk-sheet-btn ' + (cls || ''); b.textContent = txt; b.addEventListener('click', fn); sh.appendChild(b); }
+                function del(scope) {
+                    close();
+                    adminApiRequest('/api/admin/tickets/' + encodeURIComponent(id) + '/messages/' + encodeURIComponent(mid) + '?scope=' + scope, { method: 'DELETE', timeoutMs: 30000 }).then(function (t) {
+                        if (tkState.openId === id) tkRenderThread(t);
+                        tkLoad(false, true);
+                    }).catch(function (e) { tkError('tk-reply-error', e.message || 'Could not delete the message.'); });
+                }
+                mk('Delete for me', '', function () { del('me'); });
+                if (canAll) mk('Delete for everyone', 'danger', function () { del('all'); });
+                mk('Cancel', 'cancel', close);
+                ov.appendChild(sh);
+                ov.addEventListener('click', function (ev) { if (ev.target === ov) close(); });
+                document.body.appendChild(ov);
+            }
             function tkRenderThread(t) {
                 tkState.status = t.status;
                 document.getElementById('tk-thread-title').textContent = t.code + ' \u00B7 ' + (t.subject || '');
-                document.getElementById('tk-thread-who').textContent = (t.customer || '') + ' - ' + (t.email || '') + ' - ' + (t.phone || '') + ' - Acc ' + (t.accountNumber || '')
-                    + (t.reference ? ' - Ref ' + t.reference : '') + ' - ' + (t.category || '');
+                document.getElementById('tk-thread-who').innerHTML = '<div class="tkv-av">' + escapeHtml(((t.customer || '?').trim().charAt(0) || '?').toUpperCase()) + '</div>'
+                    + '<div class="tkv-who-main"><strong>' + escapeHtml(t.customer || 'Customer') + '</strong>'
+                    + '<span>' + escapeHtml([t.email, t.phone].filter(Boolean).join(' \u00B7 ')) + '</span>'
+                    + '<span>' + escapeHtml(['Acc ' + (t.accountNumber || '-'), t.reference ? 'Ref ' + t.reference : '', t.category || ''].filter(Boolean).join(' \u00B7 ')) + '</span></div>';
                 var html = '';
                 (t.messages || []).forEach(function (m) {
                     var out = m.from === 'ADMIN';
+                    if (m.deleted) {
+                        html += '<div class="mail-msg ' + (out ? 'out' : 'in') + ' deleted"><div class="mail-head"><span class="mail-name">' + escapeHtml(out ? 'Support' : (t.customer || 'Customer')) + '</span>'
+                            + '<span class="mail-when">' + escapeHtml(mailFullTime(m.at)) + '</span></div><div class="mail-body">This message was deleted</div></div>';
+                        return;
+                    }
                     html += '<div class="mail-msg ' + (out ? 'out' : 'in') + '">'
                         + '<div class="mail-head"><span class="mail-av">' + escapeHtml(out ? 'S' : ((t.customer || '?').charAt(0) || '?').toUpperCase()) + '</span>'
                         + '<span class="mail-name">' + escapeHtml(out ? 'Support' : (t.customer || 'Customer')) + '</span>'
-                        + '<span class="mail-when">' + escapeHtml(mailFullTime(m.at)) + '</span></div>'
+                        + '<span class="mail-when">' + escapeHtml(mailFullTime(m.at)) + '</span>'
+                        + '<button type="button" class="mail-more" data-mid="' + escapeHtml(String(m.id)) + '" data-all="' + (m.canDeleteAll ? '1' : '0') + '" aria-label="Message options">&#8942;</button></div>'
                         + (m.body ? '<div class="mail-body">' + escapeHtml(m.body) + '</div>' : '')
                         + (m.files || []).map(function (f) {
                             if (window.DWVoice && DWVoice.isVoice(f)) return '<div class="tk-voice" data-vfid="' + escapeHtml(String(f.id)) + '" data-dur="' + escapeHtml(String(f.durationMs || 0)) + '"></div>';
@@ -9455,6 +9503,9 @@
                 var box = document.getElementById('tk-thread-body');
                 box.innerHTML = html;
                 box.querySelectorAll('img[data-fid]').forEach(function (im) { tkLoadPhoto(im, im.getAttribute('data-fid')); });
+                box.querySelectorAll('.mail-more').forEach(function (b) {
+                    b.addEventListener('click', function () { tkMsgMenu(b.getAttribute('data-mid'), b.getAttribute('data-all') === '1'); });
+                });
                 box.querySelectorAll('.tk-voice').forEach(function (v) {
                     v.parentNode.replaceChild(DWVoice.player({ id: v.getAttribute('data-vfid'), durationMs: Number(v.getAttribute('data-dur')) || 0 }, tkLoadVoice), v);
                 });
@@ -9469,9 +9520,9 @@
                 tkError('tk-reply-error', null);
                 var tkCmp = tkEnsureComposer(); if (tkCmp) tkCmp.clear();
                 document.getElementById('tk-thread-title').textContent = 'Loading...';
-                document.getElementById('tk-thread-who').textContent = '';
+                document.getElementById('tk-thread-who').innerHTML = '';
                 document.getElementById('tk-thread-body').innerHTML = '';
-                mailSheet('tk-thread-overlay', true);
+                showMessagingView('ticket');
                 adminApiRequest('/api/admin/tickets/' + encodeURIComponent(id), { timeoutMs: 30000 }).then(function (t) {
                     if (tkState.openId !== id) return;
                     tkRenderThread(t);
@@ -9495,7 +9546,7 @@
                 if (back) back.addEventListener('click', function () { showMessagingView('hub'); });
                 document.getElementById('tk-refresh').addEventListener('click', function () { tkLoad(false, false); });
                 document.getElementById('tk-more').addEventListener('click', function () { tkLoad(true, false); });
-                document.getElementById('tk-thread-close').addEventListener('click', function () { tkState.openId = null; if (tkComposer) tkComposer.cancel(); mailSheet('tk-thread-overlay', false); });
+                document.getElementById('tk-thread-back').addEventListener('click', function () { tkState.openId = null; if (tkComposer) tkComposer.cancel(); showMessagingView('tickets'); tkLoad(false, true); });
                 document.getElementById('tk-status-btn').addEventListener('click', tkToggleStatus);
                 var tabs = document.querySelectorAll('#tk-tabs [data-ttab]');
                 tabs.forEach(function (b) { b.addEventListener('click', function () { tkState.tab = b.getAttribute('data-ttab'); tkSetTab(); tkLoad(false, false); }); });
@@ -10403,81 +10454,7 @@
                     });
             });
 
-            // SUPPORT LOOKUP
-            document.getElementById('support-lookup-btn').addEventListener('click', function () {
-                var query = document.getElementById('support-search').value.trim();
-                var result = document.getElementById('support-result');
-                var error = document.getElementById('support-error');
-                hide(result);
-                hide(error);
 
-                if (!query) {
-                    error.textContent = 'Enter a transaction ID or code.';
-                    show(error);
-                    return;
-                }
-
-                adminApiRequest('/api/admin/transactions/lookup/' + encodeURIComponent(query))
-                    .then(function (data) {
-                        var txnCode = data.transactionCode || data.transactionId || query;
-                        document.getElementById('support-txn-code').textContent = txnCode;
-                        document.getElementById('support-txn-status').textContent = data.status || '—';
-                        document.getElementById('support-txn-amount').textContent = data.amount ? 'SLE ' + Number(data.amount).toFixed(2) : '—';
-                        document.getElementById('support-txn-total').textContent = data.totalCharged ? 'SLE ' + Number(data.totalCharged).toFixed(2) : '—';
-                        document.getElementById('support-txn-source').textContent = window.dwFundSource(data.sourceProviderId, data.sourcePhone);
-                        document.getElementById('support-txn-recipient').textContent = data.serviceType === 'BANK_TRANSFER' ? ((data.bankName || 'Bank') + ' · ' + (data.bankAccountHolderName || data.destinationHolderName || data.bankAccountNumber || '—')) : (data.destinationPhone || data.destinationHolderName || '—');
-                        document.getElementById('support-txn-user').textContent = data.accountHolderAccountNumber ? data.accountHolderAccountNumber + (data.accountHolderName ? ' — ' + data.accountHolderName : '') : (data.accountHolderEmail || data.accountHolderName || '—');
-                        document.getElementById('support-txn-created').textContent = data.createdAt ? new Date(data.createdAt).toLocaleString() : '—';
-                        var linkRow = document.getElementById('support-txn-link-row');
-                        if (linkRow) {
-                            linkRow.style.display = data.paymentRequestId ? 'flex' : 'none';
-                            var linkEl = document.getElementById('support-txn-link');
-                            if (data.paymentRequestId && linkEl) {
-                                linkEl.innerHTML = escapeHtml(data.payerName ? 'Paid by ' + data.payerName : 'Made through a payment link') + ' · <a href="#" id="support-txn-link-open">Open link</a>';
-                                document.getElementById('support-txn-link-open').addEventListener('click', function (ev) { ev.preventDefault(); openPaymentLink(data.paymentRequestId); });
-                            }
-                        }
-                        var reasonRow = document.getElementById('support-txn-reason-row');
-                        var reasonEl = document.getElementById('support-txn-reason');
-                        if (reasonRow && reasonEl) {
-                            reasonRow.style.display = data.failureReason ? 'flex' : 'none';
-                            reasonEl.textContent = data.failureReason || '—';
-                        }
-                        show(result);
-                    })
-                    .catch(function (err) {
-                        adminApiRequest('/api/admin/users', { params: { q: query, limit: 20 } })
-                            .then(function (users) {
-                                var found = users.find(function (u) {
-                                    return u.email === query || u.phone === query || u.accountNumber === query;
-                                });
-                                if (found) {
-                                    showToast('User found: ' + found.fullName);
-                                    document.getElementById('support-txn-code').textContent = '—';
-                                    document.getElementById('support-txn-status').textContent = 'User Lookup';
-                                    document.getElementById('support-txn-amount').textContent = '—';
-                                    document.getElementById('support-txn-total').textContent = '—';
-                                    document.getElementById('support-txn-source').textContent = found.phone || '—';
-                                    document.getElementById('support-txn-recipient').textContent = '—';
-                                    document.getElementById('support-txn-user').textContent = found.email + ' (' + found.fullName + ')';
-                                    document.getElementById('support-txn-created').textContent = found.createdAt ? new Date(found.createdAt).toLocaleString() : '—';
-                                    show(result);
-                                    return;
-                                }
-                                throw new Error('No transaction or user found for "' + query + '"');
-                            })
-                            .catch(function (err2) {
-                                error.textContent = err2.message || err.message || 'Lookup failed.';
-                                show(error);
-                            });
-                    });
-            });
-
-            document.getElementById('support-search').addEventListener('keydown', function (e) {
-                if (e.key === 'Enter') {
-                    document.getElementById('support-lookup-btn').click();
-                }
-            });
 
             // ERRORS
             var allErrors = [];
