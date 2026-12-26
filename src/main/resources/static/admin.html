@@ -4519,6 +4519,7 @@
             // Android back button: the lock screen can never be skipped with it.
             window.dwOnBackButton = function () {
                 if (pinModalOverlay && pinModalOverlay.classList.contains('active')) return true;
+                if (window.DWVoice && DWVoice.closeEmoji()) return true;     // the emoji panel closes first
                 var $id = function (id) { return document.getElementById(id); };
                 var shown = function (el) { return !!el && (el.offsetParent !== null || el.getClientRects().length > 0); };
 
@@ -9364,7 +9365,7 @@
             function tkRowHtml(r, i) {
                 var pill = r.status === 'ANSWERED' ? '<span class="mail-pill ok">Answered</span>' : r.status === 'CLOSED' ? '<span class="mail-pill">Closed</span>' : '<span class="mail-pill wait">Open</span>';
                 return '<div class="audit-row' + (r.unread ? ' mail-unread' : '') + '" data-tidx="' + i + '">'
-                    + '<div class="audit-dot c-USERS">' + escapeHtml(((r.customer || '?').charAt(0) || '?').toUpperCase()) + '</div>'
+                    + '<div class="audit-dot c-USERS" data-photo-uid="' + escapeHtml(String(r.customerId || '')) + '">' + escapeHtml(((r.customer || '?').charAt(0) || '?').toUpperCase()) + '</div>'
                     + '<div class="audit-main"><div class="audit-title">' + escapeHtml(r.customer || '') + ' <span class="mail-count">' + escapeHtml(r.code) + '</span></div>'
                     + '<div class="audit-sub"><strong>' + escapeHtml(r.subject || '') + '</strong><br>' + escapeHtml(r.preview || '') + '</div></div>'
                     + '<div class="audit-time">' + escapeHtml(mailTime(r.updatedAt)) + '<br>' + pill + '</div></div>';

@@ -3,9 +3,27 @@
     'use strict';
     var MAX_MS = 180000;           // a voice note can be 3 minutes at most
     var MAX_PHOTOS = 3;
+    var EMO = [
+        ['Smileys', '😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔 🤐 😐 😑 😶 😏 😒 🙄 😬 😮‍💨 🤥 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🥵 🥶 😵 🤯 🤠 🥳 😎 🤓 🧐 😕 😟 🙁 😮 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 💩 🤡 👻 👽 🤖'.split(' ')],
+        ['People', '👋 🤚 🖐️ ✋ 🖖 👌 🤌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 👐 🤲 🤝 🙏 ✍️ 💅 💪 🦾 👀 👁️ 👅 👄 🧠 👶 🧒 👦 👧 🧑 👨 👩 🧔 👴 👵 🙍 🙎 🙅 🙆 💁 🙋 🙇 🤦 🤷 👮 💂 👷 🤴 👸 🤵 👰 🤰 🤱 🎅 🤶 🏃 🚶 💃 🕺'.split(' ')],
+        ['Animals', '🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🙈 🙉 🙊 🐔 🐧 🐦 🐤 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🐛 🦋 🐌 🐞 🐜 🐢 🐍 🦎 🐙 🦑 🦀 🐠 🐟 🐬 🐳 🐋 🦈 🐊 🐅 🐆 🦓 🐘 🦏 🐪 🐫 🦒 🐃 🐂 🐄 🐎 🐖 🐏 🐑 🐐 🌵 🎄 🌲 🌳 🌴 🌱 🌿 ☘️ 🍀 🍁 🍂 🍃 🌹 🌺 🌸 🌼 🌻 🌞 🌙 ⭐ 🌟 ⛅ 🌈 ☔ ❄️'.split(' ')],
+        ['Food', '🍏 🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🍈 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🥑 🍆 🥔 🥕 🌽 🌶️ 🥒 🥬 🧄 🧅 🍄 🥜 🍞 🥐 🥖 🧀 🥚 🍳 🥞 🥓 🍗 🍖 🌭 🍔 🍟 🍕 🥪 🌮 🌯 🥗 🍝 🍜 🍲 🍛 🍣 🍱 🥟 🍤 🍙 🍚 🍘 🍥 🍦 🍧 🍨 🍩 🍪 🎂 🍰 🧁 🍫 🍬 🍭 ☕ 🍵 🥤 🍺 🍷 🥂 🍾 🥛 💧'.split(' ')],
+        ['Activities', '⚽ 🏀 🏈 ⚾ 🥎 🎾 🏐 🏉 🎱 🏓 🏸 🥅 🏒 🏏 ⛳ 🏹 🎣 🥊 🥋 ⛸️ 🎿 🏂 🏋️ 🤸 🏆 🥇 🥈 🥉 🏅 🎖️ 🎫 🎭 🎨 🎬 🎤 🎧 🎼 🎹 🥁 🎷 🎺 🎸 🎻 🎲 🎯 🎳 🎮 🎰 🧩 🎉 🎊 🎈 🎁 🎀'.split(' ')],
+        ['Travel', '🚗 🚕 🚙 🚌 🚎 🏎️ 🚓 🚑 🚒 🚚 🚜 🏍️ 🛵 🚲 🛴 🚂 🚆 🚇 🚊 ✈️ 🛫 🛬 🚀 🛸 🚁 ⛵ 🚤 🛳️ ⚓ 🚧 ⛽ 🚦 🗺️ 🗽 🗼 🏰 🏯 🏟️ 🎡 🎢 ⛲ ⛺ 🏠 🏡 🏢 🏥 🏦 🏨 🏪 🏫 🏭 ⛪ 🕌 🕋 ⛩️ 🌍 🌎 🌏 🌋 🏔️ 🏖️ 🏝️ 🌅 🌄 🌃 🌆'.split(' ')],
+        ['Objects', '⌚ 📱 💻 ⌨️ 🖥️ 🖨️ 🖱️ 💽 💾 📷 📸 📹 🎥 📞 ☎️ 📺 📻 🎙️ ⏰ ⏳ 🔋 🔌 💡 🔦 💰 💴 💵 💶 💷 💳 🧾 💎 ⚖️ 🔧 🔨 ⚙️ 🔒 🔓 🔑 🗝️ 🛡️ 📦 📫 📬 ✉️ 📧 📝 📁 📂 📅 📆 📈 📉 📊 📋 📌 📍 📎 ✂️ 📖 📚 🔍 🔎 🕯️ 🧹 🧺 🛒 🚪 🛏️ 🧴 💊 💉'.split(' ')],
+        ['Symbols', '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 ☮️ ✝️ ☪️ 🕉️ ☸️ ✡️ 🔯 ♈ ✅ ☑️ ✔️ ❌ ❎ ➕ ➖ ➗ ✖️ ♾️ ‼️ ⁉️ ❓ ❔ ❕ ❗ 〰️ ⚠️ 🚫 ⛔ 📵 🔞 ♻️ 🔰 ⭕ 💯 🔥 ✨ 💫 💥 💢 💦 💤 🆗 🆕 🆓 🆙 🔝 🔜 🔙 ▶️ ⏸️ ⏹️ ⏺️ ⏩ ⏪ 🔔 🔕 🏁 🚩'.split(' ')]
+    ];
+    var EMO_TABS = '😀 👍 🐶 🍔 ⚽ 🚗 💡 ❤️'.split(' ');
+    var lastKb = 0, maxInner = window.innerHeight || 0;
+    window.addEventListener('resize', function () {
+        var h = window.innerHeight || 0; if (h > maxInner) maxInner = h;
+        if (maxInner - h > 150) lastKb = maxInner - h;
+    });
+    var emoComposers = [];
 
     var ICON = {
         smile: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/><path d="M7.8 14c1 1.8 2.5 2.7 4.2 2.7s3.2-.9 4.2-2.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+        kbd: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 13.5h.01M18 13.5h.01M9 14.5h6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
         clip: '<svg viewBox="0 0 24 24"><path d="M16.5 6.5v9a4.5 4.5 0 0 1-9 0V6a3 3 0 0 1 6 0v9a1.5 1.5 0 0 1-3 0V7.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
         cam: '<svg viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="13.5" r="3.4" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
         mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -33,6 +51,16 @@
         '.dwc-fab{flex:0 0 auto;width:48px;height:48px;margin:0;padding:0;border:0;border-radius:50%;background:var(--dwc-fab);color:#0b1d14;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.25);}',
         '.dwc-fab svg{width:25px;height:25px;display:block;}',
         '.dwc-fab:disabled{opacity:.55;}',
+        '.dwc-ep{display:none;margin-top:8px;background:var(--dwc-pill);border-radius:18px;overflow:hidden;flex-direction:column;}',
+        '.dwc.emo .dwc-ep{display:flex;}',
+        '.dwc-eg{position:relative;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:6px;align-content:start;}',
+        '.dwc-eg button{border:0;background:transparent;font-size:26px;line-height:1;padding:7px 0;border-radius:10px;cursor:pointer;}',
+        '.dwc-eg button:active{background:rgba(127,127,127,.25);}',
+        '.dwc-eh{grid-column:1/-1;font-size:12.5px;font-weight:700;color:var(--dwc-hint);padding:8px 4px 2px;}',
+        '.dwc-et{flex:0 0 auto;display:flex;align-items:center;gap:2px;padding:4px 6px;border-top:1px solid rgba(127,127,127,.25);}',
+        '.dwc-et button{flex:1;border:0;background:transparent;font-size:19px;line-height:1;padding:7px 0;border-radius:10px;opacity:.55;cursor:pointer;}',
+        '.dwc-et button.on{opacity:1;background:rgba(127,127,127,.22);}',
+        '.dwc-et .dwc-bs{flex:0 0 auto;width:46px;color:var(--dwc-text);opacity:.85;font-size:20px;}',
         '.dwc-rec{flex:1;min-width:0;display:none;align-items:center;gap:8px;padding:0 6px;color:var(--dwc-text);}',
         '.dwc.rec .dwc-rec{display:flex;}',
         '.dwc.rec .dwc-edit{display:none;}',
@@ -87,7 +115,7 @@
     /* ---------------------------------------------------------------- the box */
     function composer(host, opts) {
         opts = opts || {};
-        var shrink = opts.shrink, pics = [], busy = false, rec = null, tick = null;
+        var shrink = opts.shrink, pics = [], busy = false, rec = null, tick = null, emoOpen = false, egBuilt = false;
         var root = mk('div', 'dwc ' + (opts.theme === 'light' ? 'dwc-light' : 'dwc-dark'));
         var picsBox = mk('div', 'dwc-pics');
         var row = mk('div', 'dwc-row');
@@ -103,9 +131,12 @@
         recBox.appendChild(mk('span', 'dwc-hintrec', 'Recording'));
         var fab = mk('button', 'dwc-fab', ICON.mic); fab.type = 'button'; fab.setAttribute('aria-label', 'Record a voice note');
 
+        var ep = mk('div', 'dwc-ep'), eg = mk('div', 'dwc-eg'), et = mk('div', 'dwc-et'), heads = [];
+        ep.appendChild(eg); ep.appendChild(et);
+
         pill.appendChild(emojiBtn); pill.appendChild(ta); pill.appendChild(clipBtn); pill.appendChild(camBtn); pill.appendChild(recBox);
         row.appendChild(pill); row.appendChild(fab);
-        root.appendChild(picsBox); root.appendChild(row); host.appendChild(root);
+        root.appendChild(picsBox); root.appendChild(row); root.appendChild(ep); host.appendChild(root);
 
         function err(m) { if (opts.onError) opts.onError(m || ''); }
         function grow() { ta.style.height = '38px'; ta.style.height = Math.min(110, Math.max(38, ta.scrollHeight)) + 'px'; }
@@ -174,7 +205,7 @@
                 var r = { mr: mr, stream: stream, chunks: [], type: type, t0: Date.now() };
                 mr.ondataavailable = function (e) { if (e.data && e.data.size) r.chunks.push(e.data); };
                 mr.start(1000);
-                rec = r; root.classList.add('rec'); timeEl.textContent = '0:00'; refresh();
+                rec = r; closeEmoji(false); root.classList.add('rec'); timeEl.textContent = '0:00'; refresh();
                 tick = setInterval(function () {
                     var ms = Date.now() - r.t0; timeEl.textContent = mmss(ms);
                     if (ms >= MAX_MS) finishRecording();
@@ -195,9 +226,66 @@
         }
 
         // The emoji button opens the phone keyboard; the emojis come from the phone's own emoji section.
-        emojiBtn.addEventListener('click', function () { ta.focus(); });
-        clipBtn.addEventListener('click', function () { pickPhoto(false); });
-        camBtn.addEventListener('click', function () { pickPhoto(true); });
+        // WhatsApp-style emoji panel: it takes the place of the phone keyboard; the button then turns into a keyboard.
+        function setCaret(p) { try { ta.selectionStart = ta.selectionEnd = p; } catch (e) { /* ignore */ } }
+        function putEmoji(e) {
+            var s = ta.selectionStart == null ? ta.value.length : ta.selectionStart, t = ta.selectionEnd == null ? s : ta.selectionEnd;
+            if (ta.value.length - (t - s) + e.length > 2000) return;
+            ta.value = ta.value.slice(0, s) + e + ta.value.slice(t); setCaret(s + e.length); grow(); refresh();
+        }
+        function backspace() {
+            var s = ta.selectionStart == null ? ta.value.length : ta.selectionStart, e = ta.selectionEnd == null ? s : ta.selectionEnd, n = s;
+            if (s !== e) ta.value = ta.value.slice(0, s) + ta.value.slice(e);
+            else if (s > 0) {
+                var before = ta.value.slice(0, s);
+                var segs = window.Intl && Intl.Segmenter ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(before)).map(function (x) { return x.segment; }) : Array.from(before);
+                n = s - (segs.pop() || '').length; ta.value = ta.value.slice(0, n) + ta.value.slice(s);
+            }
+            setCaret(n); grow(); refresh();
+        }
+        function buildEmoji() {
+            if (egBuilt) return; egBuilt = true;
+            EMO.forEach(function (c, i) {
+                var h = mk('div', 'dwc-eh'); h.textContent = c[0]; eg.appendChild(h); heads.push(h);
+                c[1].forEach(function (e) {
+                    var b = mk('button'); b.type = 'button'; b.textContent = e;
+                    b.addEventListener('click', function () { putEmoji(e); });
+                    eg.appendChild(b);
+                });
+                var tb = mk('button'); tb.type = 'button'; tb.textContent = EMO_TABS[i]; tb.setAttribute('aria-label', c[0]);
+                tb.addEventListener('click', function () { eg.scrollTop = heads[i].offsetTop - 4; });
+                et.appendChild(tb);
+            });
+            var bs = mk('button', 'dwc-bs'); bs.type = 'button'; bs.textContent = '\u232B'; bs.setAttribute('aria-label', 'Delete');
+            bs.addEventListener('click', backspace); et.appendChild(bs);
+            eg.addEventListener('scroll', function () {
+                var k = 0; for (var i = 0; i < heads.length; i++) if (heads[i].offsetTop - 8 <= eg.scrollTop) k = i;
+                var tbs = et.querySelectorAll('button:not(.dwc-bs)'); for (var j = 0; j < tbs.length; j++) tbs[j].classList.toggle('on', j === k);
+            });
+            var first = et.querySelector('button'); if (first) first.classList.add('on');
+        }
+        function openEmoji() {
+            if (emoOpen || busy) return;
+            buildEmoji();
+            var h = Math.max(230, Math.min(lastKb || 300, Math.round((window.innerHeight || 700) * 0.5)));
+            ep.style.height = h + 'px';
+            emoOpen = true; root.classList.add('emo');
+            emojiBtn.innerHTML = ICON.kbd; emojiBtn.setAttribute('aria-label', 'Keyboard');
+            ta.blur(); ta.setAttribute('inputmode', 'none'); ta.focus();      // caret stays, phone keyboard stays hidden
+        }
+        function closeEmoji(showKeyboard) {
+            if (!emoOpen) return false;
+            emoOpen = false; root.classList.remove('emo');
+            emojiBtn.innerHTML = ICON.smile; emojiBtn.setAttribute('aria-label', 'Emoji');
+            ta.blur(); ta.removeAttribute('inputmode');
+            if (showKeyboard) ta.focus();
+            return true;
+        }
+        emoComposers.push(closeEmoji);
+        emojiBtn.addEventListener('click', function () { if (emoOpen) closeEmoji(true); else openEmoji(); });
+        ta.addEventListener('click', function () { if (emoOpen) closeEmoji(true); });
+        clipBtn.addEventListener('click', function () { closeEmoji(false); pickPhoto(false); });
+        camBtn.addEventListener('click', function () { closeEmoji(false); pickPhoto(true); });
         ta.addEventListener('input', function () { grow(); refresh(); });
 
         trash.addEventListener('click', function () { endRecording(false); });
@@ -208,8 +296,8 @@
         });
         refresh();
         return {
-            clear: function () { endRecording(false); ta.value = ''; pics = []; grow(); refresh(); err(''); },
-            cancel: function () { endRecording(false); },
+            clear: function () { endRecording(false); ta.value = ''; pics = []; grow(); closeEmoji(false); refresh(); err(''); },
+            cancel: function () { endRecording(false); closeEmoji(false); },
             recording: function () { return !!rec; },
             setBusy: function (b) { busy = !!b; refresh(); }
         };
@@ -260,5 +348,5 @@
         return wrap;
     }
 
-    window.DWVoice = { composer: composer, player: player, isVoice: function (f) { return !!f && /^audio\//.test(f.type || f.contentType || ''); } };
+    window.DWVoice = { composer: composer, player: player, closeEmoji: function () { var any = false; emoComposers.forEach(function (c) { if (c(false)) any = true; }); return any; }, isVoice: function (f) { return !!f && /^audio\//.test(f.type || f.contentType || ''); } };
 })();

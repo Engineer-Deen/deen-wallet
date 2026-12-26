@@ -202,7 +202,7 @@ public class SupportTicketService {
         listArgs.add(PAGE + 1);
         listArgs.add(p * PAGE);
         List<Map<String, Object>> rows = jdbc.query(
-                "SELECT t.id, t.code, t.subject, t.category, t.status, t.admin_unread, t.updated_at, u.full_name, "
+                "SELECT t.id, t.code, t.subject, t.category, t.status, t.admin_unread, t.updated_at, u.full_name, u.id AS uid, "
                         + "(SELECT COALESCE(NULLIF(CASE WHEN m.deleted_at IS NOT NULL THEN '[deleted]' ELSE m.body END, ''), (SELECT CASE WHEN f.content_type LIKE 'audio/%' THEN '[voice]' ELSE '[photo]' END FROM support_ticket_files f WHERE f.message_id = m.id ORDER BY f.created_at LIMIT 1), '') "
                         + "FROM support_ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_body "
                         + "FROM support_tickets t JOIN users u ON u.id = t.user_id" + where
@@ -216,6 +216,7 @@ public class SupportTicketService {
                     m.put("status", rs.getString("status"));
                     m.put("unread", rs.getBoolean("admin_unread"));
                     m.put("updatedAt", ts(rs.getTimestamp("updated_at")));
+                    m.put("customerId", rs.getObject("uid", UUID.class));
                     m.put("customer", rs.getString("full_name"));
                     m.put("preview", previewText(rs.getString("last_body")));
                     return m;

@@ -15030,6 +15030,8 @@
                 return true;
             }
 
+            if (window.DWVoice && DWVoice.closeEmoji()) return true;     // the emoji panel closes first
+
             // 2. Close the customer drawer first, exactly like tapping outside it.
             if (typeof menuOpen !== 'undefined' && menuOpen) {
                 closeMenu();
