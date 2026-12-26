@@ -4520,7 +4520,7 @@
             window.dwOnBackButton = function () {
                 if (pinModalOverlay && pinModalOverlay.classList.contains('active')) return true;
                 var $id = function (id) { return document.getElementById(id); };
-                var shown = function (el) { return !!el && el.offsetParent !== null; };
+                var shown = function (el) { return !!el && (el.offsetParent !== null || el.getClientRects().length > 0); };
 
                 // 1. A window that is open: close it, like its Close button.
                 var ask = $id('modal-overlay');
@@ -4566,6 +4566,14 @@
                 // 4. Main screen: step back inside a section, then go to the dashboard.
                 var main = $id('screen-main');
                 if (main && main.classList.contains('active')) {
+                    var mtab = $id('tab-admin-messaging');
+                    if (mtab && !mtab.classList.contains('hidden')) {
+                        var mviews = [['messaging-ticket-view', 'tk-thread-back'], ['messaging-tickets-view', 'tk-back-btn'], ['messaging-email-view', 'mail-back-btn'], ['messaging-inapp-view', 'messaging-back-btn']];
+                        for (var k = 0; k < mviews.length; k++) {
+                            var mv = $id(mviews[k][0]);
+                            if (mv && !mv.classList.contains('hidden')) { $id(mviews[k][1]).click(); return true; }
+                        }
+                    }
                     var bs = document.querySelectorAll('#tab-admin-messaging .messaging-back, #tab-metrics .mx-back');
                     for (var j = 0; j < bs.length; j++) if (shown(bs[j])) { bs[j].click(); return true; }
                     var cur = Object.keys(tabContents).filter(function (k) { return tabContents[k] && !tabContents[k].classList.contains('hidden'); })[0];
@@ -6916,9 +6924,9 @@
                 h += '<div class="fp-code" style="margin-top:6px;">' + escapeHtml(t.code) + '</div>';
                 h += '<div class="fp-section-title">Customer</div>' + fpRow('Name', t.customerName) + fpRow('Email', t.customerEmail) + fpRow('Phone', t.customerPhone) + fpRow('Account number', t.customerAccount);
                 h += '<div class="fp-section-title">Payment (money in)</div>' + fpRow('Status', t.paymentState) + fpRow('Paid from', window.dwFundSource(t.sourceProvider, t.sourcePhone)) +
-                    (t.payerName ? fpRow('Payer name', t.payerName) : '') + fpRow('Received at', t.paidInAt ? fpTime(t.paidInAt) : '—') + fpRow('Payment reference', t.paymentCodeId);
+                    (t.payerName ? fpRow('Payer name', t.payerName) : '') + fpRow('Received at', t.paidInAt ? fpTime(t.paidInAt) : '—') + (t.ussdCode ? fpRow('Payment code (USSD)', t.ussdCode) : '');
                 h += '<div class="fp-section-title">Payout (money out)</div>' + fpRow('Status', t.payoutState) + fpRow('Service', txhService(t.type)) + fpRow('Sent to', txhDest(t)) +
-                    fpRow('Account holder', t.type === 'BANK_TRANSFER' ? t.bankHolder : t.destHolder) + fpRow('Payout reference', t.payoutId) +
+                    fpRow('Account holder', t.type === 'BANK_TRANSFER' ? t.bankHolder : t.destHolder) + 
                     (t.payoutFailedAt ? fpRow('Payout failed at', fpTime(t.payoutFailedAt)) : '') + (t.refundAttempts ? fpRow('Refund tries', String(t.refundAttempts)) : '');
                 h += '<div class="fp-section-title">Amounts</div>' + fpRow('Amount sent', txhAmt(t, t.amount)) + fpRow('Fee', txhAmt(t, t.fee)) + fpRow('Customer paid in total', txhAmt(t, t.total));
                 h += '<div class="fp-section-title">Dates</div>' + fpRow('Started', fpTime(t.createdAt)) + fpRow('Last update', fpTime(t.updatedAt)) + (t.archived ? fpRow('Record', 'Older record (archived)') : '');
@@ -9476,7 +9484,7 @@
             function tkRenderThread(t) {
                 tkState.status = t.status;
                 document.getElementById('tk-thread-title').textContent = t.code + ' \u00B7 ' + (t.subject || '');
-                document.getElementById('tk-thread-who').innerHTML = '<div class="tkv-av">' + escapeHtml(((t.customer || '?').trim().charAt(0) || '?').toUpperCase()) + '</div>'
+                document.getElementById('tk-thread-who').innerHTML = '<div class="tkv-av" data-photo-uid="' + escapeHtml(String(t.customerId || '')) + '">' + escapeHtml(((t.customer || '?').trim().charAt(0) || '?').toUpperCase()) + '</div>'
                     + '<div class="tkv-who-main"><strong>' + escapeHtml(t.customer || 'Customer') + '</strong>'
                     + '<span>' + escapeHtml([t.email, t.phone].filter(Boolean).join(' \u00B7 ')) + '</span>'
                     + '<span>' + escapeHtml(['Acc ' + (t.accountNumber || '-'), t.reference ? 'Ref ' + t.reference : '', t.category || ''].filter(Boolean).join(' \u00B7 ')) + '</span></div>';
@@ -9489,10 +9497,10 @@
                         return;
                     }
                     html += '<div class="mail-msg ' + (out ? 'out' : 'in') + '">'
-                        + '<div class="mail-head"><span class="mail-av">' + escapeHtml(out ? 'S' : ((t.customer || '?').charAt(0) || '?').toUpperCase()) + '</span>'
+                        + '<div class="mail-head"><span class="mail-av" data-photo-uid="' + escapeHtml(String(m.senderId || '')) + '">' + escapeHtml(out ? 'S' : ((t.customer || '?').charAt(0) || '?').toUpperCase()) + '</span>'
                         + '<span class="mail-name">' + escapeHtml(out ? 'Support' : (t.customer || 'Customer')) + '</span>'
                         + '<span class="mail-when">' + escapeHtml(mailFullTime(m.at)) + '</span>'
-                        + '<button type="button" class="mail-more" data-mid="' + escapeHtml(String(m.id)) + '" data-all="' + (m.canDeleteAll ? '1' : '0') + '" aria-label="Message options">&#8942;</button></div>'
+                        + (!m.canDelete ? '' : '<button type="button" class="mail-more" data-mid="' + escapeHtml(String(m.id)) + '" data-all="' + (m.canDeleteAll ? '1' : '0') + '" aria-label="Message options">&#8942;</button>') + '</div>'
                         + (m.body ? '<div class="mail-body">' + escapeHtml(m.body) + '</div>' : '')
                         + (m.files || []).map(function (f) {
                             if (window.DWVoice && DWVoice.isVoice(f)) return '<div class="tk-voice" data-vfid="' + escapeHtml(String(f.id)) + '" data-dur="' + escapeHtml(String(f.durationMs || 0)) + '"></div>';
@@ -11535,6 +11543,7 @@
                 AppPlugin.addListener('backButton', function (data) {
                     if (adminDrawer && adminDrawer.classList.contains('open')) { closeAdminDrawer(); return; }
                     if (pinModalOverlay && pinModalOverlay.classList.contains('active')) return; // never bypass the PIN lock
+                    if (window.dwOnBackButton() !== 'exit') return;   // the same full step-back logic as the arrows (tickets, lists, windows...)
                     if (typeof mxBack === 'function' && mxBack()) return;
                     var userModalOverlay = document.getElementById('user-modal-overlay');
                     if (userModalOverlay && userModalOverlay.classList.contains('active')) {

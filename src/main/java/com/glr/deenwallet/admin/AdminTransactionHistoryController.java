@@ -63,14 +63,14 @@ public class AdminTransactionHistoryController {
 
         String cols = "id, user_id, transaction_code, status, service_type, amount_currency, amount_value, fee_value, total_charged_value, "
                 + "source_provider_id, source_phone, destination_provider_id, destination_phone, destination_holder_name, "
-                + "destination_bank_name, destination_bank_account_number, destination_bank_holder_name, monime_payment_code_id, monime_payout_id, failure_reason, created_at, updated_at";
+                + "destination_bank_name, destination_bank_account_number, destination_bank_holder_name, monime_payment_code_id, monime_payout_id, failure_reason, created_at, updated_at, monime_ussd_code";
         String live = "SELECT " + cols + ", paid_in_at, payout_failed_at, refund_attempt, payer_name, false AS archived FROM transactions";
         String old = "SELECT " + cols + ", CAST(NULL AS timestamptz), CAST(NULL AS timestamptz), 0, CAST(NULL AS varchar), true FROM transactions_archive";
 
         StringBuilder sql = new StringBuilder("SELECT CAST(t.id AS text), t.transaction_code, t.status, t.service_type, t.amount_currency, t.amount_value, t.fee_value, t.total_charged_value, "
                 + "t.source_provider_id, t.source_phone, t.destination_provider_id, t.destination_phone, t.destination_holder_name, "
                 + "t.destination_bank_name, t.destination_bank_account_number, t.destination_bank_holder_name, t.monime_payment_code_id, t.monime_payout_id, t.failure_reason, t.created_at, t.updated_at, "
-                + "t.paid_in_at, t.payout_failed_at, t.refund_attempt, t.payer_name, t.archived, u.full_name, u.email, u.phone, u.account_number "
+                + "t.paid_in_at, t.payout_failed_at, t.refund_attempt, t.payer_name, t.archived, u.full_name, u.email, u.phone, u.account_number, t.monime_ussd_code "
                 + "FROM (" + live + " UNION ALL " + old + ") t JOIN users u ON u.id = t.user_id WHERE (COALESCE(u.role, 'USER') = 'USER'"
                 + (search ? " OR (u.role = 'AGENT' AND upper(t.transaction_code) = :exactUp)" : "") + ")");
         switch (st) {
@@ -143,6 +143,7 @@ public class AdminTransactionHistoryController {
             m.put("customerEmail", r[27]);
             m.put("customerPhone", r[28]);
             m.put("customerAccount", r[29]);
+            m.put("ussdCode", r[30]);
             m.put("paymentState", paymentState(status0, paidIn));
             m.put("payoutState", payoutState(status0, type0, paidIn));
             items.add(m);

@@ -50,6 +50,11 @@ public class SupportTicketController {
         return ResponseEntity.ok(service.fileForUser(me(), fileId));
     }
 
+    @GetMapping("/{id}/avatars")
+    public ResponseEntity<Map<String, Object>> avatars(@PathVariable("id") UUID id) {
+        return ResponseEntity.ok(service.avatarsForUser(me(), id));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<Map<String, Object>> detail(@PathVariable("id") UUID id) {
         return ResponseEntity.ok(service.detailForUser(me(), id));

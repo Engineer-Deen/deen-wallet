@@ -63,6 +63,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("agentcode", "POST", "/api/agent/auth/resend-code", 5, 900, false),
             new Rule("agentconfirm", "POST", "/api/agent/auth/confirm-email", 10, 900, false),
             new Rule("login", "POST", "/api/auth/login", 10, 300, false),
+            new Rule("lockedsupport", "POST", "/api/auth/locked-support", 5, 3600, false),
             new Rule("logincode", "POST", "/api/auth/email-code", 5, 900, false),
             new Rule("register", "POST", "/api/auth/register", 5, 3600, false),
             new Rule("otp", "POST", "/api/auth/resend-otp", 5, 900, false),

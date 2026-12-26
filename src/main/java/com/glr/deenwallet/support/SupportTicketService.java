@@ -4,6 +4,7 @@ import com.glr.deenwallet.audit.AuditService;
 import com.glr.deenwallet.notification.AdminAlertService;
 import com.glr.deenwallet.notification.NotificationService;
 import com.glr.deenwallet.notification.PushNotificationService;
+import com.glr.deenwallet.photo.UserPhotoService;
 import com.glr.deenwallet.user.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,15 +54,17 @@ public class SupportTicketService {
     private final PushNotificationService push;
     private final AdminAlertService adminAlerts;
     private final AuditService audit;
+    private final UserPhotoService photos;
 
     public SupportTicketService(JdbcTemplate jdbc, TransactionTemplate tx, NotificationService notifications, PushNotificationService push,
-                                AdminAlertService adminAlerts, AuditService audit) {
+                                AdminAlertService adminAlerts, AuditService audit, UserPhotoService photos) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.notifications = notifications;
         this.push = push;
         this.adminAlerts = adminAlerts;
         this.audit = audit;
+        this.photos = photos;
     }
 
     // ------------------------------------------------------------------ customer
@@ -289,6 +292,42 @@ public class SupportTicketService {
         return adminDetail(id, admin);
     }
 
+    /**
+     * A locked customer wrote from the Account Locked screen. The account is found from the saved session (tokenUser), the account number or the
+     * email/phone typed - and only a locked or deactivated customer account is accepted. The message becomes (or is added to) a support ticket.
+     */
+    public void lockedContact(UUID tokenUser, String accountNumber, String fullName, String contact, String message) {
+        String name = clean(fullName, 80), how = clean(contact, 120), msg = clean(message, 1500);
+        if (name.length() < 2) throw new IllegalArgumentException("Please enter your full name.");
+        if (how.length() < 5) throw new IllegalArgumentException("Enter the email or phone number we can reach you on.");
+        if (msg.length() < 5) throw new IllegalArgumentException("Please write your message.");
+        String acc = accountNumber == null ? "" : accountNumber.trim();
+        List<UUID> found = jdbc.query("SELECT id FROM users WHERE role = 'USER' AND (locked = TRUE OR active = FALSE) "
+                        + "AND (id = ? OR (? <> '' AND account_number = ?) OR lower(email) = lower(?) OR phone = ?) LIMIT 1",
+                (rs, i) -> rs.getObject("id", UUID.class), tokenUser == null ? new UUID(0L, 0L) : tokenUser, acc, acc, how, how);
+        if (found.isEmpty()) throw new IllegalArgumentException("We could not find a locked account with these details. Please email support@deenwallapp.com.");
+        UUID userId = found.get(0);
+        String body = "ACCOUNT LOCKED - sent from the lock screen.\nName: " + name + "\nReach me on: " + how + "\n\n" + msg;
+        final String subject = "Account locked - please help";
+        List<UUID> open = jdbc.query("SELECT id FROM support_tickets WHERE user_id = ? AND status <> 'CLOSED' AND subject = ? LIMIT 1",
+                (rs, i) -> rs.getObject("id", UUID.class), userId, subject);
+        if (open.isEmpty()) create(userId, subject, "ACCOUNT", null, body, List.of());
+        else userReply(userId, open.get(0), body, List.of());
+    }
+
+    /** Profile photos of everyone who wrote in this customer's ticket: sender id -> photo (data URL). People without a photo are left out. */
+    public Map<String, Object> avatarsForUser(UUID userId, UUID ticketId) {
+        ownTicket(userId, ticketId);
+        List<UUID> ids = jdbc.query("SELECT DISTINCT sender_id FROM support_ticket_messages WHERE ticket_id = ? AND sender_id IS NOT NULL",
+                (rs, i) -> rs.getObject("sender_id", UUID.class), ticketId);
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : photos.getMany(ids).entrySet()) {
+            Object img = ((Map<?, ?>) e.getValue()).get("image");
+            if (img != null) out.put(e.getKey(), img);
+        }
+        return out;
+    }
+
     /** The customer deletes one of the messages of their own ticket: for themselves only, or for everyone (own messages only). */
     public Map<String, Object> userDeleteMessage(UUID userId, UUID ticketId, UUID messageId, boolean everyone) {
         ownTicket(userId, ticketId);
@@ -298,23 +337,29 @@ public class SupportTicketService {
 
     /** An admin deletes a message: for themselves only, or for everyone (own replies; the Super Admin can remove any support reply). */
     public Map<String, Object> adminDeleteMessage(User admin, UUID ticketId, UUID messageId, boolean everyone) {
-        adminDetail(ticketId);
-        deleteMessage(ticketId, messageId, "ADMIN", admin.getId(), everyone, "SUPER_ADMIN".equals(admin.getRole()));
+        Map<String, Object> t = adminDetail(ticketId);
+        if (deleteMessage(ticketId, messageId, "ADMIN", admin.getId(), everyone, "SUPER_ADMIN".equals(admin.getRole()))) {
+            audit.record(admin, "SUPPORT", everyone ? "TICKET_MESSAGE_DELETED_FOR_ALL" : "TICKET_MESSAGE_DELETED_FOR_SELF",
+                    "Deleted a message " + (everyone ? "for everyone" : "for themselves") + " in support ticket " + t.get("code") + " (message " + messageId + ")",
+                    ticketId, String.valueOf(t.get("customer")), null, null);
+        }
         return adminDetail(ticketId, admin);
     }
 
-    private void deleteMessage(UUID ticketId, UUID messageId, String role, UUID viewerId, boolean everyone, boolean superAdmin) {
-        List<Map<String, Object>> rows = jdbc.query("SELECT sender_role, sender_id, deleted_at FROM support_ticket_messages WHERE id = ? AND ticket_id = ?",
+    private boolean deleteMessage(UUID ticketId, UUID messageId, String role, UUID viewerId, boolean everyone, boolean superAdmin) {
+        List<Map<String, Object>> rows = jdbc.query("SELECT sender_role, sender_id, deleted_at, created_at FROM support_ticket_messages WHERE id = ? AND ticket_id = ?",
                 (rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("role", rs.getString("sender_role"));
                     m.put("sender", rs.getObject("sender_id", UUID.class));
                     m.put("deleted", rs.getTimestamp("deleted_at") != null);
+                    m.put("at", rs.getTimestamp("created_at"));
                     return m;
                 }, messageId, ticketId);
         if (rows.isEmpty()) throw new IllegalArgumentException("This message was not found.");
         Map<String, Object> m = rows.get(0);
-        if (Boolean.TRUE.equals(m.get("deleted"))) return;
+        if (Boolean.TRUE.equals(m.get("deleted"))) return false;
+        if (!withinDeleteWindow((Timestamp) m.get("at"))) throw new IllegalArgumentException("A message can be deleted only within 1 hour of sending it.");
         if (everyone) {
             if (!canDeleteForAll(role, viewerId, superAdmin, String.valueOf(m.get("role")), (UUID) m.get("sender")))
                 throw new IllegalArgumentException("You can delete for everyone only the messages you sent.");
@@ -322,6 +367,12 @@ public class SupportTicketService {
         } else {
             jdbc.update("INSERT INTO support_message_hides (message_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING", messageId, viewerId);
         }
+        return true;
+    }
+
+    /** Messages (for me or for everyone) can be deleted only during the first hour after they were sent. */
+    private static boolean withinDeleteWindow(Timestamp at) {
+        return at != null && at.toInstant().isAfter(Instant.now().minusSeconds(3600));
     }
 
     private static boolean canDeleteForAll(String viewerRole, UUID viewerId, boolean superAdmin, String senderRole, UUID senderId) {
@@ -376,7 +427,10 @@ public class SupportTicketService {
                     m.put("at", ts(rs.getTimestamp("created_at")));
                     m.put("files", deleted ? List.of() : pics.getOrDefault(rs.getObject("id", UUID.class), List.of()));
                     m.put("deleted", deleted);
-                    m.put("canDeleteAll", !deleted && canDeleteForAll(viewerRole, viewerId, superAdmin, rs.getString("sender_role"), rs.getObject("sender_id", UUID.class)));
+                    boolean fresh = withinDeleteWindow(rs.getTimestamp("created_at"));
+                    m.put("senderId", rs.getObject("sender_id", UUID.class));
+                    m.put("canDelete", !deleted && fresh);
+                    m.put("canDeleteAll", !deleted && fresh && canDeleteForAll(viewerRole, viewerId, superAdmin, rs.getString("sender_role"), rs.getObject("sender_id", UUID.class)));
                     return m;
                 }, ticketId, viewer);
     }

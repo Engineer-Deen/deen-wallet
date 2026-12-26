@@ -3,7 +3,7 @@
     'use strict';
     var MAX_MS = 180000;           // a voice note can be 3 minutes at most
     var MAX_PHOTOS = 3;
-    var EMOJI = ['😀','😃','😄','😁','😊','🙂','😉','😍','😘','😎','🤝','🙏','👍','👌','👏','🙌','💪','🎉','❤️','😢','😭','😡','😮','🤔','😅','😂','🤣','😴','🤗','😇','🙁','😔','✅','❌','⚠️','💰','📱','🏦','💳','🔒','⏳','📷','🎤','👋','🌟','🔥','💯','✔️'];
+
     var ICON = {
         smile: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/><path d="M7.8 14c1 1.8 2.5 2.7 4.2 2.7s3.2-.9 4.2-2.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
         clip: '<svg viewBox="0 0 24 24"><path d="M16.5 6.5v9a4.5 4.5 0 0 1-9 0V6a3 3 0 0 1 6 0v9a1.5 1.5 0 0 1-3 0V7.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -40,10 +40,10 @@
         '@keyframes dwcblink{50%{opacity:.25}}',
         '.dwc-time{font-variant-numeric:tabular-nums;font-size:16px;min-width:42px;}',
         '.dwc-hintrec{flex:1;min-width:0;color:var(--dwc-hint);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
-        '.dwc-emoji{display:none;position:absolute;left:0;right:56px;bottom:calc(100% + 6px);background:var(--dwc-pop);border-radius:16px;padding:8px;box-shadow:0 6px 22px rgba(0,0,0,.35);grid-template-columns:repeat(8,1fr);gap:2px;z-index:5;}',
-        '.dwc-emoji.open{display:grid;}',
-        '.dwc-emoji button{border:0;background:transparent;font-size:22px;line-height:1;padding:6px 0;border-radius:8px;cursor:pointer;}',
-        '.dwc-emoji button:active{background:rgba(127,127,127,.25);}',
+
+
+
+
         '.dwv{display:flex;align-items:center;gap:10px;margin-top:8px;min-width:210px;max-width:100%;}',
         '.dwv-btn{flex:0 0 auto;width:38px;height:38px;border:0;border-radius:50%;padding:0;background:#1fa855;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;}',
         '.dwv-btn svg{width:22px;height:22px;display:block;}',
@@ -87,7 +87,7 @@
     /* ---------------------------------------------------------------- the box */
     function composer(host, opts) {
         opts = opts || {};
-        var shrink = opts.shrink, pics = [], busy = false, rec = null, tick = null, emojiOpen = false;
+        var shrink = opts.shrink, pics = [], busy = false, rec = null, tick = null;
         var root = mk('div', 'dwc ' + (opts.theme === 'light' ? 'dwc-light' : 'dwc-dark'));
         var picsBox = mk('div', 'dwc-pics');
         var row = mk('div', 'dwc-row');
@@ -102,19 +102,10 @@
         var timeEl = mk('span', 'dwc-time', '0:00'); recBox.appendChild(timeEl);
         recBox.appendChild(mk('span', 'dwc-hintrec', 'Recording'));
         var fab = mk('button', 'dwc-fab', ICON.mic); fab.type = 'button'; fab.setAttribute('aria-label', 'Record a voice note');
-        var panel = mk('div', 'dwc-emoji');
-        EMOJI.forEach(function (e) {
-            var b = mk('button'); b.type = 'button'; b.textContent = e;
-            b.addEventListener('click', function () {
-                var s = ta.selectionStart == null ? ta.value.length : ta.selectionStart, t = ta.selectionEnd == null ? s : ta.selectionEnd;
-                if (ta.value.length + e.length > 2000) return;
-                ta.value = ta.value.slice(0, s) + e + ta.value.slice(t); ta.selectionStart = ta.selectionEnd = s + e.length; grow(); refresh();
-            });
-            panel.appendChild(b);
-        });
+
         pill.appendChild(emojiBtn); pill.appendChild(ta); pill.appendChild(clipBtn); pill.appendChild(camBtn); pill.appendChild(recBox);
         row.appendChild(pill); row.appendChild(fab);
-        root.appendChild(panel); root.appendChild(picsBox); root.appendChild(row); host.appendChild(root);
+        root.appendChild(picsBox); root.appendChild(row); host.appendChild(root);
 
         function err(m) { if (opts.onError) opts.onError(m || ''); }
         function grow() { ta.style.height = '38px'; ta.style.height = Math.min(110, Math.max(38, ta.scrollHeight)) + 'px'; }
@@ -132,7 +123,7 @@
                 t.appendChild(im); t.appendChild(x); picsBox.appendChild(t);
             });
         }
-        function toggleEmoji(open) { emojiOpen = open == null ? !emojiOpen : open; panel.classList.toggle('open', emojiOpen); }
+
         function pickPhoto(capture) {
             if (busy || pics.length >= MAX_PHOTOS) return;
             var input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*'; if (capture) input.setAttribute('capture', 'environment'); input.style.display = 'none';
@@ -183,7 +174,7 @@
                 var r = { mr: mr, stream: stream, chunks: [], type: type, t0: Date.now() };
                 mr.ondataavailable = function (e) { if (e.data && e.data.size) r.chunks.push(e.data); };
                 mr.start(1000);
-                rec = r; toggleEmoji(false); root.classList.add('rec'); timeEl.textContent = '0:00'; refresh();
+                rec = r; root.classList.add('rec'); timeEl.textContent = '0:00'; refresh();
                 tick = setInterval(function () {
                     var ms = Date.now() - r.t0; timeEl.textContent = mmss(ms);
                     if (ms >= MAX_MS) finishRecording();
@@ -203,21 +194,22 @@
             }).catch(function (e) { err((e && e.message) || 'Could not send the voice note.'); });
         }
 
-        emojiBtn.addEventListener('click', function () { toggleEmoji(); });
-        clipBtn.addEventListener('click', function () { toggleEmoji(false); pickPhoto(false); });
-        camBtn.addEventListener('click', function () { toggleEmoji(false); pickPhoto(true); });
+        // The emoji button opens the phone keyboard; the emojis come from the phone's own emoji section.
+        emojiBtn.addEventListener('click', function () { ta.focus(); });
+        clipBtn.addEventListener('click', function () { pickPhoto(false); });
+        camBtn.addEventListener('click', function () { pickPhoto(true); });
         ta.addEventListener('input', function () { grow(); refresh(); });
-        ta.addEventListener('focus', function () { toggleEmoji(false); });
+
         trash.addEventListener('click', function () { endRecording(false); });
         fab.addEventListener('click', function () {
             if (rec) { finishRecording(); return; }
-            if (hasContent()) { toggleEmoji(false); sendTyped(); return; }
+            if (hasContent()) { sendTyped(); return; }
             startRecording();
         });
         refresh();
         return {
-            clear: function () { endRecording(false); ta.value = ''; pics = []; grow(); toggleEmoji(false); refresh(); err(''); },
-            cancel: function () { endRecording(false); toggleEmoji(false); },
+            clear: function () { endRecording(false); ta.value = ''; pics = []; grow(); refresh(); err(''); },
+            cancel: function () { endRecording(false); },
             recording: function () { return !!rec; },
             setBusy: function (b) { busy = !!b; refresh(); }
         };

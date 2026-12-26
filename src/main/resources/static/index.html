@@ -2619,7 +2619,7 @@
         .tk-row-flags { display:flex; align-items:center; justify-content:flex-end; gap:6px; }
         .tk-row-flags .tk-count { margin:0; }
         .tk-field { display:block; margin-top:12px; }
-        .tk-field span { display:block; font-size:12px; font-weight:800; color:var(--muted); margin-bottom:5px; }
+        .tk-field > span { display:block; font-size:12px; font-weight:800; color:var(--muted); margin-bottom:5px; }
         .tk-field input, .tk-field select, .tk-field textarea { width:100%; box-sizing:border-box; padding:12px 13px; border:1px solid #DCE6EA; border-radius:12px; background:#fff; color:var(--text); font:inherit; font-size:15px; }
         .tk-field textarea { min-height:110px; resize:vertical; }
         .tk-err { margin-top:10px; padding:10px 12px; border-radius:12px; background:#FDE8E8; color:#B42318; font-size:13px; }
@@ -2653,7 +2653,11 @@
         .tk-chip { padding:9px 14px; border-radius:999px; border:1px solid #1F3C48; background:transparent; color:#8FB0B9; font:inherit; font-size:13.5px; font-weight:700; cursor:pointer; }
         .tk-chip.on { background:#2AA0B4; border-color:#2AA0B4; color:#fff; }
         .tk-new-lead { margin:0 0 4px; font-size:13.5px; }
-        .tk-new-tip { margin:8px 2px 0; font-size:12px; color:#8FB0B9; }
+        .tk-new-tip { display:block; margin:16px 2px 4px; font-size:12px; line-height:1.45; color:#8FB0B9; }
+        #tk-new-composer { display:block; margin-bottom:2px; }
+        .tk-msg small.tk-by { display:flex; align-items:center; gap:7px; }
+        .tk-av { flex:0 0 auto; width:24px; height:24px; border-radius:50%; background:#2AA0B4; color:#fff; font-size:11px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; background-size:cover; background-position:center; font-style:normal; }
+        .tk-av.has-photo { color:transparent; background-color:transparent; }
         .tk-img { display:block; max-width:100%; max-height:190px; min-width:90px; min-height:60px; margin-top:8px; border-radius:10px; background:rgba(127,127,127,.18); cursor:pointer; }
         .tk-viewer { position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,.9); display:flex; align-items:center; justify-content:center; padding:14px; }
         .tk-viewer img { max-width:100%; max-height:100%; border-radius:8px; }
@@ -2698,7 +2702,7 @@
         #screen-support .support-contact-row { background:#16323D; border-color:#24485A; }
         #screen-support .tk-row { background:#16323D; border-color:#24485A; color:#EAF4F6; }
         #screen-support .tk-row-main strong { color:#EAF4F6; }
-        #screen-support .tk-row-main small, #screen-support .tk-row-side, #screen-support .tk-field span, #screen-support .tk-msg small { color:#8FB0B9; }
+        #screen-support .tk-row-main small, #screen-support .tk-row-side, #screen-support .tk-field > span, #screen-support .tk-msg small { color:#8FB0B9; }
         #screen-support .tk-field input, #screen-support .tk-field select, #screen-support .tk-field textarea { background:#0B1F27; border-color:#24485A; color:#EAF4F6; }
         #screen-support .tk-field input::placeholder, #screen-support .tk-field textarea::placeholder { color:#6F8D96; }
         #screen-support .tk-msg { background:#1B3C49; color:#EAF4F6; }
@@ -5611,7 +5615,7 @@
                     </div></div>
                 <label class="tk-field"><span>Subject</span><input id="tk-subject" maxlength="120" autocomplete="off" placeholder="For example: Money not received"></label>
                 <label class="tk-field"><span>Transaction reference (optional)</span><input id="tk-ref" maxlength="60" autocomplete="off" placeholder="For example DW-20261214-ABCDEFGH"></label>
-                <div class="tk-field" style="margin-bottom:0;"><span>Describe the problem</span>
+                <div class="tk-field" style="margin-bottom:0;"><span>Message</span>
                     <div id="tk-new-composer"></div>
                     <p class="tk-new-tip">Type your message, add photos or record a voice note, then tap the green button to send your ticket.</p></div>
                 <div class="tk-err hidden" id="tk-new-err"></div>
@@ -5803,14 +5807,24 @@
 
 <!-- LOCKED ACCOUNT MODAL -->
 <div class="modal-overlay locked-modal" id="locked-modal-overlay">
-    <div class="modal-box">
+    <div class="modal-box hidden" id="locked-contact-box" style="text-align:left;">
+        <h3 class="modal-title" style="text-align:center;">Message Support</h3>
+        <p class="modal-message" style="text-align:center;">Tell us who you are and what happened. Our team will see your message in Message Support and reply to the email or phone number you give.</p>
+        <input id="lc-name" type="text" maxlength="80" autocomplete="name" placeholder="Your full name" style="width:100%;box-sizing:border-box;padding:12px;margin:0 0 10px;border:1px solid #D5E0E4;border-radius:12px;font:inherit;">
+        <input id="lc-contact" type="text" maxlength="120" autocomplete="off" placeholder="Your email or phone number" style="width:100%;box-sizing:border-box;padding:12px;margin:0 0 10px;border:1px solid #D5E0E4;border-radius:12px;font:inherit;">
+        <textarea id="lc-msg" rows="4" maxlength="1500" placeholder="Write your message" style="width:100%;box-sizing:border-box;padding:12px;margin:0 0 10px;border:1px solid #D5E0E4;border-radius:12px;font:inherit;resize:vertical;"></textarea>
+        <div id="lc-msg-note" class="hidden" style="margin:0 0 10px;font-size:13px;font-weight:600;"></div>
+        <button class="modal-btn" id="lc-send" type="button">Send message</button>
+        <button class="btn-outline" id="lc-back" type="button" style="margin-top:10px;width:100%;">Back</button>
+    </div>
+    <div class="modal-box" id="locked-main-box">
         <div class="modal-icon" style="font-size:48px;color:var(--error);"><i class="ic ic-lock" aria-hidden="true"></i></div>
         <h3 class="modal-title" style="color:var(--error);">Account Locked</h3>
         <p class="modal-message" id="locked-modal-message">
             Your account has been locked due to multiple failed PIN attempts.
             Please contact support to unlock your account.
         </p>
-        <button class="modal-btn" id="locked-whatsapp-btn">&#9993; Contact Support by Email</button>
+        <button class="modal-btn" id="locked-whatsapp-btn">&#128172; Contact Support</button>
         <button class="btn-outline" id="locked-check-btn" style="margin-top:10px;width:100%;">↻ Check account status</button>
         <button class="btn-secondary" id="locked-logout-btn" style="margin-top:8px;width:100%;">Log out</button>
     </div>
@@ -7866,9 +7880,44 @@
             lockedWhatsappBtn.addEventListener('click', function (e) {
                 e.stopPropagation();
                 e.preventDefault();
-                window.location.href = 'mailto:support@deenwallapp.com';
+                document.getElementById('locked-main-box').classList.add('hidden');
+                document.getElementById('locked-contact-box').classList.remove('hidden');
+                const note = document.getElementById('lc-msg-note'); if (note) note.classList.add('hidden');
             });
         }
+
+        // Contact Support from the lock screen: the message goes to Admin > Messaging > Support Tickets.
+        const lcBack = document.getElementById('lc-back'), lcSend = document.getElementById('lc-send');
+        if (lcBack) lcBack.addEventListener('click', function () {
+            document.getElementById('locked-contact-box').classList.add('hidden');
+            document.getElementById('locked-main-box').classList.remove('hidden');
+        });
+        if (lcSend) lcSend.addEventListener('click', async function () {
+            const note = document.getElementById('lc-msg-note');
+            const say = function (text, bad) { note.textContent = text; note.style.color = bad ? 'var(--error)' : '#1B7F4B'; note.classList.remove('hidden'); };
+            let account = '';
+            try { account = (JSON.parse(localStorage.getItem(DEENWALLET_CONFIG.USER_STORAGE_KEY) || '{}').accountNumber) || ''; } catch (_) { /* no saved account */ }
+            let token = '';
+            try { token = localStorage.getItem(DEENWALLET_CONFIG.TOKEN_STORAGE_KEY) || ''; } catch (_) { /* no saved session */ }
+            lcSend.disabled = true; lcSend.textContent = 'Sending...';
+            try {
+                // Sent without the sign-in header on purpose: a locked account is refused on every signed-in call.
+                const res = await fetch(DEENWALLET_CONFIG.API_BASE_URL + '/api/auth/locked-support', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        token: token, accountNumber: account,
+                        fullName: document.getElementById('lc-name').value, contact: document.getElementById('lc-contact').value, message: document.getElementById('lc-msg').value
+                    })
+                });
+                let data = {};
+                try { data = await res.json(); } catch (_) { /* no body */ }
+                if (!res.ok) { say(data.message || data.error || 'Could not send your message. Please try again.', true); return; }
+                say(data.message || 'Your message was sent to our support team.', false);
+                document.getElementById('lc-msg').value = '';
+            } catch (err) {
+                say('No connection. Please check your internet and try again.', true);
+            } finally { lcSend.disabled = false; lcSend.textContent = 'Send message'; }
+        });
 
         if (lockedCheckBtn) {
             lockedCheckBtn.addEventListener('click', async function (e) {
@@ -9620,6 +9669,30 @@
                 ov.addEventListener('click', (ev) => { if (ev.target === ov) close(); });
                 document.body.appendChild(ov);
             }
+            // Profile photos beside the messages: asked once per person, then painted from memory.
+            const avCache = {}, avTried = {};
+            function paintAv(el) {
+                const img = avCache[el.getAttribute('data-uid')];
+                if (img) { el.style.backgroundImage = 'url(' + img + ')'; el.classList.add('has-photo'); }
+            }
+            function byline(m) {
+                const sm = document.createElement('small'); sm.className = 'tk-by';
+                const av = document.createElement('span'); av.className = 'tk-av'; av.setAttribute('data-uid', m.senderId || '');
+                av.textContent = m.from === 'ADMIN' ? 'S' : 'Y';
+                sm.appendChild(av); sm.appendChild(document.createTextNode((m.from === 'ADMIN' ? 'DeenWallet Transfer support' : 'You') + ' \u00B7 ' + when(m.at)));
+                paintAv(av);
+                return sm;
+            }
+            async function loadAvatars(t) {
+                const need = (t.messages || []).map((m) => m.senderId).filter((u) => u && !avTried[u]);
+                if (!need.length) return;
+                need.forEach((u) => { avTried[u] = true; });
+                try {
+                    const r = await apiRequest('/api/tickets/' + encodeURIComponent(t.id) + '/avatars');
+                    Object.keys(r || {}).forEach((u) => { avCache[u] = r[u]; });
+                    document.querySelectorAll('#tk-th-body .tk-av').forEach(paintAv);
+                } catch (e) { need.forEach((u) => { delete avTried[u]; }); }
+            }
             function paintThread(t) {
                 $('tk-th-title').textContent = t.subject;
                 $('tk-th-sub').textContent = t.code + (t.reference ? ' \u00B7 ' + t.reference : '');
@@ -9630,8 +9703,7 @@
                     const d = document.createElement('div'); d.className = 'tk-msg ' + (m.from === 'ADMIN' ? 'admin' : 'user');
                     if (m.deleted) {
                         d.classList.add('deleted'); d.appendChild(document.createTextNode('\u{1F6AB} This message was deleted'));
-                        const sd = document.createElement('small'); sd.textContent = (m.from === 'ADMIN' ? 'DeenWallet Transfer support' : 'You') + ' \u00B7 ' + when(m.at);
-                        d.appendChild(sd); box.appendChild(d); return;
+                        d.appendChild(byline(m)); box.appendChild(d); return;
                     }
                     if (m.body) d.appendChild(document.createTextNode(m.body));
                     (m.files || []).forEach((f) => {
@@ -9639,15 +9711,17 @@
                         const im = document.createElement('img'); im.className = 'tk-img'; im.alt = f.name || 'Photo';
                         d.appendChild(im); loadPhoto(im, f.id);
                     });
-                    const sm = document.createElement('small'); sm.textContent = (m.from === 'ADMIN' ? 'DeenWallet Transfer support' : 'You') + ' \u00B7 ' + when(m.at);
-                    d.appendChild(sm);
-                    d.classList.add('has-menu');
-                    const mb = document.createElement('button'); mb.type = 'button'; mb.className = 'tk-more'; mb.setAttribute('aria-label', 'Message options'); mb.innerHTML = '&#8942;';
-                    mb.addEventListener('click', () => msgMenu(m));
-                    d.addEventListener('contextmenu', (ev) => { ev.preventDefault(); msgMenu(m); });
-                    d.appendChild(mb);
+                    d.appendChild(byline(m));
+                    if (m.canDelete) {
+                        d.classList.add('has-menu');
+                        const mb = document.createElement('button'); mb.type = 'button'; mb.className = 'tk-more'; mb.setAttribute('aria-label', 'Message options'); mb.innerHTML = '&#8942;';
+                        mb.addEventListener('click', () => msgMenu(m));
+                        d.addEventListener('contextmenu', (ev) => { ev.preventDefault(); msgMenu(m); });
+                        d.appendChild(mb);
+                    }
                     box.appendChild(d);
                 });
+                loadAvatars(t);
                 if (atEnd || !st.painted) box.scrollTop = box.scrollHeight;
                 st.painted = true;
                 st.closed = t.status === 'CLOSED';
@@ -9702,7 +9776,7 @@
                 if (!st.newComposer && window.DWVoice) {
                     // The same WhatsApp-style box as inside a ticket: the first message can be text, photos or a voice note.
                     st.newComposer = DWVoice.composer($('tk-new-composer'), {
-                        theme: 'dark', placeholder: 'Describe the problem', shrink,
+                        theme: 'dark', placeholder: 'Message', shrink,
                         onError: (m) => showErr('tk-new-err', m),
                         onSend: async (payload) => {
                             const subject = $('tk-subject').value.trim();
@@ -14951,6 +15025,8 @@
                 return true;
             }
             if (lockedModalOverlay && lockedModalOverlay.style.display === 'flex') {
+                const lcb = document.getElementById('locked-contact-box');
+                if (lcb && !lcb.classList.contains('hidden')) document.getElementById('lc-back').click();   // contact form -> back to the locked screen
                 return true;
             }
 
