@@ -113,6 +113,7 @@ public class AgentAdminService {
             out.put(String.valueOf(r[0]).toLowerCase(Locale.ROOT), ((Number) r[1]).longValue());
         }
         out.put("waecPending", ((Number) em.createNativeQuery("SELECT COUNT(*) FROM agent_waec_access WHERE status = 'PENDING'").getSingleResult()).longValue());
+        out.put("businessPending", ((Number) em.createNativeQuery("SELECT COUNT(*) FROM business_accounts WHERE status = 'PENDING'").getSingleResult()).longValue());
         return out;
     }
 
@@ -124,9 +125,11 @@ public class AgentAdminService {
         boolean search = !needle.isEmpty();
         String like = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
         StringBuilder sql = new StringBuilder("SELECT CAST(u.id AS text), u.full_name, u.phone, u.email, p.shop_name, p.city, p.status, p.created_at, u.email_verified, u.active, u.locked, "
-                + "(SELECT w.status FROM agent_waec_access w WHERE w.user_id = p.user_id), p.agent_code "
+                + "(SELECT w.status FROM agent_waec_access w WHERE w.user_id = p.user_id), p.agent_code, "
+                + "(SELECT b.status FROM business_accounts b WHERE b.user_id = p.user_id) "
                 + "FROM agent_profiles p JOIN users u ON u.id = p.user_id WHERE 1 = 1");
         if (filter) sql.append(" AND p.status = :st");
+        if ("BUSINESS".equals(st)) sql.append(" AND p.user_id IN (SELECT user_id FROM business_accounts WHERE status = 'PENDING')");
         if ("WAEC".equals(st)) sql.append(" AND p.user_id IN (SELECT user_id FROM agent_waec_access WHERE status = 'PENDING')");
         if (search) sql.append(" AND (lower(u.full_name) LIKE :q ESCAPE '\\' OR u.phone LIKE :q ESCAPE '\\' OR lower(u.email) LIKE :q ESCAPE '\\' OR lower(p.shop_name) LIKE :q ESCAPE '\\' OR upper(p.agent_code) LIKE :q2 ESCAPE '\\')");
         sql.append(" ORDER BY p.created_at DESC LIMIT :lim OFFSET :off");
@@ -153,6 +156,7 @@ public class AgentAdminService {
             m.put("locked", Boolean.TRUE.equals(r[10]));
             m.put("waecStatus", r[11]);
             m.put("agentCode", r[12]);
+            m.put("businessStatus", r[13]);
             items.add(m);
         }
         Map<String, Object> out = new LinkedHashMap<>();
@@ -231,6 +235,31 @@ public class AgentAdminService {
             wm.put("commissionMinor", ((Number) sales[2]).longValue());
             m.put("waec", wm);
         }
+        List<Object[]> bz = em.createNativeQuery("SELECT b.status, b.business_name, b.business_type, b.website, b.description, b.purpose, b.expected_volume, "
+                + "b.agreement_version, b.agreement_signed_name, b.agreement_accepted_at, b.reject_reason, b.reviewed_at, rv.full_name, b.fee_bps, b.daily_limit_minor, "
+                + "b.balance_minor, b.created_at FROM business_accounts b LEFT JOIN users rv ON rv.id = b.reviewed_by WHERE b.user_id = :id").setParameter("id", id).getResultList();
+        if (!bz.isEmpty()) {
+            Object[] b = bz.get(0);
+            Map<String, Object> bm = new LinkedHashMap<>();
+            bm.put("status", b[0]);
+            bm.put("businessName", b[1]);
+            bm.put("businessType", b[2]);
+            bm.put("website", b[3]);
+            bm.put("description", b[4]);
+            bm.put("purpose", b[5]);
+            bm.put("expectedVolume", b[6]);
+            bm.put("agreementVersion", b[7]);
+            bm.put("signedName", b[8]);
+            bm.put("acceptedAt", iso(b[9]));
+            bm.put("rejectReason", b[10]);
+            bm.put("reviewedAt", iso(b[11]));
+            bm.put("reviewedBy", b[12]);
+            bm.put("feeBps", ((Number) b[13]).intValue());
+            bm.put("dailyLimitMinor", ((Number) b[14]).longValue());
+            bm.put("balanceMinor", ((Number) b[15]).longValue());
+            bm.put("requestedAt", iso(b[16]));
+            m.put("business", bm);
+        }
         return m;
     }
 
@@ -248,6 +277,71 @@ public class AgentAdminService {
         out.put("contentType", String.valueOf(rows.get(0)[0]));
         out.put("data", Base64.getEncoder().encodeToString(plain));
         return out;
+    }
+
+    /**
+     * The Developer account (business API) of an agent. action: APPROVE (waiting; sets the deposit fee percentage and the daily limit), REJECT (waiting, reason
+     * needed), UPDATE (approved: change the fee and limit), SUSPEND (approved, reason needed), REINSTATE (suspended). Needs the admin PIN.
+     */
+    public Map<String, Object> businessDecide(User me, UUID id, String action, String reason, String pin,
+                                              java.math.BigDecimal feePercent, java.math.BigDecimal dailyLimit) {
+        wallet.verifyPin(me, pin);
+        agentUser(id);
+        String a = action == null ? "" : action.trim().toUpperCase(Locale.ROOT);
+        String why = reason == null ? "" : reason.replaceAll("[\\p{Cntrl}<>]", " ").trim();
+        if (why.length() > 300) why = why.substring(0, 300);
+        final String from;
+        final String to;
+        switch (a) {
+            case "APPROVE": from = "PENDING"; to = "APPROVED"; break;
+            case "REJECT": from = "PENDING"; to = "REJECTED"; break;
+            case "UPDATE": from = "APPROVED"; to = "APPROVED"; break;
+            case "SUSPEND": from = "APPROVED"; to = "SUSPENDED"; break;
+            case "REINSTATE": from = "SUSPENDED"; to = "APPROVED"; break;
+            default: throw new IllegalArgumentException("Unknown action.");
+        }
+        if ((a.equals("REJECT") || a.equals("SUSPEND")) && why.length() < 3) throw new IllegalArgumentException("Write the reason (the agent will see it).");
+        final boolean terms = a.equals("APPROVE") || a.equals("UPDATE");
+        int feeBps = 0;
+        long limitMinor = 0L;
+        if (terms) {
+            if (feePercent == null || dailyLimit == null) throw new IllegalArgumentException("Enter the fee percentage and the daily limit.");
+            if (feePercent.signum() < 0 || feePercent.compareTo(java.math.BigDecimal.TEN) > 0) throw new IllegalArgumentException("The fee must be between 0% and 10%.");
+            if (dailyLimit.signum() <= 0 || dailyLimit.compareTo(new java.math.BigDecimal("10000000")) > 0) {
+                throw new IllegalArgumentException("The daily limit must be between SLE 1 and SLE 10,000,000.");
+            }
+            feeBps = feePercent.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).intValueExact();
+            limitMinor = dailyLimit.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
+        }
+        final String reasonText = why;
+        final int fee = feeBps;
+        final long limit = limitMinor;
+        Integer changed = tx.execute(st -> {
+            if (terms) {
+                return em.createNativeQuery("UPDATE business_accounts SET status = :to, fee_bps = :fee, daily_limit_minor = :lim, reject_reason = NULL, reviewed_by = :by, "
+                                + "reviewed_at = now(), updated_at = now() WHERE user_id = :id AND status = :from")
+                        .setParameter("to", to).setParameter("fee", fee).setParameter("lim", limit).setParameter("by", me.getId())
+                        .setParameter("id", id).setParameter("from", from).executeUpdate();
+            }
+            return em.createNativeQuery("UPDATE business_accounts SET status = :to, reject_reason = :why, reviewed_by = :by, reviewed_at = now(), updated_at = now() "
+                            + "WHERE user_id = :id AND status = :from")
+                    .setParameter("to", to).setParameter("why", reasonText.isEmpty() || a.equals("REINSTATE") ? null : reasonText)
+                    .setParameter("by", me.getId()).setParameter("id", id).setParameter("from", from).executeUpdate();
+        });
+        if (changed == null || changed == 0) throw new IllegalArgumentException("This application is no longer " + from.toLowerCase(Locale.ROOT) + ". Refresh and check.");
+        String verb = a.equals("APPROVE") ? "Approved" : a.equals("REJECT") ? "Rejected" : a.equals("UPDATE") ? "Changed the fee and limit of" : a.equals("SUSPEND") ? "Suspended" : "Reinstated";
+        String detail = terms ? " (fee " + new java.math.BigDecimal(fee).movePointLeft(2).toPlainString() + "%, daily limit SLE " + new java.math.BigDecimal(limit).movePointLeft(2).toPlainString() + ")" : "";
+        audit.record(me, "AGENTS", "AGENT_BUSINESS_" + a, verb + " a Developer account" + detail, id, null, reasonText.isEmpty() ? null : reasonText, null);
+        try {
+            if (a.equals("APPROVE") || a.equals("REINSTATE")) {
+                wallet.notifyAgent(id, "Your Developer account is active", "Your application was approved. Your business wallet is now active in the DeenWallet Agents app.", new String[0][]);
+            } else if (a.equals("REJECT") || a.equals("SUSPEND")) {
+                wallet.notifyAgent(id, a.equals("REJECT") ? "Developer application not approved" : "Developer account paused", "Reason: " + reasonText, new String[0][]);
+            }
+        } catch (RuntimeException ignored) {
+            // the decision stands even if the email cannot be queued
+        }
+        return detail(id);
     }
 
     /** WAEC selling for an agent. action: APPROVE or REJECT (a waiting request; REJECT needs a reason), SUSPEND (approved, reason needed), REINSTATE. Needs the admin PIN. */

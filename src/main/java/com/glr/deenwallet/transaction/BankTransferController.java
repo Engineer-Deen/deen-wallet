@@ -20,7 +20,10 @@ public class BankTransferController {
 
     @GetMapping("/banks")
     public ResponseEntity<List<BankOptionResponse>> banks() {
-        return ResponseEntity.ok(bankTransferService.listAvailableBanks());
+        // The server already keeps this list; the phone may keep it for 5 minutes too.
+        return ResponseEntity.ok()
+                .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofMinutes(5)).cachePrivate())
+                .body(bankTransferService.listAvailableBanks());
     }
 
     @GetMapping("/verify-account")

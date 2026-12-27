@@ -5122,6 +5122,7 @@
                     loginScreen.classList.remove('active'); mainScreen.classList.add('active');
                     showToast('Welcome, ' + (user.fullName || data.firstName || 'Admin') + '!');
                     updateAdminSessionActive(); setBottomNavActive('home'); showMainSection('dashboard'); loadWhatsApp(); loadUsers();
+                    showAdminPinModal('Enter your PIN to continue.');
                 }).catch(function (error) {
                     loginErrorText.textContent = error.message || 'Login failed. Check your credentials.'; show(loginError);
                     if (error.status === 423 || error.recovery === 'OTP') {
@@ -5539,6 +5540,7 @@
                         cxStat('Waiting for review', String(s.pending || 0), 'new sign-ups', 'warning')
                         + cxStat('Approved', String(s.approved || 0), 'can pay cash outs', 'success')
                         + cxStat('WAEC requests', String(s.waecPending || 0), 'want to sell pins', 'warning')
+                        + cxStat('Developer requests', String(s.businessPending || 0), 'want the API', 'warning')
                         + cxStat('Rejected', String(s.rejected || 0), '&nbsp;')
                         + cxStat('Suspended', String(s.suspended || 0), '&nbsp;');
                 }).catch(function (e) {
@@ -5549,7 +5551,7 @@
                 agLoadList(true);
             }
             function agRenderChips() {
-                document.getElementById('ag-chips').innerHTML = [['PENDING', 'Waiting'], ['WAEC', 'WAEC requests'], ['APPROVED', 'Approved'], ['REJECTED', 'Rejected'], ['SUSPENDED', 'Suspended'], ['ALL', 'All']].map(function (c) {
+                document.getElementById('ag-chips').innerHTML = [['PENDING', 'Waiting'], ['WAEC', 'WAEC requests'], ['BUSINESS', 'Developer'], ['APPROVED', 'Approved'], ['REJECTED', 'Rejected'], ['SUSPENDED', 'Suspended'], ['ALL', 'All']].map(function (c) {
                     return '<button type="button" class="audit-chip' + (agStatus === c[0] ? ' active' : '') + '" data-ag="' + c[0] + '">' + c[1] + '</button>';
                 }).join('');
             }
@@ -5575,7 +5577,7 @@
                     box.innerHTML = agItems.length ? agItems.map(function (a, i) {
                         return '<div class="audit-row" data-agi="' + i + '" style="cursor:pointer;"><div class="audit-main"><div class="audit-title">' + escapeHtml(a.fullName) + '</div>'
                             + '<div class="audit-sub">' + escapeHtml(a.shopName) + ' &middot; ' + escapeHtml(a.city) + (a.agentCode ? ' &middot; Code ' + escapeHtml(a.agentCode) : '') + '<br>' + escapeHtml(a.phone) + (a.emailVerified ? '' : ' &middot; email not confirmed') + '</div></div>'
-                            + '<div class="audit-time">' + agPill(a.status) + (a.waecStatus === 'PENDING' ? ' <span class="wallet-pill">WAEC request</span>' : '') + (a.locked ? ' <span class="wallet-pill bad">Locked</span>' : (a.active === false ? ' <span class="wallet-pill bad">Deactivated</span>' : '')) + '<br>' + (wTime(a.createdAt) || '') + '</div></div>';
+                            + '<div class="audit-time">' + agPill(a.status) + (a.waecStatus === 'PENDING' ? ' <span class="wallet-pill">WAEC request</span>' : '') + (a.businessStatus === 'PENDING' ? ' <span class="wallet-pill">Developer request</span>' : '') + (a.locked ? ' <span class="wallet-pill bad">Locked</span>' : (a.active === false ? ' <span class="wallet-pill bad">Deactivated</span>' : '')) + '<br>' + (wTime(a.createdAt) || '') + '</div></div>';
                     }).join('') : '<div class="wallet-note" style="margin:10px 0;">No agents found.</div>';
                     if (d.hasMore) show(more); else hide(more);
                 }).catch(function (e) {
@@ -5637,6 +5639,27 @@
                             + '<div class="fp-actions">' + wacts.map(function (a) { return '<button class="' + a[2] + '" data-agw="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
                     }
                 }
+                if (d.business) {
+                    var bz = d.business, bzm = function (n) { return 'SLE ' + (Number(n || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+                    var BZ_TYPE = { RETAIL: 'Shop or retail', ONLINE_STORE: 'Online store', SERVICES: 'Services', EDUCATION: 'School or education', FINTECH: 'Fintech or payments', NGO: 'NGO or charity', OTHER: 'Other' };
+                    var BZ_VOL = { LT_10K: 'Less than SLE 10,000', '10K_100K': 'SLE 10,000 to 100,000', '100K_1M': 'SLE 100,000 to 1,000,000', GT_1M: 'More than SLE 1,000,000' };
+                    h += '<div class="fp-section-title">Developer account</div>' + agRow('Status', AG_LABEL[bz.status] || bz.status) + agRow('Business', bz.businessName)
+                        + agRow('Kind of business', BZ_TYPE[bz.businessType] || bz.businessType) + (bz.website ? agRow('Website', bz.website) : '')
+                        + agRow('What it does', bz.description) + agRow('Why it needs the API', bz.purpose) + agRow('Expects each month', BZ_VOL[bz.expectedVolume] || bz.expectedVolume)
+                        + agRow('Agreement', 'Version ' + bz.agreementVersion + ', signed as ' + bz.signedName + ' on ' + fpTime(bz.acceptedAt)) + agRow('Applied', fpTime(bz.requestedAt))
+                        + (bz.status === 'APPROVED' || bz.status === 'SUSPENDED' ? agRow('Deposit fee', (bz.feeBps / 100).toFixed(2) + '%') + agRow('Daily limit', bzm(bz.dailyLimitMinor)) + agRow('Business wallet', bzm(bz.balanceMinor)) : '')
+                        + (bz.reviewedAt ? agRow('Decided by', (bz.reviewedBy || '') + ' - ' + fpTime(bz.reviewedAt)) : '') + (bz.rejectReason ? agRow('Reason', bz.rejectReason) : '');
+                    var bacts = { PENDING: [['APPROVE', 'Approve', 'btn-primary'], ['REJECT', 'Reject', 'btn-danger']], APPROVED: [['UPDATE', 'Save fee and limit', 'btn-primary'], ['SUSPEND', 'Suspend', 'btn-danger']], SUSPENDED: [['REINSTATE', 'Reinstate', 'btn-primary']], REJECTED: [] }[bz.status] || [];
+                    if (bacts.length) {
+                        var bterms = bz.status === 'PENDING' || bz.status === 'APPROVED';
+                        h += '<div class="fp-verify"><span style="color:var(--muted);">Check the agent, the business and the answers before you approve. The agent has already been ID-verified.</span>'
+                            + (bterms ? '<input id="ag-bfee" inputmode="decimal" maxlength="5" placeholder="Deposit fee % (for example 1.5)" autocomplete="off" value="' + (bz.status === 'APPROVED' ? (bz.feeBps / 100).toFixed(2) : '') + '" />'
+                                + '<input id="ag-blimit" inputmode="decimal" maxlength="10" placeholder="Daily limit in SLE (for example 50000)" autocomplete="off" value="' + (bz.status === 'APPROVED' ? String(bz.dailyLimitMinor / 100) : '') + '" />' : '')
+                            + '<input id="ag-breason" maxlength="300" placeholder="Reason (needed to reject or suspend; the agent will see it)" autocomplete="off" />'
+                            + '<input id="ag-bpin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
+                            + '<div class="fp-actions">' + bacts.map(function (a) { return '<button class="' + a[2] + '" data-agb="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
+                    }
+                }
                 if (d.reviewedAt) h += '<div class="fp-section-title">Decision</div>' + agRow('By', d.reviewedBy) + agRow('When', fpTime(d.reviewedAt)) + (d.rejectReason ? agRow('Reason', d.rejectReason) : '');
                 var acts = { PENDING: [['APPROVE', 'Approve', 'btn-primary'], ['REJECT', 'Reject', 'btn-danger']], APPROVED: [['SUSPEND', 'Suspend', 'btn-danger']], SUSPENDED: [['REINSTATE', 'Reinstate', 'btn-primary']], REJECTED: [] }[d.status] || [];
                 if (acts.length) {
@@ -5679,6 +5702,25 @@
                         fullName: document.getElementById('ag-e-name').value.trim(), email: document.getElementById('ag-e-email').value.trim(), phone: document.getElementById('ag-e-phone').value.trim() } }).then(function (u) {
                         showToast('Details saved.'); renderAgent(u); loadAgentsMenu();
                     }).catch(function (e) { showToast(e.message || 'Could not save.'); sv.disabled = false; });
+                    return;
+                }
+                var bb = ev.target.closest('[data-agb]');
+                if (bb && agCur) {
+                    var bact = bb.getAttribute('data-agb'), bterm = bact === 'APPROVE' || bact === 'UPDATE';
+                    var bfeeEl = document.getElementById('ag-bfee'), blimEl = document.getElementById('ag-blimit');
+                    var bfee = bfeeEl ? parseFloat(String(bfeeEl.value).replace(',', '.')) : null, blim = blimEl ? parseFloat(String(blimEl.value).replace(/,/g, '')) : null;
+                    var breason = (document.getElementById('ag-breason').value || '').trim(), bpin = (document.getElementById('ag-bpin').value || '').trim();
+                    if ((bact === 'REJECT' || bact === 'SUSPEND') && breason.length < 3) { showToast('Write the reason first.'); return; }
+                    if (bterm && !(bfee >= 0 && bfee <= 10)) { showToast('Enter a deposit fee between 0 and 10 percent.'); return; }
+                    if (bterm && !(blim > 0 && blim <= 10000000)) { showToast('Enter a daily limit in SLE (up to 10,000,000).'); return; }
+                    if (!/^\d{4}$/.test(bpin)) { showToast('Enter your 4-digit PIN.'); return; }
+                    var blabel = { APPROVE: 'Approve this Developer account', REJECT: 'Reject this Developer application', UPDATE: 'Save the fee and limit', SUSPEND: 'Suspend this Developer account', REINSTATE: 'Reinstate this Developer account' }[bact];
+                    showModal(blabel, blabel + ' (' + agCur.fullName + ')?', function () {
+                        bb.disabled = true;
+                        adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/business', { method: 'POST', body: { action: bact, reason: breason, pin: bpin, feePercent: bterm ? bfee : null, dailyLimit: bterm ? blim : null } }).then(function (u) {
+                            showToast('Done.'); renderAgent(u); loadAgentsMenu();
+                        }).catch(function (e) { showToast(e.message || 'Could not save.'); bb.disabled = false; });
+                    });
                     return;
                 }
                 var wb = ev.target.closest('[data-agw]');

@@ -14,9 +14,12 @@ public class AsyncConfig {
     @Bean(name = "emailTaskExecutor")
     public Executor emailTaskExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(4);
+        // Core = max, because a pool only grows beyond its core size once the whole queue is full.
+        executor.setCorePoolSize(8);
         executor.setMaxPoolSize(8);
-        executor.setQueueCapacity(1000);
+        executor.setQueueCapacity(5000);
+        executor.setAllowCoreThreadTimeOut(true);
+        executor.setKeepAliveSeconds(60);
         executor.setThreadNamePrefix("deen-email-");
         executor.setWaitForTasksToCompleteOnShutdown(false);
         executor.initialize();

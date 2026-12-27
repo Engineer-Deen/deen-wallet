@@ -168,6 +168,17 @@ input,select{border-radius:16px;padding:14px 16px}
 .dg-ar{width:20px;height:20px;fill:none;stroke:var(--mu);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .dr .dr-danger{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:6px;min-height:56px;border:1px solid rgba(192,57,43,.4);border-radius:20px;background:transparent;color:var(--er);font-weight:700;font-size:15.5px;padding:0}
 .dr-danger svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.bnav{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--card);border-top:1px solid var(--bd);padding:6px 12px calc(6px + env(safe-area-inset-bottom))}
+.bnav button{border:0;background:none;color:var(--mu);font:inherit;font-size:11.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;border-radius:16px;cursor:pointer}
+.bnav button svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.bnav button.on{color:var(--g2);background:rgba(31,169,122,.13)}
+.bal.off{background:linear-gradient(135deg,#5f6f68,#46544e)}
+.bz-note{margin:12px 0 0;padding:12px;border-radius:14px;background:var(--bg);border:1px solid var(--bd);font-size:13px;line-height:1.45;color:var(--mu)}
+.agr{max-height:210px;overflow-y:auto;white-space:pre-wrap;font-size:12.5px;line-height:1.5;padding:12px;border:1px solid var(--bd);border-radius:14px;background:var(--bg);margin-top:6px}
+.chk{display:flex;align-items:flex-start;gap:10px;margin:12px 0 0;font-size:13px;font-weight:500;color:var(--tx)}
+.chk input{width:20px;height:20px;padding:0;flex:none;margin:1px 0 0}
+.sup-btn{display:flex;align-items:center;gap:12px;width:100%;padding:14px;margin-top:10px;border:1px solid var(--bd);border-radius:16px;background:var(--bg);color:var(--tx);font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+.sup-btn small{display:block;font-weight:500;color:var(--mu);margin-top:2px}
 </style>
 </head>
 <body>
@@ -177,6 +188,7 @@ input,select{border-radius:16px;padding:14px 16px}
   <div class="dg">
     <button type="button" id="dr-home"><i class="dg-ic ic-g"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg></i><span>Home</span><svg class="dg-ar" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
     <button type="button" id="dr-prof"><i class="dg-ic ic-b"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-4 4-6 7.5-6s6.7 2 7.5 6"/></svg></i><span>Profile</span><svg class="dg-ar" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button type="button" id="dr-dev"><i class="dg-ic ic-g"><svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m14 4-4 16"/></svg></i><span>Developer</span><svg class="dg-ar" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
   </div>
   <button type="button" class="dr-danger" id="dr-out"><svg viewBox="0 0 24 24"><path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H9"/><path d="M15 8l4 4-4 4M19 12H9"/></svg>Sign out</button>
 </div></div>
@@ -471,6 +483,54 @@ input,select{border-radius:16px;padding:14px 16px}
   <div id="pf-rows"></div>
 </div>
 
+<div class="card hide" id="v-biz">
+  <div class="bal off" id="bz-bal"><small id="bz-name">Business wallet</small><div class="amt" id="bz-amt" style="font-size:30px;font-weight:800;margin:6px 0 2px">SLE 0.00</div><small id="bz-state">Inactive</small></div>
+  <div id="bz-off">
+    <p class="bz-note" id="bz-offtxt"></p>
+    <button class="btn" id="bz-open">Open Developer</button>
+  </div>
+  <div id="bz-on" class="hide">
+    <div class="sec-h"><h2>Incoming deposits</h2></div>
+    <p class="bz-note">Deposits from your customers will appear here, with every action on your integration.</p>
+  </div>
+</div>
+
+<div class="card hide" id="v-support">
+  <h2>Support</h2><p class="sub">Our team can help with your agent account, cash outs and your Developer account.</p>
+  <a class="sup-btn" id="sp-wa" href="#" target="_blank" rel="noopener"><span><b>WhatsApp</b><small id="sp-wa-t"></small></span></a>
+  <a class="sup-btn" id="sp-em" href="#"><span><b>Email</b><small id="sp-em-t"></small></span></a>
+</div>
+
+<div class="card hide" id="v-dev">
+  <div class="panel-head"><button type="button" id="dv-back" aria-label="Back">&#8592;</button><h2>Developer</h2></div>
+  <div id="dv-load"><div class="spin"></div></div>
+  <div id="dv-state" class="hide">
+    <div class="center"><span class="badge" id="dv-badge"></span></div>
+    <h2 class="center" id="dv-title" style="margin-top:12px"></h2>
+    <p class="sub center" id="dv-text"></p>
+    <div id="dv-rows"></div>
+  </div>
+  <div id="dv-form" class="hide">
+    <p class="sub">Apply to use the DeenWallet API to collect payments from your customers. We review every application before your business wallet and keys are activated.</p>
+    <div class="bz-note hide" id="dv-rej"></div>
+    <label for="bz-bname">Business name</label><input id="bz-bname" maxlength="150" autocomplete="organization">
+    <label for="bz-type">Kind of business</label>
+    <select id="bz-type"><option value="">Choose...</option><option value="RETAIL">Shop or retail</option><option value="ONLINE_STORE">Online store</option><option value="SERVICES">Services</option><option value="EDUCATION">School or education</option><option value="FINTECH">Fintech or payments</option><option value="NGO">NGO or charity</option><option value="OTHER">Other</option></select>
+    <label for="bz-site">Website or app link (optional)</label><input id="bz-site" type="url" inputmode="url" maxlength="200" placeholder="https://example.com" autocapitalize="none">
+    <label for="bz-desc">What does your business do?</label><textarea id="bz-desc" maxlength="600"></textarea>
+    <label for="bz-why">Why do you need the API?</label><textarea id="bz-why" maxlength="600" placeholder="For example: customers pay for orders on my website."></textarea>
+    <label for="bz-vol">How much do you expect to collect each month?</label>
+    <select id="bz-vol"><option value="">Choose...</option><option value="LT_10K">Less than SLE 10,000</option><option value="10K_100K">SLE 10,000 to 100,000</option><option value="100K_1M">SLE 100,000 to 1,000,000</option><option value="GT_1M">More than SLE 1,000,000</option></select>
+    <p class="bz-note">We check that you are the owner with the ID and selfie you gave when you became an agent, so you do not need to upload them again.</p>
+    <label>Partner agreement</label>
+    <div class="agr" id="bz-agr"></div>
+    <label class="chk"><input type="checkbox" id="bz-ok"><span>I have read and accept the partner agreement.</span></label>
+    <label for="bz-sign">Type your full name to sign</label><input id="bz-sign" maxlength="120" autocomplete="name">
+    <div class="msg" id="dv-msg"></div>
+    <button class="btn" id="dv-go">Submit application</button>
+  </div>
+</div>
+
 <div class="card hide" id="v-status">
   <div class="center"><span class="badge" id="st-badge"></span></div>
   <h2 class="center" id="st-title" style="margin-top:12px"></h2>
@@ -481,6 +541,11 @@ input,select{border-radius:16px;padding:14px 16px}
 
 <p class="note">DeenWallet Transfer - Agents. Never share your PIN or codes with anyone.</p>
 </div>
+<nav class="bnav hide" id="bnav" aria-label="Main">
+  <button type="button" id="bn-home" class="on"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>Home</button>
+  <button type="button" id="bn-biz"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1"/></svg>Wallet</button>
+  <button type="button" id="bn-sup"><svg viewBox="0 0 24 24"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><path d="M4 13a2 2 0 0 1 2-2h1v6H6a2 2 0 0 1-2-2z"/><path d="M20 13a2 2 0 0 0-2-2h-1v6h1a2 2 0 0 0 2-2z"/><path d="M15 20h2a3 3 0 0 0 3-3"/></svg>Support</button>
+</nav>
 
 <script src="/human-check.js"></script>
 <script>
@@ -493,8 +558,22 @@ input,select{border-radius:16px;padding:14px 16px}
   var photos = { front: '', back: '', selfie: '' }, pickFor = null, regEmail = '';
 
   function $(id) { return document.getElementById(id); }
-  var VIEWS = ['v-boot', 'v-login', 'v-reg', 'v-code', 'v-status', 'v-wallet', 'v-profile'];
-  function show(id) { if (id === 'v-login') loginStep(1); VIEWS.forEach(function (v) { $(v).classList.toggle('hide', v !== id); }); $('menu-btn').classList.toggle('hide', id !== 'v-wallet' && id !== 'v-profile'); topScroll(); }
+  var VIEWS = ['v-boot', 'v-login', 'v-reg', 'v-code', 'v-status', 'v-wallet', 'v-profile', 'v-biz', 'v-support', 'v-dev'];
+  function show(id) {
+    if (id === 'v-login') { loginStep(1); bz = null; }
+    VIEWS.forEach(function (v) { $(v).classList.toggle('hide', v !== id); });
+    $('menu-btn').classList.toggle('hide', id !== 'v-wallet' && id !== 'v-profile' && id !== 'v-biz' && id !== 'v-support');
+    syncNav(); topScroll();
+  }
+  // Bottom tabs: Home, Wallet, Support. Hidden on every other screen and while a Home service is open.
+  var TABS = { 'v-wallet': 'bn-home', 'v-biz': 'bn-biz', 'v-support': 'bn-sup' };
+  function syncNav() {
+    var cur = '';
+    Object.keys(TABS).forEach(function (v) { if (!$(v).classList.contains('hide')) cur = v; });
+    var panel = cur === 'v-wallet' && $('w-main').classList.contains('hide');
+    $('bnav').classList.toggle('hide', !cur || panel);
+    ['bn-home', 'bn-biz', 'bn-sup'].forEach(function (b) { $(b).classList.toggle('on', !!cur && TABS[cur] === b); });
+  }
   function topScroll() { var w = document.querySelector('.wrap'); if (w) w.scrollTop = 0; }
   function say(id, text, ok) { var e = $(id); e.textContent = text || ''; e.className = 'msg' + (text ? ' show ' + (ok ? 'ok' : 'err') : ''); }
   function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = on ? 'Please wait...' : label; }
@@ -721,6 +800,89 @@ input,select{border-radius:16px;padding:14px 16px}
   };
   $('dr-out').onclick = function () { drawer(false); signOut(); };
   $('pf-back').onclick = function () { openPanel(''); show('v-wallet'); };
+  // ---------- Wallet tab, Support tab and the Developer application
+  var bz = null;
+  function loadBiz() {
+    return api('/api/agent/business', { auth: true }).then(function (s) { bz = s; renderBiz(); renderSupport(); return s; }).catch(handled);
+  }
+  function renderBiz() {
+    var s = bz || { status: 'NONE' }, on = s.status === 'APPROVED';
+    $('bz-bal').classList.toggle('off', !on);
+    $('bz-amt').textContent = money(on ? s.balanceMinor : 0);
+    $('bz-name').textContent = s.businessName || 'Business wallet';
+    $('bz-state').textContent = on ? 'Active' : (s.status === 'PENDING' ? 'Waiting for approval' : (s.status === 'SUSPENDED' ? 'Paused' : 'Inactive'));
+    $('bz-on').classList.toggle('hide', !on);
+    $('bz-off').classList.toggle('hide', on);
+    var t = {
+      NONE: 'Your business wallet is not active. Apply for a Developer account to collect payments from your customers with the DeenWallet API.',
+      PENDING: 'Your Developer application is being reviewed. Your business wallet becomes active when it is approved.',
+      REJECTED: 'Your Developer application was not approved. Open Developer to see why and to apply again.',
+      SUSPENDED: 'Your Developer account is paused. Please contact support.'
+    };
+    $('bz-offtxt').textContent = t[s.status] || t.NONE;
+    $('bz-open').textContent = s.status === 'NONE' ? 'Apply for a Developer account' : (s.status === 'REJECTED' ? 'Apply again' : 'Open Developer');
+  }
+  function renderSupport() {
+    var sp = (bz && bz.support) || {};
+    var wa = String(sp.whatsapp || '').replace(/[^0-9]/g, '');
+    $('sp-wa').classList.toggle('hide', !wa);
+    if (wa) { $('sp-wa').href = 'https://wa.me/' + wa; $('sp-wa-t').textContent = '+' + wa; }
+    $('sp-em').classList.toggle('hide', !sp.email);
+    if (sp.email) { $('sp-em').href = 'mailto:' + sp.email; $('sp-em-t').textContent = sp.email; }
+  }
+  $('bn-home').onclick = function () { openPanel(''); show('v-wallet'); loadWallet().catch(handled); };
+  $('bn-biz').onclick = function () { show('v-biz'); renderBiz(); loadBiz(); };
+  $('bn-sup').onclick = function () { show('v-support'); renderSupport(); loadBiz(); };
+  $('bz-open').onclick = function () { openDev(); };
+  $('dr-dev').onclick = function () { drawer(false); openDev(); };
+  $('dv-back').onclick = function () { openPanel(''); show('v-wallet'); loadWallet().catch(handled); };
+  function openDev() {
+    show('v-dev');
+    $('dv-load').classList.remove('hide'); $('dv-state').classList.add('hide'); $('dv-form').classList.add('hide');
+    loadBiz().then(function () { renderDev(); });
+  }
+  function renderDev() {
+    var s = bz || { status: 'NONE' }, form = s.status === 'NONE' || s.status === 'REJECTED';
+    $('dv-load').classList.add('hide');
+    $('dv-form').classList.toggle('hide', !form);
+    $('dv-state').classList.toggle('hide', form);
+    if (form) {
+      $('bz-agr').textContent = s.agreementText || '';
+      $('dv-rej').classList.toggle('hide', !(s.status === 'REJECTED'));
+      $('dv-rej').textContent = s.status === 'REJECTED' ? 'Your last application was not approved' + (s.rejectReason ? ': ' + s.rejectReason : '.') + ' You can apply again.' : '';
+      say('dv-msg', '');
+      return;
+    }
+    var map = {
+      PENDING: ['Under review', 'Application received', 'We are reviewing your application. We will tell you here when it is approved.'],
+      APPROVED: ['Active', 'Developer account active', 'Your business wallet is active. Your API keys, webhook and documentation are coming next.'],
+      SUSPENDED: ['Paused', 'Developer account paused', 'Your Developer account is paused. Please contact support.']
+    };
+    var m = map[s.status] || map.PENDING;
+    $('dv-badge').textContent = m[0]; $('dv-badge').className = 'badge ' + (s.status === 'APPROVED' ? 'b-a' : 'b-p');
+    $('dv-title').textContent = m[1]; $('dv-text').textContent = m[2];
+    fillRows($('dv-rows'), s.status === 'APPROVED'
+      ? [['Business', s.businessName || ''], ['API keys', 'Coming next'], ['Webhook', 'Coming next'], ['Documentation', 'Coming next']]
+      : [['Business', s.businessName || '']]);
+  }
+  $('dv-go').onclick = function () {
+    var v = function (id) { return $(id).value.trim(); };
+    if (!v('bz-bname')) return say('dv-msg', 'Enter your business name.');
+    if (!$('bz-type').value) return say('dv-msg', 'Choose what kind of business this is.');
+    if (v('bz-desc').length < 10) return say('dv-msg', 'Tell us a little more about what your business does.');
+    if (v('bz-why').length < 10) return say('dv-msg', 'Tell us a little more about why you need the API.');
+    if (!$('bz-vol').value) return say('dv-msg', 'Choose how much you expect to collect each month.');
+    if (!$('bz-ok').checked) return say('dv-msg', 'Please accept the partner agreement to continue.');
+    if (!v('bz-sign')) return say('dv-msg', 'Type your full name to sign.');
+    busy($('dv-go'), true, 'Submit application'); say('dv-msg', '');
+    api('/api/agent/business/apply', { auth: true, body: {
+      businessName: v('bz-bname'), businessType: $('bz-type').value, website: v('bz-site'), description: v('bz-desc'), purpose: v('bz-why'),
+      expectedVolume: $('bz-vol').value, signedName: v('bz-sign'), accepted: true, agreementVersion: (bz && bz.agreementVersion) || ''
+    } }).then(function (s) { bz = s; renderBiz(); renderDev(); topScroll(); })
+      .catch(function (e) { if (!handled(e)) say('dv-msg', e.message || 'Could not send your application.'); })
+      .then(function () { busy($('dv-go'), false, 'Submit application'); });
+  };
+
   // ---------- PIN screen (full screen): confirm a transaction, unlock the app, create or reset the PIN
   var pm = { mode: '', done: null, val: '', busy: false, dead: false }, locked = false;
   (function () {
@@ -850,6 +1012,7 @@ input,select{border-radius:16px;padding:14px 16px}
   function openPanel(name) {
     PANELS.forEach(function (p) { $('w-panel-' + p).classList.toggle('hide', p !== name); });
     $('w-main').classList.toggle('hide', !!name);
+    syncNav();
     if (name === 'withdraw') initWithdraw();
     if (name === 'waec') initWaec();
     if (name === 'abroad') initAbroad();

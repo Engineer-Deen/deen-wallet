@@ -26,6 +26,8 @@ public class AgentAdminController {
 
     public record AccountIn(String action) { }
 
+    public record BusinessIn(String action, String reason, String pin, java.math.BigDecimal feePercent, java.math.BigDecimal dailyLimit) { }
+
     public record ContactIn(String fullName, String email, String phone) { }
 
     private final AgentAdminService service;
@@ -70,6 +72,12 @@ public class AgentAdminController {
     @PostMapping("/{id}/waec")
     public ResponseEntity<Map<String, Object>> waec(@PathVariable("id") UUID id, @RequestBody DecisionIn r) {
         return ResponseEntity.ok(service.waecDecide(admin(), id, r.action(), r.reason(), r.pin()));
+    }
+
+    /** Developer account (business API) of this agent: action APPROVE, REJECT, UPDATE, SUSPEND or REINSTATE (fee percent and daily limit for APPROVE and UPDATE, reason for REJECT and SUSPEND, and the admin PIN). */
+    @PostMapping("/{id}/business")
+    public ResponseEntity<Map<String, Object>> business(@PathVariable("id") UUID id, @RequestBody BusinessIn r) {
+        return ResponseEntity.ok(service.businessDecide(admin(), id, r.action(), r.reason(), r.pin(), r.feePercent(), r.dailyLimit()));
     }
 
     /** action: ACTIVATE, DEACTIVATE, UNLOCK, RESET_LOGIN or VERIFY_EMAIL. */

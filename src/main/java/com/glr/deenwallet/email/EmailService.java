@@ -51,6 +51,7 @@ public class EmailService {
                 EmailTemplates.otpEmail(code, expiryMinutes));
     }
 
+    @Async("emailTaskExecutor")
     public void sendWelcomeEmail(User user) {
         send(user.getEmail(), "Welcome to DeenWallet Transfer",
                 EmailTemplates.welcomeEmail(
@@ -137,6 +138,7 @@ public class EmailService {
     }
 
     /** Receipt for a completed transfer. Amounts are shown in major units (SLE) converted from minor units. */
+    @Async("emailTaskExecutor")
     public void sendTransactionCompletedEmail(
             String toEmail,
             Transaction transaction
@@ -171,6 +173,7 @@ public class EmailService {
         return null;
     }
 
+    @Async("emailTaskExecutor")
     public void sendTransactionFailedEmail(
             String toEmail,
             Transaction transaction

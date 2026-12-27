@@ -32,6 +32,34 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private final UserRepository userRepository;
     private final com.glr.deenwallet.auth.DeviceSessionService deviceSessions;
 
+    /** What the filter needs to know about an account, remembered for a few seconds so a burst of requests reads the database once. */
+    private record Snap(String role, boolean active, boolean locked, int pinAttempts, boolean recoveryRequired, long at) { }
+    private static final long STATUS_TTL_MS = 3_000L;
+    private final java.util.concurrent.ConcurrentHashMap<UUID, Snap> statusCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Forgets what is remembered about this account, so its next request reads the database. */
+    public void forget(UUID userId) {
+        if (userId != null) statusCache.remove(userId);
+    }
+
+    /** Only healthy accounts are remembered, so a blocked account that is then unblocked is never held back by an old answer. */
+    private Snap status(UUID id) {
+        long now = System.currentTimeMillis();
+        Snap s = statusCache.get(id);
+        if (s != null && now - s.at() < STATUS_TTL_MS) return s;
+        User u = userRepository.findById(id).orElse(null);
+        if (u == null) { statusCache.remove(id); return null; }
+        s = new Snap(u.getRole(), u.isActive(), u.isLocked(), u.getPinAttempts(), u.isAdminRecoveryRequired(), now);
+        boolean healthy = s.active() && !s.locked() && s.pinAttempts() < 2 && !s.recoveryRequired();
+        if (healthy) {
+            if (statusCache.size() > 20_000) statusCache.clear();
+            statusCache.put(id, s);
+        } else {
+            statusCache.remove(id);
+        }
+        return s;
+    }
+
     @Override
     protected void doFilterInternal(
             @NonNull HttpServletRequest req,
@@ -71,15 +99,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     //    Admins are also blocked after 2 or more failed PIN attempts, and a super
                     //    admin is blocked while admin recovery is required.
                     boolean privileged = "ADMIN".equals(role) || "SUPER_ADMIN".equals(role);
-                    User current = userRepository.findById(UUID.fromString(uid)).orElse(null);
+                    Snap current = status(UUID.fromString(uid));
 
                     boolean invalid = current == null
-                            || !role.equals(current.getRole())
-                            || !current.isActive()
-                            || current.isLocked();
+                            || !role.equals(current.role())
+                            || !current.active()
+                            || current.locked();
                     if (!invalid && privileged) {
-                        invalid = current.getPinAttempts() >= 2
-                                || ("SUPER_ADMIN".equals(role) && current.isAdminRecoveryRequired());
+                        invalid = current.pinAttempts() >= 2
+                                || ("SUPER_ADMIN".equals(role) && current.recoveryRequired());
                     }
                     if (invalid) {
                         SecurityContextHolder.clearContext();
