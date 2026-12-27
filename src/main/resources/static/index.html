@@ -2436,8 +2436,7 @@
         .cx-phone .pl-inp { border-radius:0 14px 14px 0; min-width:0; }
         textarea.pl-inp { min-height:70px; padding:12px 14px; resize:none; }
         .pl-help { font-size:12px; color:var(--muted); margin-top:6px; line-height:1.45; }
-        .pl-who { margin-top:8px; padding:10px 12px; border-radius:12px; background:#EAF6F8; color:#0F5E70; font-size:13px; font-weight:700; }
-        .pl-who.bad { background:#FDECEA; color:var(--error); }
+
         .pl-fee { margin-top:16px; padding:12px 14px; border-radius:14px; background:#F2FAFB; border:1px solid #D6ECF0; font-size:12.5px; color:#2A4A54; line-height:1.5; }
         .pl-share { text-align:center; padding:6px 0 2px; }
         .pl-share h2 { margin:0 0 2px; font-size:19px; }
@@ -3390,9 +3389,9 @@
                     <span class="home-tile-ic has-logo" aria-hidden="true"><img src="assets/waec-logo.png" alt="WAEC" decoding="async" /></span>
                     <span class="home-tile-text"><strong>WAEC pin</strong><span>Buy your pin</span></span>
                 </button>
-                <button type="button" class="home-tile" data-home-service="PAY_LINK">
-                    <span class="home-tile-ic ic-green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></svg></span>
-                    <span class="home-tile-text"><strong>Pay link</strong><span>Get paid by anyone</span></span>
+                <button type="button" class="home-tile" data-home-service="CARD_WITHDRAW">
+                    <span class="home-tile-ic ic-green" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></span>
+                    <span class="home-tile-text"><strong>Card withdrawal</strong><span>Card to mobile money</span></span>
                 </button>
             </div>
 
@@ -5484,14 +5483,14 @@
             <div class="subscreen-heading">
                 <div class="subscreen-heading-icon" aria-hidden="true">&#128279;</div>
                 <div class="subscreen-heading-copy">
-                    <h1 class="greeting-title" id="pl-list-title">Payment links</h1>
-                    <p class="greeting-sub" id="pl-list-sub">Send a link. Anyone can pay you, even without an account.</p>
+                    <h1 class="greeting-title" id="pl-list-title">Wallet payment links</h1>
+                    <p class="greeting-sub" id="pl-list-sub">Get paid straight into your DeenWallet balance.</p>
                 </div>
             </div>
             <button type="button" class="btn-fill pl-new" id="pl-new-btn">+ New payment link</button>
             <div id="pl-list-error" class="inline-error hidden"><span><i class="ic ic-warn" aria-hidden="true"></i></span><span id="pl-list-error-text"></span></div>
             <div id="pl-list" class="pl-list"></div>
-            <div id="pl-empty" class="pl-empty hidden"><b>No payment links yet</b>Create one, share it on WhatsApp, and get paid straight to your mobile money or bank account.</div>
+            <div id="pl-empty" class="pl-empty hidden"><b>No wallet payment links yet</b>Create one, share it on WhatsApp, and get paid straight into your DeenWallet balance.</div>
         </div>
     </div>
 
@@ -5523,19 +5522,8 @@
                 <div class="section-label">Stays open for</div>
                 <div class="pl-seg" id="pl-exp-seg"><button type="button" data-v="1" aria-pressed="false">1 day</button><button type="button" data-v="7" aria-pressed="true">7 days</button><button type="button" data-v="30" aria-pressed="false">30 days</button><button type="button" data-v="0" aria-pressed="false">No end</button></div>
 
-                <div class="section-label" id="pl-dest-label">Money goes to</div>
-                <div class="pl-seg" id="pl-dest-seg"><button type="button" data-v="MOMO" aria-pressed="true">Mobile money</button><button type="button" data-v="BANK" aria-pressed="false">Bank account</button></div>
-                <div class="pl-help hidden" id="pl-wallet-help">The money is added to your DeenWallet balance as soon as it is paid. You can then use it to pay for services. The payer can pay by USSD, Orange Money, Africell Money or card.</div>
-                <div id="pl-momo-wrap" style="margin-top:10px;">
-                    <div class="phone-card"><div class="phone-prefix"><div class="flag-badge"><div style="background:#1EB53A"></div><div style="background:#fff"></div><div style="background:#0072C6"></div></div><span>+232</span></div>
-                        <input id="pl-phone" type="tel" inputmode="numeric" maxlength="14" placeholder="Orange Money or Africell number" autocomplete="off" /></div>
-                    <div id="pl-phone-who" class="pl-who hidden"></div>
-                </div>
-                <div id="pl-bank-wrap" class="hidden" style="margin-top:10px;">
-                    <select class="bank-select" id="pl-bank"><option value="">Choose bank</option></select>
-                    <input class="bank-account-input" id="pl-account" type="text" inputmode="numeric" maxlength="20" placeholder="Account number" autocomplete="off" style="margin-top:10px;" />
-                    <div id="pl-bank-who" class="pl-who hidden"></div>
-                </div>
+                <div class="section-label">Money goes to</div>
+                <div class="pl-help" id="pl-wallet-help">The money is added to your DeenWallet balance as soon as it is paid. You can then use it to pay for services. The payer can pay by USSD, Orange Money, Africell Money or card.</div>
                 <div id="pl-new-error" class="inline-error hidden"><span><i class="ic ic-warn" aria-hidden="true"></i></span><span id="pl-new-error-text"></span></div>
                 <button type="button" class="btn-fill" id="pl-create" style="width:100%;margin-top:16px;padding:14px;font-size:15px;">Create link</button>
             </div>
@@ -9202,9 +9190,8 @@
                 const kind = card.getAttribute('data-home-service');
                 if (kind === 'MORE') showPrimaryScreen('payment');
                 else if (kind === 'WAEC') openWaecService();
-                else if (kind === 'PAY_LINK') {
-                    if (typeof window.openPaymentLinks === 'function') window.openPaymentLinks();
-                } else openCustomerService(kind);
+                else if (kind === 'CARD_WITHDRAW') window.openBankInService('card');
+                else openCustomerService(kind);
             });
         })();
 
@@ -11851,7 +11838,10 @@
 
         window.openBankInService = async function (mode) {
             biMode = mode === 'card' ? 'card' : 'bank';
-            if (biMode === 'card' ? !biCardEnabled : !biEnabled) return;
+            if (biMode === 'card' ? !biCardEnabled : !biEnabled) {
+                try { await window.loadBankInConfig(); } catch (e) { /* ignore */ }      // the settings may not have loaded yet
+                if (biMode === 'card' ? !biCardEnabled : !biEnabled) { showToast((biMode === 'card' ? 'Card withdrawal' : 'Bank withdrawal') + ' is not available right now.'); return; }
+            }
             if (!biVerified) await window.loadBankInConfig();      // they may have just been approved
             if (!biVerified) { biKycPopup(); return; }
             biApplyMode();
@@ -13432,15 +13422,9 @@
         // PAYMENT LINKS: create a link, share it, see who paid
         const plScreens = ['screen-links', 'screen-link-new', 'screen-link-detail'];
         const plEl = (id) => document.getElementById(id);
-        let plBanks = null;
         let plDetailId = null;
         let plPoll = null;
         let plListReq = 0;
-        let plFromWallet = false;   // opened from the Wallet tab: new links default to "DeenWallet" and Back returns to the Wallet
-        let plMomo = null;      // { local, holderName, providerId } once the number is verified
-        let plBankVer = null;   // verified bank account result
-        let plVerifyTimer = null;
-        let plVerifyReq = 0;
         let plCloseArmed = null;
 
         function plMoney(minor) {
@@ -13493,11 +13477,7 @@
         // list
         async function plOpenList() {
             plShowScreen('screen-links');
-            plEl('pl-list-title').textContent = plFromWallet ? 'Wallet payment links' : 'Payment links';
-            plEl('pl-list-sub').textContent = plFromWallet ? 'Get paid straight into your DeenWallet balance.' : 'Send a link. Anyone can pay you, even without an account.';
-            plEl('pl-empty').innerHTML = plFromWallet
-                ? '<b>No wallet payment links yet</b>Create one, share it on WhatsApp, and get paid straight into your DeenWallet balance.'
-                : '<b>No payment links yet</b>Create one, share it on WhatsApp, and get paid straight to your mobile money or bank account.';
+
             plEl('pl-list').innerHTML = '';
             await plLoadList();
         }
@@ -13505,7 +13485,7 @@
             const req = ++plListReq;
             hide(plEl('pl-list-error'));
             try {
-                const rows = await apiRequest('/api/payment-requests', { params: { scope: plFromWallet ? 'wallet' : 'services' } });
+                const rows = await apiRequest('/api/payment-requests');
                 if (req !== plListReq) return;
                 const list = plEl('pl-list');
                 list.innerHTML = '';
@@ -13551,9 +13531,7 @@
             plEl('pl-d-recv').textContent = plMoney(l.receivedMinor);
             plEl('pl-d-count').textContent = String(Number(l.paidCount || 0));
             plEl('pl-d-prog').textContent = String(Number(l.inProgress || 0));
-            plEl('pl-d-dest').textContent = l.destType === 'WALLET' ? 'Money goes to your DeenWallet balance'
-                : 'Money goes to ' + (l.destHolderName || '') + ' · ' +
-                (l.destType === 'BANK' ? (l.destBankName || 'Bank') + ' ' : 'Mobile money ') + (l.destAccount || '');
+            plEl('pl-d-dest').textContent = 'Money goes to your DeenWallet balance';
             let svg = '';
             try { if (window.DWQR && l.link) svg = window.DWQR.svg(l.link, {}); } catch (_) { svg = ''; }
             plEl('pl-d-qr').innerHTML = svg || '';
@@ -13699,12 +13677,10 @@
             plEl('pl-title').value = '';
             plEl('pl-note').value = '';
             plEl('pl-amount').value = '';
-            plEl('pl-phone').value = '';
-            plEl('pl-account').value = '';
-            plSegSet('pl-amount-seg', 'fixed'); plSegSet('pl-reuse-seg', 'one'); plSegSet('pl-exp-seg', '7'); plSegSet('pl-dest-seg', 'MOMO');
-            plApplyAmountMode(); plApplyDest();
-            plMomo = null; plBankVer = null; plVerifyReq++;
-            hide(plEl('pl-phone-who')); hide(plEl('pl-bank-who')); plNewError('');
+
+            plSegSet('pl-amount-seg', 'fixed'); plSegSet('pl-reuse-seg', 'one'); plSegSet('pl-exp-seg', '7');
+            plApplyAmountMode();
+            plNewError('');
             plEl('pl-create').disabled = false;
             plEl('pl-create').textContent = 'Create link';
             plShowScreen('screen-link-new');
@@ -13714,87 +13690,13 @@
             plEl('pl-amount-wrap').classList.toggle('hidden', !fixed);
             plEl('pl-amount-help').textContent = fixed ? '' : 'The payer types how much to pay. Good for donations or a shop.';
         }
-        function plApplyDest() {
-            const wal = plFromWallet;   // a wallet link always pays into the balance: no destination to choose
-            const dest = plSegVal('pl-dest-seg');
-            plEl('pl-dest-label').classList.toggle('hidden', wal);
-            plEl('pl-dest-seg').classList.toggle('hidden', wal);
-            plEl('pl-momo-wrap').classList.toggle('hidden', wal || dest !== 'MOMO');
-            plEl('pl-bank-wrap').classList.toggle('hidden', wal || dest !== 'BANK');
-            plEl('pl-wallet-help').classList.toggle('hidden', !wal);
-            if (!wal && dest === 'BANK') plLoadBanks();
-        }
+
         plSeg('pl-amount-seg', plApplyAmountMode);
         plSeg('pl-reuse-seg');
         plSeg('pl-exp-seg');
-        plSeg('pl-dest-seg', plApplyDest);
 
-        function plLocal(v) { return cleanLocalPhone(v); }
-        plEl('pl-phone').addEventListener('input', async () => {
-            const local = plLocal(plEl('pl-phone').value);
-            plEl('pl-phone').value = local;
-            const who = plEl('pl-phone-who');
-            plMomo = null; plNewError('');
-            if (local.length < 8) { hide(who); return; }
-            who.className = 'pl-who'; who.textContent = 'Checking the number…'; show(who);
-            const req = ++plVerifyReq;
-            const r = await detectProviderAndName(local);
-            if (req !== plVerifyReq) return;
-            if (r && r.status === 'ok' && r.holderName && (r.providerId === 'm17' || r.providerId === 'm18')) {
-                plMomo = { local, holderName: r.holderName, providerId: r.providerId };
-                who.className = 'pl-who'; who.textContent = '✓ ' + r.holderName + ' · ' + (r.providerId === 'm17' ? 'Orange Money' : 'Africell Money');
-            } else {
-                who.className = 'pl-who bad';
-                who.textContent = (r && r.message) || 'We could not find a mobile money account for this number.';
-            }
-        });
 
-        async function plLoadBanks() {
-            if (plBanks) return;
-            const sel = plEl('pl-bank');
-            try {
-                const banks = (await apiRequest('/api/bank-transfers/banks')) || [];
-                plBanks = banks;
-                banks.forEach((b) => {
-                    const o = document.createElement('option');
-                    o.value = b.providerId;
-                    o.textContent = b.name + (b.available === false ? ' (unavailable)' : '');
-                    if (b.available === false) o.disabled = true;
-                    sel.appendChild(o);
-                });
-            } catch (error) {
-                if (!plAuthFail(error)) plNewError(error.message || 'Could not load the banks.');
-            }
-        }
-        function plScheduleVerify() {
-            clearTimeout(plVerifyTimer);
-            plBankVer = null; plVerifyReq++;
-            hide(plEl('pl-bank-who'));
-            const provider = plEl('pl-bank').value;
-            const acct = plEl('pl-account').value.replace(/\D/g, '');
-            if (!provider || acct.length < ACCOUNT_MIN_DIGITS) return;
-            plVerifyTimer = setTimeout(async () => {
-                const req = ++plVerifyReq;
-                const who = plEl('pl-bank-who');
-                who.className = 'pl-who'; who.textContent = 'Checking the account…'; show(who);
-                try {
-                    const r = await apiRequest('/api/bank-transfers/verify-account', { params: { providerId: provider, accountNumber: acct }, timeoutMs: 12000 });
-                    if (req !== plVerifyReq) return;
-                    if (r && r.verified) {
-                        plBankVer = r;
-                        who.className = 'pl-who'; who.textContent = '✓ ' + (r.holderName || '') + ' · ' + (r.bankName || '');
-                    } else {
-                        who.className = 'pl-who bad'; who.textContent = (r && r.message) || 'The bank account could not be verified.';
-                    }
-                } catch (error) {
-                    if (req !== plVerifyReq) return;
-                    if (plAuthFail(error)) return;
-                    who.className = 'pl-who bad'; who.textContent = error.message || 'Could not verify this bank account.';
-                }
-            }, 450);
-        }
-        plEl('pl-bank').addEventListener('change', plScheduleVerify);
-        plEl('pl-account').addEventListener('input', () => { plNewError(''); plScheduleVerify(); });
+
         plEl('pl-title').addEventListener('input', () => plNewError(''));
         plEl('pl-amount').addEventListener('input', () => plNewError(''));
 
@@ -13807,17 +13709,7 @@
                 if (!/^\d+(\.\d{1,2})?$/.test(raw) || parseFloat(raw) < 1) { plNewError('Enter the amount you want to receive, at least SLE 1.'); return null; }
                 body.amount = raw;
             }
-            if (plFromWallet) {
-                body.destType = 'WALLET';
-            } else if (plSegVal('pl-dest-seg') === 'MOMO') {
-                if (!plMomo) { plNewError('Enter the mobile money number that will receive the money and wait for the name to show.'); return null; }
-                body.destType = 'MOMO'; body.providerId = plMomo.providerId; body.phone = '+232' + plMomo.local;
-            } else {
-                if (!plBankVer || !plBankVer.verified) { plNewError('Choose the bank and enter the account number. Wait for the account name to show.'); return null; }
-                body.destType = 'BANK'; body.bankProviderId = plBankVer.providerId || plEl('pl-bank').value;
-                body.accountNumber = plBankVer.accountNumber || plEl('pl-account').value.replace(/\D/g, '');
-                body.verificationToken = plBankVer.verificationToken;
-            }
+            body.destType = 'WALLET';
             return body;
         }
         let plPendingBody = null;
@@ -13848,11 +13740,11 @@
         });
 
         plEl('pl-new-btn').addEventListener('click', plOpenNew);
-        plEl('pl-list-back').addEventListener('click', () => { plListReq++; const w = plFromWallet; plFromWallet = false; showPrimaryScreen(w ? 'wallet' : 'payment'); });
-        window.openPaymentLinksFromWallet = function () { plFromWallet = true; return plOpenList(); };
+        plEl('pl-list-back').addEventListener('click', () => { plListReq++; showPrimaryScreen('wallet'); });
+        window.openPaymentLinksFromWallet = function () { return plOpenList(); };
         plEl('pl-new-back').addEventListener('click', () => plOpenList());
         plEl('pl-detail-back').addEventListener('click', () => plOpenList());
-        window.openPaymentLinks = function () { plFromWallet = false; return plOpenList(); };
+
 
         function plHandleBack() {
             if (!plEl('pl-sheet').classList.contains('hidden')) { plCloseSheet(); return true; }

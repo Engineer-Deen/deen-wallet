@@ -990,22 +990,11 @@ const PROVIDERS = [
   { id: 'm19', name: 'QMoney', frozen: true },
 ];
 
-function activeProviders() {
-  return PROVIDERS.filter((p) => !p.frozen);
-}
 
-const PROVIDER_PREFIX_GUESS = {
-  '76': 'm17', '78': 'm17', '79': 'm17', '75': 'm17', '71': 'm17', '72': 'm17', '73': 'm17', '74': 'm17',
-  '30': 'm18', '33': 'm18', '88': 'm18', '99': 'm18', '90': 'm18', '77': 'm18', '70': 'm18', '80': 'm18',
-  '31': 'm19', '32': 'm19', '34': 'm19', '35': 'm19',
-};
 
-function guessProviderId(localPhone) {
-  const prefix = localPhone.slice(0, 2);
-  const guess = PROVIDER_PREFIX_GUESS[prefix];
-  if (guess) return guess;
-  return activeProviders()[0].id;
-}
+
+
+
 
 function providerName(providerId) {
   const found = PROVIDERS.find((p) => p.id === providerId);
@@ -1053,11 +1042,7 @@ function decodeJwtPayload(token) {
   }
 }
 
-function isTokenExpired(token) {
-  const payload = decodeJwtPayload(token);
-  if (!payload || !payload.exp) return false;
-  return Date.now() >= payload.exp * 1000;
-}
+
 
 // REFRESH TOKEN FUNCTION
 
@@ -1516,13 +1501,7 @@ async function loadCrossBorderTransactions() {
   }
 }
 
-function sortTransactionsNewestFirst(list) {
-  return list.sort((a, b) => {
-    const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-    const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-    return bTime - aTime;
-  });
-}
+
 
 function effectiveStatus(txn) {
   return txn.status;
@@ -1622,20 +1601,9 @@ function updateSessionLastActive() {
   sessionStorage.setItem('deenwallet_session_last_active', Date.now().toString());
 }
 
-function isSessionExpired(inactivityTimeoutMs = 300000) {
-  const lastActive = sessionStorage.getItem('deenwallet_session_last_active');
-  if (!lastActive) return true;
-  const inactiveTime = Date.now() - parseInt(lastActive);
-  return inactiveTime > inactivityTimeoutMs;
-}
 
-function getSessionRemainingSeconds(inactivityTimeoutMs = 300000) {
-  const lastActive = sessionStorage.getItem('deenwallet_session_last_active');
-  if (!lastActive) return 0;
-  const inactiveTime = Date.now() - parseInt(lastActive);
-  const remaining = Math.max(0, (inactivityTimeoutMs - inactiveTime) / 1000);
-  return Math.floor(remaining);
-}
+
+
 
 // ADMIN / LOCK FUNCTIONS (but these are user‑facing helpers)
 
@@ -1710,43 +1678,21 @@ function dwApplySupportWhatsApp(number) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
 })();
 
-async function checkUserLocked() {
-  try {
-    const profile = await apiRequest('/api/users/me');
-    return profile.locked || false;
-  } catch (_) {
-    if (localStorage.getItem('deenwallet_account_locked') === 'true') {
-      return true;
-    }
-    return false;
-  }
-}
 
-async function lockUser(userId) {
-  return await apiRequest('/api/admin/users/' + userId + '/lock', { method: 'PUT' });
-}
 
-async function unlockUser(userId) {
-  return await apiRequest('/api/admin/users/' + userId + '/unlock', { method: 'PUT' });
-}
 
-async function getAdminStats() {
-  return await apiRequest('/api/admin/stats');
-}
 
-async function getAdminUsers() {
-  return await apiRequest('/api/admin/users');
-}
 
-async function getAdminTransactions() {
-  return await apiRequest('/api/admin/transactions');
-}
 
-async function updateProviderPrefixes(prefixes) {
-  return await apiRequest('/api/admin/providers/prefixes', { method: 'PUT', body: prefixes });
-}
 
-function getSupportToken() { return null; }
+
+
+
+
+
+
+
+// Unused helper functions were removed (pawapay224).
 
 // PROVIDER PREFIX CACHING
 let providerPrefixes = null;
@@ -1767,22 +1713,7 @@ async function loadProviderPrefixes() {
   }
 }
 
-async function detectProviderFromPrefix(phoneNumber) {
-  const prefixes = await loadProviderPrefixes() || getDefaultPrefixes();
-  let number = phoneNumber.replace(/^\+?232/, '');
 
-  for (let len = 2; len >= 1; len--) {
-    if (number.length >= len) {
-      const prefix = number.substring(0, len);
-      for (const [providerId, providerPrefixes] of Object.entries(prefixes)) {
-        if (providerPrefixes.includes(prefix)) {
-          return providerId;
-        }
-      }
-    }
-  }
-  return 'm17';
-}
 
 
 // AUTOMATIC RELEASE UPDATE MONITOR

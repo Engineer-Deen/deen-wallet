@@ -1,10 +1,8 @@
 package com.glr.deenwallet.paylink;
 
-import com.glr.deenwallet.monime.MonimeClient;
-import com.glr.deenwallet.monime.ProviderKycResult;
+
 import com.glr.deenwallet.safety.MoneySafetyService;
-import com.glr.deenwallet.transaction.BankAccountVerificationResponse;
-import com.glr.deenwallet.transaction.BankTransferService;
+
 import com.glr.deenwallet.transaction.ConversionFee;
 import com.glr.deenwallet.transaction.PaymentLinkPayment;
 import com.glr.deenwallet.transaction.TooManyRequestsException;
@@ -48,8 +46,7 @@ import java.util.regex.Pattern;
 public class PaymentRequestService {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentRequestService.class);
-    private static final Pattern PHONE = Pattern.compile("^\\+232\\d{8}$");
-    private static final Pattern MOMO_PROVIDER = Pattern.compile("^m1[78]$");
+
     /** How a guest pays: "momo" (any Orange Money / Africell Money number) or "card". m17 / m18 are what older cached pages still send. */
     private static final Pattern PAY_METHOD = Pattern.compile("^(momo|m1[78])$");
     private static final String SLUG_CHARS = "abcdefghjkmnpqrstuvwxyz23456789";
@@ -73,8 +70,7 @@ public class PaymentRequestService {
 
     private final TransactionService transactions;
     private final UserRepository users;
-    private final BankTransferService banks;
-    private final MonimeClient monime;
+
     private final MoneySafetyService safety;
     private final TransactionTemplate tx;
     private final com.glr.deenwallet.kyc.KycLimitService kyc;
@@ -93,16 +89,15 @@ public class PaymentRequestService {
 
     private final Map<String, Deque<Long>> starts = new ConcurrentHashMap<>();
 
-    public PaymentRequestService(TransactionService transactions, UserRepository users, BankTransferService banks,
-                                 MonimeClient monime, MoneySafetyService safety, TransactionTemplate tx,
+    public PaymentRequestService(TransactionService transactions, UserRepository users,
+                                 MoneySafetyService safety, TransactionTemplate tx,
                                  com.glr.deenwallet.kyc.KycLimitService kyc,
                                  com.glr.deenwallet.userwallet.UserWalletService userWallet) {
         this.kyc = kyc;
         this.userWallet = userWallet;
         this.transactions = transactions;
         this.users = users;
-        this.banks = banks;
-        this.monime = monime;
+
         this.safety = safety;
         this.tx = tx;
     }
@@ -110,6 +105,7 @@ public class PaymentRequestService {
 
     public Map<String, Object> create(UUID ownerId, CreateRequest r) {
         safety.requireOpenForCustomers();
+        if (!"WALLET".equalsIgnoreCase(r.getDestType())) throw new IllegalArgumentException("Payment links pay into your DeenWallet balance only.");
         User owner = users.findById(ownerId).orElseThrow(() -> new IllegalArgumentException("User not found"));
         if (!owner.isActive() || owner.isLocked()) throw new IllegalStateException("Your account is not available right now. Please contact support.");
         if (!owner.isEmailVerified()) throw new IllegalStateException("Please verify your email first.");
@@ -134,50 +130,22 @@ public class PaymentRequestService {
                 + EFFECTIVE_STATUS + " = 'ACTIVE'", "o", ownerId, "w", "WALLET".equalsIgnoreCase(r.getDestType()));
         if (active >= MAX_ACTIVE_LINKS) throw new IllegalStateException("You have " + MAX_ACTIVE_LINKS + " active payment links. Close one you no longer need first.");
 
-        boolean bank = "BANK".equalsIgnoreCase(r.getDestType());
-        boolean toWallet = "WALLET".equalsIgnoreCase(r.getDestType());
         if (amountMinor != null) {
-            long cap = ownerDailyLimit(ownerId, bank);
+            long cap = ownerDailyLimit(ownerId, false);
             if (amountMinor > cap) {
                 throw new IllegalArgumentException("The amount is above your daily limit of SLE " + money(cap) + "."
                         + (kyc.isVerified(ownerId) ? "" : " Verify your identity under \"Verify your KYC\" to raise it."));
             }
         }
-        String destProvider;
-        String destAccount;
-        String holder;
-        String bankName = null;
-        if (toWallet) {
-            // Paid straight into the owner's DeenWallet balance. Same rule as the wallet itself: verified (KYC) customers only.
-            if (!userWallet.canSpend()) throw new IllegalStateException("Getting paid into your DeenWallet balance is not available right now.");
-            if (!kyc.isVerified(ownerId)) {
-                throw new IllegalStateException("Your DeenWallet is only for users who have completed KYC identity verification. Verify your identity first.");
-            }
-            destProvider = "WALLET";
-            destAccount = "WALLET";
-            holder = clean(owner.getFullName(), 200);
-            if (holder.isEmpty()) throw new IllegalStateException("Your account name is missing. Please contact support.");
-        } else if (bank) {
-            BankAccountVerificationResponse v = banks.consumeVerification(ownerId, r.getVerificationToken(), r.getBankProviderId(), r.getAccountNumber());
-            destProvider = v.providerId();
-            destAccount = v.accountNumber();
-            holder = v.holderName();
-            bankName = v.bankName();
-        } else {
-            destProvider = r.getProviderId() == null ? "" : r.getProviderId().trim();
-            destAccount = r.getPhone() == null ? "" : r.getPhone().trim();
-            if (!MOMO_PROVIDER.matcher(destProvider).matches()) throw new IllegalArgumentException("Choose Orange Money or Africell for the account that will receive the money.");
-            if (!PHONE.matcher(destAccount).matches()) throw new IllegalArgumentException("Enter the number as +232XXXXXXXX.");
-            ProviderKycResult kyc;
-            try {
-                kyc = monime.getProviderKyc(destProvider, destAccount);
-            } catch (org.springframework.web.client.RestClientResponseException | org.springframework.web.client.ResourceAccessException e) {
-                throw new IllegalStateException("We could not check that mobile money account right now. Please try again in a moment.");
-            }
-            holder = kyc == null || kyc.account() == null ? null : kyc.account().holderName();
-            if (holder == null || holder.isBlank()) throw new IllegalArgumentException("We could not find an account name for that number. Check it and try again.");
-            holder = holder.trim().replaceAll("\\s+", " ");
+        // Paid straight into the owner's DeenWallet balance. Same rule as the wallet itself: verified (KYC) customers only.
+        if (!userWallet.canSpend()) throw new IllegalStateException("Getting paid into your DeenWallet balance is not available right now.");
+        if (!kyc.isVerified(ownerId)) {
+            throw new IllegalStateException("Your DeenWallet is only for users who have completed KYC identity verification. Verify your identity first.");
         }
+        final String destProvider = "WALLET";
+        final String destAccount = "WALLET";
+        final String holder = clean(owner.getFullName(), 200);
+        if (holder.isEmpty()) throw new IllegalStateException("Your account name is missing. Please contact support.");
 
         final UUID id = UUID.randomUUID();
         final String slug = newSlug(); final String fShort = newShortCode();
@@ -187,37 +155,37 @@ public class PaymentRequestService {
         final String fDestProvider = destProvider;
         final String fDestAccount = destAccount;
         final String fHolder = holder;
-        final String fBankName = bankName;
+
         final boolean fReusable = reusable;
         final int fDays = days;
         final String amountSql = fAmount == null ? "NULL" : ":a";
         final String noteSql = fNote == null ? "NULL" : ":n";
-        final String bankSql = fBankName == null ? "NULL" : ":db";
+
         final String expiresSql = fDays > 0 ? "now() + interval '" + fDays + " days'" : "NULL";   // fDays is 1, 7 or 30 here
         tx.executeWithoutResult(st -> {
             jakarta.persistence.Query q = em.createNativeQuery(
                     "INSERT INTO payment_requests (id, owner_user_id, slug, title, note, amount_value, reusable, dest_type, dest_provider_id, "
-                            + "dest_account, dest_holder_name, dest_bank_name, status, expires_at, short_code) "
-                            + "VALUES (:id, :o, :s, :t, " + noteSql + ", " + amountSql + ", :ru, :dt, :dp, :da, :dh, " + bankSql + ", 'ACTIVE', " + expiresSql + ", :sc)");
+                            + "dest_account, dest_holder_name, status, expires_at, short_code) "
+                            + "VALUES (:id, :o, :s, :t, " + noteSql + ", " + amountSql + ", :ru, :dt, :dp, :da, :dh, 'ACTIVE', " + expiresSql + ", :sc)");
             q.setParameter("id", id).setParameter("o", ownerId).setParameter("s", slug).setParameter("sc", fShort).setParameter("t", fTitle)
-                    .setParameter("ru", fReusable).setParameter("dt", bank ? "BANK" : toWallet ? "WALLET" : "MOMO").setParameter("dp", fDestProvider)
+                    .setParameter("ru", fReusable).setParameter("dt", "WALLET").setParameter("dp", fDestProvider)
                     .setParameter("da", fDestAccount).setParameter("dh", fHolder);
             if (fAmount != null) q.setParameter("a", fAmount);
             if (fNote != null) q.setParameter("n", fNote);
-            if (fBankName != null) q.setParameter("db", fBankName);
+
             q.executeUpdate();
         });
         log.info("Payment link {} created by {}", slug, ownerId);
         return ownerView(loadOne("r.id = :v", id, ownerId));
     }
 
-    /** The owner's links. Links that pay into the DeenWallet balance (wallet = true) and the Services links are two separate lists. */
-    public List<Map<String, Object>> list(UUID ownerId, boolean wallet) {
+    /** The owner's payment links (they all pay into the DeenWallet balance). */
+    public List<Map<String, Object>> list(UUID ownerId) {
         List<Map<String, Object>> out = new ArrayList<>();
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery("SELECT " + COLUMNS + " FROM payment_requests r WHERE r.owner_user_id = :o "
-                + "AND ((r.dest_type = 'WALLET') = :w) ORDER BY r.created_at DESC LIMIT 50")
-                .setParameter("o", ownerId).setParameter("w", wallet).getResultList();
+                + "AND r.dest_type = 'WALLET' ORDER BY r.created_at DESC LIMIT 50")
+                .setParameter("o", ownerId).getResultList();
         for (Object[] row : rows) out.add(ownerView(row));
         return out;
     }

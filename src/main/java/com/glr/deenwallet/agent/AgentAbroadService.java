@@ -433,7 +433,15 @@ public class AgentAbroadService {
         requireAgent(agentId);
         Row r = load(id);
         if (r == null || !r.agentId().equals(agentId)) throw new IllegalArgumentException("Transfer not found.");
-        return view(r);
+        Map<String, Object> v = view(r);
+        try {   // the sender's contact details for the receipt (the ID number is never sent to the app)
+            RemittanceRequest.Sender s = mapper.readValue(crypto.decryptText(r.senderEnc(), "axb:" + r.id()), RemittanceRequest.Sender.class);
+            v.put("senderPhone", "+" + s.phone());
+            v.put("senderAddress", s.addressLine() + ", " + s.city());
+        } catch (Exception e) {
+            // the receipt then shows the sender's name only
+        }
+        return v;
     }
 
     // ----- the admin's list
@@ -516,6 +524,8 @@ public class AgentAbroadService {
         m.put("receiveAmount", r.receiveAmount().stripTrailingZeros().toPlainString());
         m.put("receiveCurrency", r.receiveCurrency());
         m.put("customer", r.senderName());
+        m.put("feeMinor", r.totalMinor() - r.sendMinor());
+        m.put("receiverPhone", r.recipientPhone());
         m.put("failureMessage", "REFUNDED".equals(r.status()) ? "It could not be delivered. What you paid is back in your wallet." : null);
         m.put("createdAt", r.createdAt());
         m.put("completedAt", r.completedAt());

@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -31,10 +31,10 @@ public class PaymentRequestController {
         return ResponseEntity.ok(service.create(me(), body));
     }
 
-    /** ?scope=wallet = links that pay into the DeenWallet balance; anything else = the Services links. */
+    /** The signed-in customer's payment links (they all pay into the DeenWallet balance). */
     @GetMapping
-    public ResponseEntity<List<Map<String, Object>>> list(@RequestParam(defaultValue = "") String scope) {
-        return ResponseEntity.ok(service.list(me(), "wallet".equalsIgnoreCase(scope)));
+    public ResponseEntity<List<Map<String, Object>>> list() {
+        return ResponseEntity.ok(service.list(me()));
     }
 
     @GetMapping("/{id}")

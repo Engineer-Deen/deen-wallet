@@ -128,8 +128,9 @@ public class AgentWalletService {
     public Map<String, Object> history(UUID userId, int page) {
         requireApproved(userId);
         int p = Math.max(0, page);
-        List<Object[]> rows = em.createNativeQuery("SELECT kind, amount_value, balance_after, note, counterparty_name, created_at, id FROM wallet_entries "
-                        + "WHERE user_id = :u ORDER BY created_at DESC, id LIMIT :lim OFFSET :off")
+        List<Object[]> rows = em.createNativeQuery("SELECT e.kind, e.amount_value, e.balance_after, e.note, e.counterparty_name, e.created_at, e.id, "
+                        + "(SELECT CAST(t.id AS text) FROM agent_abroad_transfers t WHERE e.kind = 'ABROAD_SEND' AND t.agent_id = e.user_id AND t.created_at = e.created_at LIMIT 1) "
+                        + "FROM wallet_entries e WHERE e.user_id = :u ORDER BY e.created_at DESC, e.id LIMIT :lim OFFSET :off")
                 .setParameter("u", userId).setParameter("lim", PAGE + 1).setParameter("off", p * PAGE).getResultList();
         List<Map<String, Object>> items = new ArrayList<>();
         for (int i = 0; i < rows.size() && i < PAGE; i++) {
@@ -137,6 +138,7 @@ public class AgentWalletService {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("kind", r[0]);
             m.put("id", String.valueOf(r[6]));
+            if (r[7] != null) m.put("transferId", String.valueOf(r[7]));
             m.put("receiptNo", "AG-" + (r[5] instanceof Timestamp t0 ? java.time.format.DateTimeFormatter.BASIC_ISO_DATE.withZone(java.time.ZoneOffset.UTC).format(t0.toInstant()) : "00000000")
                     + "-" + String.valueOf(r[6]).replace("-", "").substring(0, 8).toUpperCase());
             m.put("amountMinor", num(r[1]));

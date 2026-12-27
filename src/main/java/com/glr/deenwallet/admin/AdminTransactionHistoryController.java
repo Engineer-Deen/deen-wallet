@@ -148,7 +148,10 @@ public class AdminTransactionHistoryController {
             m.put("payoutState", payoutState(status0, type0, paidIn));
             items.add(m);
         }
-        if (search && p == 0) items.addAll(0, otherIds(needle));
+        if (search && p == 0) {
+            items.addAll(0, otherIds(needle));
+            items.addAll(0, new AdminIdLookup(em).find(needle));
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("items", items);
         out.put("hasMore", rows.size() > PAGE);

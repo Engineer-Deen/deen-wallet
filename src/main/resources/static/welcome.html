@@ -4,11 +4,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>DeenWallet Transfer — Simple mobile money conversion</title>
-  <meta name="description" content="DeenWallet Transfer provides a simple way to convert money between supported mobile money providers in Sierra Leone." />
+  <title>DeenWallet Transfer — Your wallet, transfers and payments in one app</title>
+  <meta name="description" content="DeenWallet Transfer is a Sierra Leone money app: keep a wallet, send to mobile money, banks and abroad, get paid with payment links, cash out through agents and buy WAEC result pins." />
   <meta name="theme-color" content="#0C2A33" />
-  <meta property="og:title" content="DeenWallet Transfer — Simple mobile money conversion" />
-  <meta property="og:description" content="Convert money between supported mobile money providers with DeenWallet Transfer." />
+  <meta property="og:title" content="DeenWallet Transfer — Your wallet, transfers and payments in one app" />
+  <meta property="og:description" content="Wallet, mobile money and bank transfers, payment links, agent cash out and WAEC pins with DeenWallet Transfer." />
   <meta property="og:image" content="/assets/logo.png" />
   <link rel="icon" href="/assets/logo.png" />
   <style>
@@ -139,65 +139,61 @@
     .battery { width: 22px; height: 11px; border-radius: 3.5px; box-shadow: inset 0 0 0 1.5px var(--ink); position: relative; }
     .battery::after { content: ""; position: absolute; left: 2px; top: 2px; bottom: 2px; width: 14px; border-radius: 1.5px; background: var(--ink); }
     /* ---- App screen: the real DeenWallet Transfer home screen ----------------------
-       Built at the real phone width (390px) with the exact spacing, colours
-       and type from the app, then scaled down to fit the mockup. */
+       Built at the real phone width (390px) with the colours, radii and type
+       from the app, then scaled down to fit the mockup. */
     .app {
       position: absolute; left: 0; top: 0;
       width: 390px; height: 839px;
       transform: scale(.7128); transform-origin: 0 0;
       display: flex; flex-direction: column;
-      background: linear-gradient(145deg, #EAF4F6 0%, #F7FBFC 100%);
-      color: #12242B; font-size: 14px; line-height: 1.5;
+      background: #0B1C24;
+      color: #EAF4F6; font-size: 14px; line-height: 1.5;
     }
-    .app-top { flex: none; padding: 46px 20px 8px; background: #fff; }
-    .app-bar { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; gap: 10px; min-height: 48px; }
-    .app-menu { width: 40px; height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: #F7FAFB; border: 1px solid #E4ECEF; border-radius: 10px; }
-    .app-menu i { display: block; width: 19px; height: 2px; border-radius: 4px; background: #12242B; }
-    .app-logo { justify-self: center; width: 88px; height: 48px; object-fit: cover; border-radius: 10px; box-shadow: 0 6px 16px rgba(0, 0, 0, .12); }
-    .app-bell { position: relative; justify-self: end; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; background: #F7FAFB; border-radius: 12px; }
-    .app-badge { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; display: flex; align-items: center; justify-content: center; border-radius: 999px; background: #E85D5D; color: #fff; font-size: 9px; font-weight: 800; }
-    .app-scroll { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 12px 20px 0; }
-    .app-greet { margin-top: 8px; }
-    .app-greet h4 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.5; }
-    .app-greet p { margin: 4px 0 0; font-size: 13px; color: #6E7C82; }
-    .app-dots { display: flex; justify-content: center; gap: 8px; margin: 8px 0 16px; }
-    .app-dots i { width: 8px; height: 8px; border-radius: 50%; background: #E4ECEF; }
-    .app-dots i:first-child { background: #2E9FB0; }
-    .app-card { margin-top: 18px; padding: 20px; background: #F7FAFB; border: 1px solid #E4ECEF; border-radius: 20px; box-shadow: 0 6px 20px rgba(18, 36, 43, .04); }
-    .app-card h4 { margin: 0 0 2px; font-size: 17px; font-weight: 800; }
-    .app-card .app-sub { margin: 0 0 16px; max-width: none; font-size: 13px; line-height: 1.5; color: #6E7C82; }
-    .app-label { margin: 16px 0 8px; font-size: 13px; font-weight: 600; color: #12242B; }
-    .app-card .app-label:last-of-type { margin-top: 20px; }
-    .app-phone { display: flex; align-items: center; background: #fff; border: 1px solid #E4ECEF; border-radius: 14px; overflow: hidden; }
-    .app-prefix { display: flex; align-items: center; gap: 8px; padding: 14px; border-right: 1px solid #E4ECEF; white-space: nowrap; font-size: 15px; font-weight: 500; }
-    .app-flag { width: 22px; height: 22px; border-radius: 50%; overflow: hidden; border: 1px solid #E4ECEF; display: flex; flex-direction: column; }
-    .app-flag i { flex: 1; }
-    .app-phone .num { padding: 14px; font-size: 16px; }
-    .amount { display: flex; align-items: center; gap: 8px; padding: 4px 16px; background: #fff; border: 1px solid #E4ECEF; border-radius: 14px; }
-    .amount b { font-size: 14px; font-weight: 600; color: #6E7C82; }
-    .amount .val { position: relative; display: inline-flex; align-items: center; padding: 14px 0; font-size: 22px; font-weight: 600; line-height: 33px; font-variant-numeric: tabular-nums; min-width: 1ch; }
-    .amount .ph { color: #A9B7BC; }
-    .amount .d { opacity: 0; }
-    .amount .caret { width: 2px; height: 24px; margin-left: 1px; background: #2E9FB0; animation: blink 1s steps(2, start) infinite; }
-    .app-activity { margin-top: 16px; padding: 18px; background: #fff; border: 1px solid #E4ECEF; border-radius: 16px; box-shadow: 0 6px 20px rgba(18, 36, 43, .05); }
+    .app-body { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+    .app-hero { padding: 48px 20px 84px; border-radius: 0 0 40px 40px; background: linear-gradient(180deg, #157388 0%, #116579 55%, #105D71 100%); }
+    .app-bar { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; gap: 8px; }
+    .app-menu, .app-bell { width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .2); }
+    .app-menu { flex-direction: column; gap: 4px; }
+    .app-menu i { display: block; width: 19px; height: 2px; border-radius: 4px; background: #fff; }
+    .app-brand { text-align: center; font-size: 19px; font-weight: 800; letter-spacing: -.02em; color: #fff; }
+    .app-brand small { font-size: 15px; font-weight: 600; letter-spacing: 0; }
+    .app-greet { margin-top: 26px; }
+    .app-greet p { margin: 0; font-size: 14.5px; color: rgba(255, 255, 255, .92); }
+    .app-greet h4 { margin: 4px 0 0; font-size: 32px; font-weight: 800; line-height: 1.25; color: #fff; }
+    .app-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: -62px 20px 0; position: relative; }
+    .app-tile { display: flex; align-items: center; gap: 12px; min-height: 86px; padding: 12px; border-radius: 22px; background: #12303B; border: 1px solid #1C4654; transition: background-color .25s ease, transform .15s ease, border-color .25s ease; }
+    .app-tile .ic { flex: none; width: 42px; height: 42px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: #164350; color: #2FB0C6; }
+    .app-tile .ic.blue { background: #1F3A5C; color: #7B8CFF; }
+    .app-tile .ic.green { background: #17483F; color: #4ED18C; }
+    .app-tile .ic.waec { background: #fff; padding: 5px; }
+    .app-tile .ic.waec b { font-size: 9px; font-weight: 800; color: #1B2B63; letter-spacing: .02em; }
+    .app-tile svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    .app-tile strong { display: block; font-size: 15.5px; font-weight: 800; line-height: 1.2; color: #fff; }
+    .app-tile em { display: block; margin-top: 2px; font-style: normal; font-size: 12.5px; line-height: 1.35; color: #9DB5BC; }
+    .app-more { display: flex; align-items: center; gap: 14px; margin: 12px 20px 0; padding: 16px; border-radius: 26px; background: linear-gradient(135deg, #183B46 0%, #15414F 100%); border: 1px solid #1C4654; }
+    .app-more .coins { flex: none; width: 64px; height: 42px; position: relative; }
+    .app-more .coins i { position: absolute; top: 0; width: 42px; height: 42px; border-radius: 50%; }
+    .app-more .coins i:first-child { left: 0; background: #7A5A3E; }
+    .app-more .coins i:last-child { left: 22px; background: #17586B; display: flex; align-items: center; justify-content: center; color: #2FB0C6; font-size: 24px; font-weight: 400; line-height: 1; font-style: normal; }
+    .app-more strong { display: block; font-size: 16px; font-weight: 800; color: #fff; }
+    .app-more em { display: block; font-style: normal; font-size: 12.5px; line-height: 1.35; color: #9DB5BC; }
+    .app-more .go { flex: none; margin-left: auto; padding: 11px 15px; border-radius: 14px; background: #0F2F3A; color: #7FD6E3; font-size: 14px; font-weight: 800; }
+    .app-activity { margin: 14px 20px 0; padding: 18px 18px 8px; border-radius: 26px; background: #12303B; border: 1px solid #1C4654; }
     .app-act-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    .app-act-head h4 { margin: 0; font-size: 17px; font-weight: 800; }
-    .app-act-head p { margin: 4px 0 0; font-size: 12px; color: #6E7C82; }
-    .app-viewall { flex: none; padding: 8px 11px; border-radius: 10px; background: #EAF6F8; color: #1C7A91; font-size: 13px; font-weight: 800; white-space: nowrap; }
-    .app-rows { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
-    .app-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 13px; border: 1px solid #EEF3F5; border-radius: 12px; background: #F9FBFC; }
-    .app-row b { display: block; font-size: 13px; font-weight: 800; }
-    .app-row .meta { display: flex; flex-wrap: wrap; gap: 5px 9px; margin-top: 4px; font-size: 11px; color: #6E7C82; }
-    .app-row .pill { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; background: #EAF7EF; color: #21824B; font-size: 10px; font-weight: 800; }
-    .app-row .money { flex: none; font-size: 13px; font-weight: 800; text-align: right; }
-    .app-foot { flex: none; padding: 12px 20px 14px; background: #F5F9FA; border-top: 1px solid #E4ECEF; }
-    .go { padding: 16px; border-radius: 28px; background: #BFE0E6; color: #fff; font-size: 16px; font-weight: 600; line-height: 24px; text-align: center; transition: background-color .3s ease, transform .15s ease; }
-    .app-nav { flex: none; height: 76px; padding: 6px 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #fff; border-top: 1px solid #E4ECEF; }
-    .app-nav span { min-width: 0; padding: 4px 8px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #7A898F; font-size: 11px; line-height: 1.1; font-weight: 700; }
+    .app-act-head h4 { margin: 0; font-size: 21px; font-weight: 800; color: #fff; }
+    .app-viewall { flex: none; padding: 9px 15px; border-radius: 14px; background: #15414F; color: #7FD6E3; font-size: 14px; font-weight: 800; white-space: nowrap; }
+    .app-rows { margin-top: 12px; border-top: 1px solid #1C4654; }
+    .app-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #1C4654; }
+    .app-row:last-child { border-bottom: 0; }
+    .app-row b { display: block; font-size: 14px; font-weight: 800; color: #fff; }
+    .app-row .meta { display: flex; flex-wrap: wrap; gap: 4px 9px; margin-top: 3px; font-size: 11.5px; color: #9DB5BC; }
+    .app-row .pill { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; background: rgba(78, 209, 140, .16); color: #5FD38D; font-size: 10.5px; font-weight: 800; }
+    .app-row .money { flex: none; font-size: 14px; font-weight: 800; color: #fff; text-align: right; }
+    .app-nav { flex: none; height: 76px; padding: 6px 8px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #fff; border-top: 1px solid #E4ECEF; }
+    .app-nav > span { min-width: 0; padding: 4px 8px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #7A898F; font-size: 11px; line-height: 1.1; font-weight: 700; }
     .app-nav .on { color: #1C7A91; background: #EAF6F8; }
     .app-nav svg { width: 22px; height: 22px; display: block; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
     .app-nav .ico { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; }
-
     .dim { position: absolute; inset: 0; z-index: 4; background: rgba(12, 42, 51, .38); opacity: 0; transition: opacity .35s ease; pointer-events: none; }
     .sheet {
       position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
@@ -225,22 +221,10 @@
     .push p { margin-top: 6px; font-size: 13.5px; line-height: 1.4; font-weight: 600; }
 
     /* Demo sequence (classes are added one after another by the script) */
-    .phone.t1 .d1, .phone.t2 .d2, .phone.t3 .d3 { opacity: 1; }
-    .phone.t1 .ph { display: none; }
-    .phone.ready .go { background: #2E9FB0; }
-    .phone.press .go { transform: scale(.97); }
+    .phone.press .app-tile.demo { background: #1A4553; border-color: #2E9FB0; transform: scale(.97); }
     .phone.sheet-on .dim { opacity: 1; }
     .phone.sheet-on .sheet { transform: none; }
     .phone.push-on .push { opacity: 1; transform: none; }
-    .phone.t3 .caret, .phone.sheet-on .caret { animation: none; opacity: 0; }
-
-    @keyframes blink { to { visibility: hidden; } }
-
-    /* Without JavaScript, show the finished-typing state */
-    .nojs .phone .d { opacity: 1; }
-    .nojs .phone .ph { display: none; }
-    .nojs .phone .go { background: #2E9FB0; }
-    .nojs .phone .caret { display: none; }
 
     /* ---------------------------------------------------------------
        Providers band
@@ -408,7 +392,6 @@
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       * { transition: none !important; animation: none !important; }
-      .amount .caret { display: none; }
     }
   </style>
   <script>
@@ -417,7 +400,7 @@
     document.documentElement.className = 'nojs';
     document.documentElement.classList.remove('nojs');
   </script>
-  <noscript><style>html { } .phone .d { opacity: 1; } .phone .ph { display: none; } .phone .go { background: #2E9FB0; } .phone .caret { display: none; }
+  <noscript><style>html { } 
 /* ============================================================
    RESPONSIVE LAYOUT HARDENING
    ============================================================ */
@@ -481,8 +464,8 @@ img, svg, video, canvas { max-width:100%; height:auto; }
   <header class="hero">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <h1>Move your money with a simpler mobile experience.</h1>
-        <p class="sub">DeenWallet Transfer provides a simple conversion flow for supported mobile money providers in Sierra Leone.</p>
+        <h1>Your wallet, transfers and payments in one app.</h1>
+        <p class="sub">Keep a DeenWallet balance, send to mobile money, banks and abroad, get paid with a payment link and cash out through agents, all in Sierra Leone.</p>
         <div class="cta-row">
           <a class="btn btn-primary" href="auth.html#signup">Sign up</a>
           <a class="btn btn-line" href="auth.html#login">Log in</a>
@@ -490,7 +473,7 @@ img, svg, video, canvas { max-width:100%; height:auto; }
         </div>
         <p class="hero-note">
           <span class="flag" aria-hidden="true"><i></i><i></i><i></i></span>
-          Create your account and complete the required verification steps to get started.
+          Create your account and verify it to unlock higher daily limits.
         </p>
       </div>
 
@@ -501,71 +484,50 @@ img, svg, video, canvas { max-width:100%; height:auto; }
             <div class="status"><span>9:41</span><span class="battery"></span></div>
 
             <div class="app">
-              <div class="app-top">
-                <div class="app-bar">
-                  <span class="app-menu"><i></i><i></i><i></i></span>
-                  <img class="app-logo" src="assets/brand-logos/deenwallet-logo-sm.png?v=2" alt="" decoding="async" />
-                  <span class="app-bell">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="#E8B83A" stroke="#C99A2E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" fill="none" /></svg>
-                    <span class="app-badge">3</span>
-                  </span>
-                </div>
-              </div>
-
-              <div class="app-scroll">
-                <div class="app-greet">
-                  <h4>Hello, there</h4>
-                  <p>Your DeenWallet Transfer account</p>
-                </div>
-                <div class="app-dots"><i></i><i></i><i></i></div>
-
-                <div class="app-card">
-                  <h4>Convert Money</h4>
-                  <p class="app-sub">Convert between supported mobile money providers.</p>
-
-                  <div class="app-label">From</div>
-                  <div class="app-phone">
-                    <div class="app-prefix"><span class="app-flag"><i style="background:#1EB53A"></i><i style="background:#fff"></i><i style="background:#0072C6"></i></span>+232</div>
-                    <span class="num">76 123 456</span>
+              <div class="app-body">
+                <div class="app-hero">
+                  <div class="app-bar">
+                    <span class="app-menu"><i></i><i></i><i></i></span>
+                    <div class="app-brand">DeenWallet <small>Transfer</small></div>
+                    <span class="app-bell"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg></span>
                   </div>
-
-                  <div class="app-label">Amount</div>
-                  <div class="amount">
-                    <b>SLE</b>
-                    <span class="val"><span class="ph">0.00</span><span class="d d1">5</span><span class="d d2">0</span><span class="d d3">0</span><span class="caret"></span></span>
+                  <div class="app-greet">
+                    <p>What would you like to do?</p>
+                    <h4>Hello, Musa</h4>
                   </div>
                 </div>
-
+                <div class="app-tiles">
+                  <div class="app-tile demo"><span class="ic"><svg viewBox="0 0 24 24"><path d="M7 7h10l-2.5-2.5"/><path d="M17 7l-2.5 2.5"/><path d="M17 17H7l2.5 2.5"/><path d="M7 17l2.5-2.5"/></svg></span><div><strong>Convert</strong><em>Orange Money, Africell</em></div></div>
+                  <div class="app-tile"><span class="ic blue"><svg viewBox="0 0 24 24"><path d="M3 10h18"/><path d="M5 10v8"/><path d="M9 10v8"/><path d="M15 10v8"/><path d="M19 10v8"/><path d="M2 20h20"/><path d="M12 3 3 8h18z"/></svg></span><div><strong>Bank</strong><em>To any bank</em></div></div>
+                  <div class="app-tile"><span class="ic waec"><b>WAEC</b></span><div><strong>WAEC pin</strong><em>Buy your pin</em></div></div>
+                  <div class="app-tile"><span class="ic green"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></span><div><strong>Card withdrawal</strong><em>Card to mobile money</em></div></div>
+                </div>
+                <div class="app-more">
+                  <span class="coins"><i></i><i>+</i></span>
+                  <div><strong>More services</strong><em>Send to a crypto wallet and more.</em></div>
+                  <span class="go">Explore</span>
+                </div>
                 <div class="app-activity">
-                  <div class="app-act-head">
-                    <div>
-                      <h4>Recent Activity</h4>
-                      <p>Your latest transactions will appear here.</p>
-                    </div>
-                    <span class="app-viewall">View all</span>
-                  </div>
+                  <div class="app-act-head"><h4>Recent Activity</h4><span class="app-viewall">View all</span></div>
                   <div class="app-rows">
                     <div class="app-row">
-                      <div><b>Mariama Sesay</b><div class="meta"><span>3/10/2026, 8:30 AM</span><span class="pill">Completed</span></div></div>
+                      <div><b>Mariama Sesay</b><div class="meta"><span>Today, 8:30 AM</span><span class="pill">Completed</span></div></div>
                       <div class="money">500.00 SLE</div>
                     </div>
                     <div class="app-row">
-                      <div><b>Ibrahim Conteh</b><div class="meta"><span>2/10/2026, 4:12 PM</span><span class="pill">Completed</span></div></div>
+                      <div><b>Ibrahim Conteh</b><div class="meta"><span>Yesterday, 4:12 PM</span><span class="pill">Completed</span></div></div>
                       <div class="money">120.00 SLE</div>
                     </div>
                   </div>
                 </div>
               </div>
-
-              <div class="app-foot"><div class="go">Continue</div></div>
-
               <div class="app-nav">
                 <span class="on"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M9.5 21v-6h5v6" /></svg></span>Home</span>
                 <span><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16" /><path d="M4 12h16" /><path d="M4 17h16" /><circle cx="8" cy="7" r="1.5" /><circle cx="15" cy="12" r="1.5" /><circle cx="11" cy="17" r="1.5" /></svg></span>Services</span>
+                <span><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3" /><path d="M3 10h18" /><circle cx="16.5" cy="14.5" r="1" /></svg></span>Wallet</span>
                 <span><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 13v-1a8 8 0 0 1 16 0v1" /><path d="M4 13a2 2 0 0 1 2-2h1v6H6a2 2 0 0 1-2-2z" /><path d="M20 13a2 2 0 0 0-2-2h-1v6h1a2 2 0 0 0 2-2z" /><path d="M15 20h2a3 3 0 0 0 3-3" /></svg></span>Support</span>
               </div>
             </div>
-
             <div class="dim"></div>
             <div class="sheet">
               <div class="tick"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></div>
@@ -587,10 +549,11 @@ img, svg, video, canvas { max-width:100%; height:auto; }
 
   <section class="providers" aria-label="Supported providers">
     <div class="wrap">
-      <p>Currently supported mobile money providers</p>
+      <p>Works with mobile money, banks and your DeenWallet balance</p>
       <ul class="provider-list">
         <li>Orange Money</li>
         <li>Africell Money</li>
+        <li>Banks</li>
       </ul>
     </div>
   </section>
@@ -598,29 +561,37 @@ img, svg, video, canvas { max-width:100%; height:auto; }
   <section class="section" id="services">
     <div class="wrap">
       <div class="section-head">
-        <h2>Services available through DeenWallet Transfer.</h2>
-        <p class="sub">DeenWallet Transfer can support multiple services from one account. Availability depends on what is enabled in the system at the time you use the app.</p>
+        <h2>Everything you need, from one account.</h2>
+        <p class="sub">Move money, get paid and pay for services with DeenWallet Transfer. Some services depend on what is enabled at the time you use the app.</p>
       </div>
-
       <div class="tiles">
         <article class="tile a">
-          <h3>Mobile money conversion</h3>
-          <p>Convert between supported mobile money providers through the DeenWallet Transfer transaction flow.</p>
+          <h3>Send money</h3>
+          <p>Convert between Orange Money and Africell Money, send to any supported bank account, send to another DeenWallet user, or send to a mobile money wallet abroad.</p>
         </article>
-
+        <article class="tile b plain">
+          <h3>Your DeenWallet balance</h3>
+          <p>Add money, hold a balance, pay from it, and see every movement in your wallet history.</p>
+        </article>
         <article class="tile c plain">
-          <h3>Transaction management</h3>
-          <p>Review transaction details, status and account activity after you use an available service.</p>
+          <h3>Get paid</h3>
+          <p>Create a payment link that pays into your DeenWallet balance and share it with anyone who owes you. You can also receive money from abroad.</p>
         </article>
-
+        <article class="tile d soft">
+          <h3>Cash out with agents</h3>
+          <p>Get a cash code in the app and collect your cash from a DeenWallet agent, or pay an agent with their agent code.</p>
+        </article>
+        <article class="tile e">
+          <h3>Pay for services</h3>
+          <p>Buy your WAEC result pin in the app. Withdraw from a card to mobile money, and send to a crypto wallet in USDT or USDC, when these are enabled.</p>
+        </article>
         <article class="tile f">
-          <h3>More services as they are enabled</h3>
-          <p>Additional DeenWallet Transfer services can be introduced and made available through the same account and services area.</p>
+          <h3>More on the way</h3>
+          <p>Airtime, data and EDSA top-up are coming soon, in the same account.</p>
         </article>
       </div>
     </div>
   </section>
-
   <section class="section how" id="how">
     <div class="wrap">
       <div class="section-head">
@@ -631,21 +602,21 @@ img, svg, video, canvas { max-width:100%; height:auto; }
           <div class="step-n">1</div>
           <div>
             <h3>Create your account</h3>
-            <p>Create your DeenWallet Transfer account with your required account details.</p>
+            <p>Sign up with your details and set your PIN.</p>
           </div>
         </li>
         <li class="step">
           <div class="step-n">2</div>
           <div>
             <h3>Verify your email</h3>
-            <p>Confirm your email to complete the account setup.</p>
+            <p>Confirm your email. Verify your identity (KYC) to raise your daily limit.</p>
           </div>
         </li>
         <li class="step">
           <div class="step-n">3</div>
           <div>
-            <h3>Use a supported service</h3>
-            <p>Choose an available service, enter the required details, review the transaction, and confirm it with your PIN.</p>
+            <h3>Send, get paid or pay</h3>
+            <p>Pick a service, review the details and confirm with your PIN. You get a notification and a receipt you can open any time.</p>
           </div>
         </li>
       </ol>
@@ -655,77 +626,70 @@ img, svg, video, canvas { max-width:100%; height:auto; }
   <section class="section" id="features">
     <div class="wrap">
       <div class="section-head">
-        <h2>Simple services, clear transaction management.</h2>
+        <h2>Simple to use, clear to follow.</h2>
       </div>
-
       <div class="tiles">
         <article class="tile a">
-          <h3>Mobile money conversion</h3>
-          <p>Choose the supported mobile money providers, enter the required amount and review the conversion before confirming.</p>
+          <h3>Mobile money and bank transfers</h3>
+          <p>Choose the provider or bank, enter the amount and review everything before you confirm.</p>
           <div class="vis" aria-hidden="true">
             <div class="flow">
-              <div class="node">Provider A</div>
+              <div class="node">Orange Money<small>or Africell</small></div>
               <div class="rail"></div>
               <div class="hub"><img src="assets/logo.png" alt="" /></div>
               <div class="rail"></div>
-              <div class="node">Provider B</div>
+              <div class="node">Mobile money<small>or bank</small></div>
             </div>
-            <div class="flow-note">Provider availability is controlled by DeenWallet Transfer’s current backend configuration.</div>
+            <div class="flow-note">Which providers and services are live is shown in the app.</div>
           </div>
         </article>
-
         <article class="tile b dark">
-          <h3>Account security</h3>
-          <p>Protect your account with authentication and PIN controls. Biometric login is also available on supported Android devices.</p>
+          <h3>Security you control</h3>
+          <p>Confirm payments with your PIN, unlock with biometrics on supported Android phones, and review or remove the devices signed in to your account.</p>
           <div class="vis pin" aria-hidden="true"><i class="f"></i><i class="f"></i><i class="f"></i><i></i></div>
         </article>
-
         <article class="tile c plain">
-          <h3>Transaction history</h3>
-          <p>Review your transactions, amounts, dates and statuses from your account.</p>
+          <h3>Receipts and history</h3>
+          <p>Every transaction shows its status and ID. Open any one for the full details and share your receipt.</p>
           <div class="vis hist" aria-hidden="true">
             <div class="row">
               <div><b>Transaction</b><span>Recent activity</span></div>
               <div class="amt"><b>Amount</b><span class="ok">Completed</span></div>
             </div>
             <div class="row">
-              <div><b>Transaction</b><span>Status update</span></div>
+              <div><b>Transaction</b><span>Receipt ready</span></div>
               <div class="amt"><b>Details</b><span class="ok">View</span></div>
             </div>
           </div>
         </article>
-
         <article class="tile d soft">
-          <h3>Notifications and updates</h3>
-          <p>Receive notifications about supported transaction events and important account updates.</p>
+          <h3>Notifications</h3>
+          <p>Get notified when a transaction completes and when something important happens on your account.</p>
           <div class="vis people" aria-hidden="true">
             <span class="av a">✓</span><span class="av b">!</span><span class="av c">•</span><span class="av add">+</span>
           </div>
         </article>
-
         <article class="tile e plain">
-          <h3>WhatsApp support</h3>
-          <p>Need help? Contact DeenWallet Transfer support through WhatsApp.</p>
+          <h3>Support inside the app</h3>
+          <p>Open a support ticket from the Support tab, chat with our team, add photos or voice messages, and follow the replies. You can also reach us on WhatsApp.</p>
           <div class="vis chat" aria-hidden="true">
             <div class="bub in">I need help with my transaction.</div>
             <div class="bub out">Our support team can help you check the transaction.</div>
           </div>
           <a class="wa" href="https://wa.me/23280613600" target="_blank" rel="noopener">Message us on WhatsApp</a>
         </article>
-
         <article class="tile f">
           <h3>Built for Sierra Leone</h3>
-          <p>Designed around the mobile-money environment and the services DeenWallet Transfer supports in Sierra Leone.</p>
+          <p>Made around the way people here pay, send and get paid, in Leones.</p>
           <div class="vis flag-band" aria-hidden="true"><i></i><i></i><i></i></div>
         </article>
       </div>
     </div>
   </section>
-
   <section class="final">
     <div class="wrap">
-      <h2>One account for your DeenWallet Transfer services.</h2>
-      <p>Create an account or sign in to access the services and account features currently available to you.</p>
+      <h2>One account for your money.</h2>
+      <p>Create an account or sign in to use the services available to you.</p>
       <div class="cta-row">
         <a class="btn btn-gold" href="auth.html#signup">Sign up</a>
         <a class="btn btn-line" href="auth.html#login">Log in</a>
@@ -755,24 +719,20 @@ img, svg, video, canvas { max-width:100%; height:auto; }
 
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var steps = [
-      [700, 't1'], [1050, 't2'], [1400, 't3'],
-      [2100, 'ready'],
-      [2900, 'press'],
-      [3250, 'sheet-on'],
-      [4700, 'push-on']
+      [1200, 'press'],
+      [1700, 'sheet-on'],
+      [3600, 'push-on']
     ];
-
     if (reduce) {
-      // Show the finished-typing state straight away, with no movement.
-      ['t1', 't2', 't3', 'ready'].forEach(function (c) { phone.classList.add(c); });
+      // Show the finished state straight away, with no movement.
+      ['sheet-on', 'push-on'].forEach(function (c) { phone.classList.add(c); });
       return;
     }
-
     steps.forEach(function (s) {
       window.setTimeout(function () { phone.classList.add(s[1]); }, s[0]);
     });
     // Release the button press a moment after it lands.
-    window.setTimeout(function () { phone.classList.remove('press'); }, 3150);
+    window.setTimeout(function () { phone.classList.remove('press'); }, 1650);
   })();
 </script>
 <script>

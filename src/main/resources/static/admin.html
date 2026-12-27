@@ -6871,7 +6871,7 @@
                 if (s === 'NEEDS_REVIEW') return { cls: '', label: 'Needs review' };
                 return { cls: '', label: s === 'PAYOUT_FAILED' ? 'Payout failed' : 'Failed' };
             }
-            function txhService(t) { return { MOBILE_MONEY: 'Mobile money', BANK_TRANSFER: 'Bank transfer', WAEC_RESULT_PIN: 'WAEC pin', WALLET_RECEIVE: 'Wallet', AGENT_ABROAD: 'Agent transfer abroad', WALLET_TOPUP: 'Wallet top-up', WALLET_TRANSFER_OUT: 'Wallet transfer sent', WALLET_TRANSFER_IN: 'Wallet transfer received', WALLET_SPEND: 'Paid from wallet', WALLET_REFUND: 'Wallet refund' }[t] || t; }
+            function txhService(t) { return { MOBILE_MONEY: 'Mobile money', BANK_TRANSFER: 'Bank transfer', WAEC_RESULT_PIN: 'WAEC pin', WALLET_RECEIVE: 'Wallet', AGENT_ABROAD: 'Agent transfer abroad', AGENT_WALLET: 'Agent wallet', WALLET_WITHDRAWAL: 'Wallet withdrawal', CROSS_BORDER: 'Customer send abroad', ABROAD_RECEIVE: 'Received from abroad', WALLET_TOPUP: 'Wallet top-up', WALLET_TRANSFER_OUT: 'Wallet transfer sent', WALLET_TRANSFER_IN: 'Wallet transfer received', WALLET_SPEND: 'Paid from wallet', WALLET_REFUND: 'Wallet refund' }[t] || t; }
             function txhDest(t) {
                 if (t.type === 'BANK_TRANSFER') return [t.bankName, t.bankAccount].filter(Boolean).join(' ');
                 if (t.type === 'WALLET_RECEIVE') return 'DeenWallet Transfer wallet';
