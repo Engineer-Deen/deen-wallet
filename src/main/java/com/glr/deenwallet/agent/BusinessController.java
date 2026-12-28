@@ -25,7 +25,7 @@ public class BusinessController {
     public record ApplyIn(String businessName, String businessType, String website, String description, String purpose, String expectedVolume,
                           String signedName, boolean accepted, String agreementVersion) { }
 
-    public record KeyIn(String pin, String label) { }
+    public record KeyIn(String pin, String label, boolean test) { }
 
     public record WithdrawIn(String method, String providerId, String destination, java.math.BigDecimal amount, String pin) { }
 
@@ -74,7 +74,7 @@ public class BusinessController {
     public ResponseEntity<Map<String, Object>> createKey(@RequestBody KeyIn r) {
         User u = me();
         agentWallet.checkPin(u.getId(), r.pin());
-        return ResponseEntity.ok(keys.create(u.getId(), r.label()));
+        return ResponseEntity.ok(keys.create(u.getId(), r.label(), r.test()));
     }
 
     @PostMapping("/keys/{id}/revoke")
@@ -128,7 +128,7 @@ public class BusinessController {
     @GetMapping("/deposits")
     public ResponseEntity<Map<String, Object>> deposits() {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("data", deposits.recent(me().getId(), null, 30));
+        m.put("data", deposits.recent(me().getId(), null, 30, true));
         return ResponseEntity.ok(m);
     }
 

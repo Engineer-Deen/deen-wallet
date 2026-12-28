@@ -55,26 +55,7 @@ public class BusinessDepositSettlement {
 
         // Tell the partner (queued in this same transaction, sent by a background job).
         List<Object[]> info = em.createNativeQuery("SELECT reference, description, customer_name FROM business_deposits WHERE id = :i").setParameter("i", depositId).getResultList();
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("id", depositId.toString());
-        data.put("reference", info.get(0)[0]);
-        data.put("description", info.get(0)[1]);
-        data.put("customerName", info.get(0)[2]);
-        data.put("currency", "SLE");
-        data.put("amount", java.math.BigDecimal.valueOf(amount, 2));
-        data.put("fee", java.math.BigDecimal.valueOf(fee, 2));
-        data.put("net", java.math.BigDecimal.valueOf(net, 2));
-        data.put("status", "completed");
-        Map<String, Object> event = new LinkedHashMap<>();
-        event.put("id", UUID.randomUUID().toString());
-        event.put("type", "deposit.completed");
-        event.put("createdAt", java.time.Instant.now().toString());
-        event.put("data", data);
-        try {
-            webhooks.queue(userId, "deposit.completed", depositId, new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(event));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            throw new IllegalStateException(e);
-        }
+        webhooks.queueDepositCompleted(userId, depositId, true, String.valueOf(info.get(0)[0]), (String) info.get(0)[1], (String) info.get(0)[2], amount, fee, net);
         return true;
     }
 }

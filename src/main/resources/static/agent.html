@@ -174,6 +174,7 @@ input,select{border-radius:16px;padding:14px 16px}
 .bnav button.on{color:var(--g2);background:rgba(31,169,122,.13)}
 .bal.off{background:linear-gradient(135deg,#5f6f68,#46544e)}
 .bz-note{margin:12px 0 0;padding:12px;border-radius:14px;background:var(--bg);border:1px solid var(--bd);font-size:13px;line-height:1.45;color:var(--mu)}
+.doc h3{margin:20px 0 6px;font-size:15px}.doc pre{background:#10231a;color:#e6f2ec;border-radius:12px;padding:12px;overflow-x:auto;font-size:12px;line-height:1.5;margin:6px 0}
 .agr{max-height:210px;overflow-y:auto;white-space:pre-wrap;font-size:12.5px;line-height:1.5;padding:12px;border:1px solid var(--bd);border-radius:14px;background:var(--bg);margin-top:6px}
 .chk{display:flex;align-items:flex-start;gap:10px;margin:12px 0 0;font-size:13px;font-weight:500;color:var(--tx)}
 .chk input{width:20px;height:20px;padding:0;flex:none;margin:1px 0 0}
@@ -505,6 +506,86 @@ input,select{border-radius:16px;padding:14px 16px}
   <a class="sup-btn" id="sp-em" href="#"><span><b>Email</b><small id="sp-em-t"></small></span></a>
 </div>
 
+<div class="card hide doc" id="v-docs">
+  <div class="panel-head"><button type="button" id="dk-back" aria-label="Back">&#8592;</button><h2>API documentation</h2></div>
+  <p class="sub">Collect payments from your customers with the DeenWallet API. Customers pay with Orange Money or Africell Money, and the money (minus your fee) is added to your business wallet.</p>
+
+  <h3>Base address</h3>
+  <pre>https://api.deenwallapp.com/v1</pre>
+
+  <h3>Keys and test mode</h3>
+  <p class="bz-note">Create keys under Developer. A live key (dw_live_...) moves real money. A test key (dw_test_...) works the same way but uses fake money: nothing is charged and your wallet is not changed. Build with a test key first. Keep keys on your server. Send the key on every request:</p>
+  <pre>Authorization: Bearer dw_test_xxxxxxxx</pre>
+
+  <h3>Create a deposit</h3>
+  <p class="bz-note">POST /deposits. Use your own order number as the reference. Sending the same reference again returns the same deposit, so a retry never makes a second one. amount is in SLE with up to 2 decimals (minimum 1.00). expiresInMinutes is optional (5 to 1440, default 60).</p>
+  <pre>curl https://api.deenwallapp.com/v1/deposits \
+  -H "Authorization: Bearer dw_test_xxxxxxxx" \
+  -H "Content-Type: application/json" \
+  -d '{"amount": 25.00, "reference": "ORDER-1001",
+       "description": "Order 1001", "customerName": "Aminata"}'</pre>
+  <p class="bz-note">The answer (201):</p>
+  <pre>{
+  "id": "6f1c...",
+  "reference": "ORDER-1001",
+  "currency": "SLE",
+  "amount": 25.00,
+  "fee": 0.38,
+  "net": 24.62,
+  "status": "pending",
+  "payUrl": "https://pay.deenwallapp.com/k3m9x2ab",
+  "expiresAt": "2026-12-27T23:10:00Z",
+  "livemode": true
+}</pre>
+  <p class="bz-note">Send your customer to payUrl. They pay on that page. status becomes completed when the payment is confirmed, and net is added to your business wallet. A pending deposit that is not paid in time shows as expired. A test deposit has no payUrl: finish it with the test call below.</p>
+
+  <h3>Check a deposit</h3>
+  <pre>GET /deposits/{id or reference}
+GET /deposits?reference=ORDER-1001&amp;limit=20
+GET /balance</pre>
+  <p class="bz-note">Lists come as {"data": [...]}. /balance gives your business wallet balance and what was collected today.</p>
+
+  <h3>Finish a test deposit</h3>
+  <p class="bz-note">Only with a test key. It marks the test deposit as paid and sends your webhook, so you can test your whole flow.</p>
+  <pre>POST /test/deposits/{id or reference}/complete</pre>
+
+  <h3>Webhooks</h3>
+  <p class="bz-note">Save your address and see your signing secret under Developer. When a deposit is paid we send a POST with a JSON body. Answer with status 200 within 8 seconds. If you do not, we try again after 1 minute, 5 minutes, 30 minutes, 2, 6, 12 and 24 hours. The same message can arrive twice, so use id to ignore repeats.</p>
+  <pre>{
+  "id": "evt-id",
+  "type": "deposit.completed",
+  "createdAt": "2026-12-27T22:41:00Z",
+  "livemode": true,
+  "data": { "id": "6f1c...", "reference": "ORDER-1001",
+            "amount": 25.00, "fee": 0.38, "net": 24.62,
+            "status": "completed" }
+}</pre>
+  <p class="bz-note">Check the signature before you trust a message. The header DeenWallet-Signature looks like t=1766875260,v1=abcd... where v1 is the HMAC-SHA256 (hex) of the time, a dot and the raw body, made with your signing secret. Reject messages older than 5 minutes.</p>
+  <pre>const crypto = require('crypto');
+function verify(rawBody, header, secret) {
+  const p = Object.fromEntries(
+    header.split(',').map(x =&gt; x.split('=')));
+  const want = crypto.createHmac('sha256', secret)
+    .update(p.t + '.' + rawBody).digest('hex');
+  return want.length === p.v1.length &amp;&amp;
+    crypto.timingSafeEqual(Buffer.from(want), Buffer.from(p.v1)) &amp;&amp;
+    Math.abs(Date.now() / 1000 - Number(p.t)) &lt; 300;
+}</pre>
+
+  <h3>Errors</h3>
+  <p class="bz-note">Errors look like {"error": {"code": "...", "message": "..."}}.</p>
+  <pre>400 invalid_amount, invalid_reference, invalid_expiry, invalid_request
+401 missing_api_key, invalid_api_key
+403 account_inactive, account_not_ready, test_key_required
+404 not_found
+409 reference_already_used (same reference, different amount)
+422 above_limit, daily_limit_exceeded
+429 rate_limited (60 requests per 10 seconds for each key)</pre>
+
+  <h3>Fees and limits</h3>
+  <p class="bz-note">Your deposit fee and daily limit were set when your account was approved. The fee is taken from each completed deposit before it is added to your wallet. Withdraw from the Wallet tab to mobile money or a bank account.</p>
+</div>
+
 <div class="card hide" id="v-dev">
   <div class="panel-head"><button type="button" id="dv-back" aria-label="Back">&#8592;</button><h2>Developer</h2></div>
   <div id="dv-load"><div class="spin"></div></div>
@@ -514,6 +595,7 @@ input,select{border-radius:16px;padding:14px 16px}
     <p class="sub center" id="dv-text"></p>
     <div id="dv-rows"></div>
     <div id="dv-keys" class="hide">
+      <button class="btn ghost" id="dv-docs" type="button">Open API documentation</button>
       <div class="sec-h"><h2>API keys</h2></div>
       <p class="bz-note">Use a key on your own server only. Send it as Authorization: Bearer your-key. Never put it in a website or app that others can read.</p>
       <div id="dv-klist"></div>
@@ -525,6 +607,7 @@ input,select{border-radius:16px;padding:14px 16px}
       <label for="dv-klabel">Key name</label><input id="dv-klabel" maxlength="60" placeholder="For example: Website">
       <div class="msg" id="dv-kmsg"></div>
       <button class="btn" id="dv-kmake" type="button">Create live key</button>
+      <button class="btn ghost" id="dv-ktest" type="button">Create test key (fake money)</button>
     </div>
     <div id="dv-hook" class="hide">
       <div class="sec-h"><h2>Webhook</h2></div>
@@ -587,7 +670,7 @@ input,select{border-radius:16px;padding:14px 16px}
   var photos = { front: '', back: '', selfie: '' }, pickFor = null, regEmail = '';
 
   function $(id) { return document.getElementById(id); }
-  var VIEWS = ['v-boot', 'v-login', 'v-reg', 'v-code', 'v-status', 'v-wallet', 'v-profile', 'v-biz', 'v-support', 'v-dev'];
+  var VIEWS = ['v-boot', 'v-login', 'v-reg', 'v-code', 'v-status', 'v-wallet', 'v-profile', 'v-biz', 'v-support', 'v-dev', 'v-docs'];
   function show(id) {
     if (id === 'v-login') { loginStep(1); bz = null; }
     VIEWS.forEach(function (v) { $(v).classList.toggle('hide', v !== id); });
@@ -893,7 +976,7 @@ input,select{border-radius:16px;padding:14px 16px}
     $('dv-badge').textContent = m[0]; $('dv-badge').className = 'badge ' + (s.status === 'APPROVED' ? 'b-a' : 'b-p');
     $('dv-title').textContent = m[1]; $('dv-text').textContent = m[2];
     fillRows($('dv-rows'), s.status === 'APPROVED'
-      ? [['Business', s.businessName || ''], ['API address', 'https://api.deenwallapp.com/v1'], ['Documentation', 'Coming next']]
+      ? [['Business', s.businessName || ''], ['API address', 'https://api.deenwallapp.com/v1']]
       : [['Business', s.businessName || '']]);
     $('dv-newkey').classList.add('hide');
     $('dv-keys').classList.toggle('hide', s.status !== 'APPROVED');
@@ -961,7 +1044,7 @@ input,select{border-radius:16px;padding:14px 16px}
       if (!list.length) { box.innerHTML = '<p class="bz-note">You have no keys yet.</p>'; return; }
       list.forEach(function (k) {
         var d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('button');
-        d.className = 'row'; a.textContent = k.label + ' - ' + k.prefix + '... (last used: ' + (k.lastUsedAt ? new Date(k.lastUsedAt).toLocaleString() : 'never') + ')';
+        d.className = 'row'; a.textContent = k.label + (k.live === false ? ' (test)' : '') + ' - ' + k.prefix + '... (last used: ' + (k.lastUsedAt ? new Date(k.lastUsedAt).toLocaleString() : 'never') + ')';
         b.type = 'button'; b.className = 'btn ghost'; b.style.cssText = 'width:auto;padding:6px 12px;font-size:13px'; b.textContent = 'Revoke';
         b.onclick = function () { revokeKey(k.id); };
         d.appendChild(a); d.appendChild(b); box.appendChild(d);
@@ -976,16 +1059,20 @@ input,select{border-radius:16px;padding:14px 16px}
         .catch(function (e) { if (!handled(e)) say('dv-kmsg', e.message || 'Could not revoke the key.'); });
     });
   }
-  $('dv-kmake').onclick = function () {
-    askPin('Enter your PIN to create a live key').then(function (pin) {
+  function makeKey(test, btn, label) {
+    askPin('Enter your PIN to create a ' + (test ? 'test' : 'live') + ' key').then(function (pin) {
       if (!pin) return;
-      busy($('dv-kmake'), true, 'Create live key'); say('dv-kmsg', '');
-      api('/api/agent/business/keys', { auth: true, body: { pin: pin, label: $('dv-klabel').value.trim() } }).then(function (r) {
+      busy(btn, true, label); say('dv-kmsg', '');
+      api('/api/agent/business/keys', { auth: true, body: { pin: pin, label: $('dv-klabel').value.trim(), test: test } }).then(function (r) {
         $('dv-newkey-v').textContent = r.key; $('dv-newkey').classList.remove('hide'); $('dv-klabel').value = ''; loadKeys();
       }).catch(function (e) { if (!handled(e)) say('dv-kmsg', e.message || 'Could not create the key.'); })
-        .then(function () { busy($('dv-kmake'), false, 'Create live key'); });
+        .then(function () { busy(btn, false, label); });
     });
-  };
+  }
+  $('dv-kmake').onclick = function () { makeKey(false, $('dv-kmake'), 'Create live key'); };
+  $('dv-ktest').onclick = function () { makeKey(true, $('dv-ktest'), 'Create test key (fake money)'); };
+  $('dv-docs').onclick = function () { show('v-docs'); };
+  $('dk-back').onclick = function () { show('v-dev'); };
   $('dv-kcopy').onclick = function () {
     var t = $('dv-newkey-v').textContent, hint = function () { say('dv-kmsg', 'Press and hold the key to copy it.'); };
     try { navigator.clipboard.writeText(t).then(function () { say('dv-kmsg', 'Copied.'); }, hint); } catch (e) { hint(); }

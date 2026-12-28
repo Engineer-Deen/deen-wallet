@@ -49,18 +49,20 @@ public class BusinessDepositService {
     private static final String VIEW_SQL = "SELECT d.id, d.reference, d.description, d.customer_name, d.amount_minor, d.fee_minor, d.net_minor, "
             + "CASE WHEN d.status = 'PENDING' AND d.expires_at < now() THEN 'EXPIRED' ELSE d.status END, "
             + "CAST(EXTRACT(EPOCH FROM d.expires_at) * 1000 AS bigint), CAST(EXTRACT(EPOCH FROM d.completed_at) * 1000 AS bigint), "
-            + "CAST(EXTRACT(EPOCH FROM d.created_at) * 1000 AS bigint), p.slug "
-            + "FROM business_deposits d JOIN payment_requests p ON p.id = d.payment_request_id ";
+            + "CAST(EXTRACT(EPOCH FROM d.created_at) * 1000 AS bigint), p.slug, d.test "
+            + "FROM business_deposits d LEFT JOIN payment_requests p ON p.id = d.payment_request_id ";
 
     @PersistenceContext
     private EntityManager em;
 
     private final TransactionTemplate tx;
     private final PaymentRequestService links;
+    private final BusinessWebhookService webhooks;
 
-    public BusinessDepositService(TransactionTemplate tx, PaymentRequestService links) {
+    public BusinessDepositService(TransactionTemplate tx, PaymentRequestService links, BusinessWebhookService webhooks) {
         this.tx = tx;
         this.links = links;
+        this.webhooks = webhooks;
     }
 
     private static String clean(String v, int max) {
@@ -74,7 +76,7 @@ public class BusinessDepositService {
     }
 
     @SuppressWarnings("unchecked")
-    public Result create(UUID userId, BigDecimal amount, String reference, String description, String customerName, Integer expiresInMinutes) {
+    public Result create(UUID userId, BigDecimal amount, String reference, String description, String customerName, Integer expiresInMinutes, boolean live) {
         if (amount == null || amount.compareTo(BigDecimal.ONE) < 0 || amount.scale() > 2 && amount.stripTrailingZeros().scale() > 2) {
             throw new ApiException(400, "invalid_amount", "amount must be at least 1.00 and have at most 2 decimal places.");
         }
@@ -105,7 +107,7 @@ public class BusinessDepositService {
             long limit = ((Number) acct.get(0)[2]).longValue();
             String business = String.valueOf(acct.get(0)[3]);
 
-            List<Object[]> old = em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u AND d.reference = :r").setParameter("u", userId).setParameter("r", ref).getResultList();
+            List<Object[]> old = em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u AND d.reference = :r AND d.test = :t").setParameter("u", userId).setParameter("r", ref).setParameter("t", !live).getResultList();
             if (!old.isEmpty()) {
                 if (((Number) old.get(0)[4]).longValue() != amountMinor) {
                     throw new ApiException(409, "reference_already_used", "A deposit with this reference already exists with a different amount.");
@@ -113,13 +115,25 @@ public class BusinessDepositService {
                 return new Result(view(old.get(0)), false);
             }
 
+            if (!live) {
+                // Test mode: no payment page, no daily limit, no real money. The deposit is finished with the test call.
+                long testFee = feeOf(amountMinor, feeBps);
+                UUID testId = UUID.randomUUID();
+                em.createNativeQuery("INSERT INTO business_deposits (id, user_id, reference, description, customer_name, amount_minor, fee_bps, fee_minor, net_minor, expires_at, test) "
+                        + "VALUES (:id, :u, :ref, :d, :c, :a, :b, :f, :n, now() + (CAST(:m AS integer) * interval '1 minute'), true)")
+                        .setParameter("id", testId).setParameter("u", userId).setParameter("ref", ref).setParameter("d", desc.isEmpty() ? null : desc)
+                        .setParameter("c", cust.isEmpty() ? null : cust).setParameter("a", amountMinor).setParameter("b", feeBps).setParameter("f", testFee)
+                        .setParameter("n", Math.max(0L, amountMinor - testFee)).setParameter("m", minutes).executeUpdate();
+                List<Object[]> madeTest = em.createNativeQuery(VIEW_SQL + "WHERE d.id = :i").setParameter("i", testId).getResultList();
+                return new Result(view(madeTest.get(0)), true);
+            }
             if (limit <= 0) throw new ApiException(403, "account_not_ready", "Your daily limit is not set yet. Please contact support.");
             if (amountMinor > limit) throw new ApiException(422, "above_limit", "amount is above your daily limit of " + money(limit).toPlainString() + ".");
-            long used = ((Number) em.createNativeQuery("SELECT COALESCE(SUM(amount_minor), 0) FROM business_deposits WHERE user_id = :u AND created_at >= date_trunc('day', now()) "
+            long used = ((Number) em.createNativeQuery("SELECT COALESCE(SUM(amount_minor), 0) FROM business_deposits WHERE user_id = :u AND NOT test AND created_at >= date_trunc('day', now()) "
                     + "AND (status = 'COMPLETED' OR (status = 'PENDING' AND expires_at > now()))").setParameter("u", userId).getSingleResult()).longValue();
             if (used + amountMinor > limit) throw new ApiException(422, "daily_limit_exceeded", "This deposit would go over your daily limit. Try again tomorrow or ask support to raise it.");
 
-            long fee = BigDecimal.valueOf(amountMinor).multiply(BigDecimal.valueOf(feeBps)).divide(BigDecimal.valueOf(10_000L), 0, RoundingMode.HALF_UP).longValueExact();
+            long fee = feeOf(amountMinor, feeBps);
             long collectionPart = ConversionFee.linkMobile(amountMinor, true).monimeDepositFeeValue();
             if (feeBps <= 0 || fee < collectionPart) throw new ApiException(403, "account_not_ready", "Your fee is not set up yet. Please contact support.");
             long net = amountMinor - fee;
@@ -140,29 +154,29 @@ public class BusinessDepositService {
     }
 
     @SuppressWarnings("unchecked")
-    public Map<String, Object> get(UUID userId, String idOrReference) {
+    public Map<String, Object> get(UUID userId, String idOrReference, boolean live) {
         List<Object[]> rows = List.of();
         String key = idOrReference == null ? "" : idOrReference.trim();
         try {
             UUID id = UUID.fromString(key);
-            rows = em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u AND d.id = :i").setParameter("u", userId).setParameter("i", id).getResultList();
+            rows = em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u AND d.id = :i AND d.test = :t").setParameter("u", userId).setParameter("i", id).setParameter("t", !live).getResultList();
         } catch (IllegalArgumentException notAnId) {
             // not an id: try it as the partner's own reference below
         }
         if (rows.isEmpty() && REFERENCE.matcher(key).matches()) {
-            rows = em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u AND d.reference = :r").setParameter("u", userId).setParameter("r", key).getResultList();
+            rows = em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u AND d.reference = :r AND d.test = :t").setParameter("u", userId).setParameter("r", key).setParameter("t", !live).getResultList();
         }
         if (rows.isEmpty()) throw new ApiException(404, "not_found", "Deposit not found.");
         return view(rows.get(0));
     }
 
     @SuppressWarnings("unchecked")
-    public List<Map<String, Object>> recent(UUID userId, String reference, int limit) {
+    public List<Map<String, Object>> recent(UUID userId, String reference, int limit, boolean live) {
         int n = Math.max(1, Math.min(50, limit));
         jakarta.persistence.Query q = reference == null || reference.isBlank()
-                ? em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u ORDER BY d.created_at DESC LIMIT " + n)
-                : em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u AND d.reference = :r ORDER BY d.created_at DESC LIMIT " + n).setParameter("r", reference.trim());
-        q.setParameter("u", userId);
+                ? em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u AND d.test = :t ORDER BY d.created_at DESC LIMIT " + n)
+                : em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u AND d.test = :t AND d.reference = :r ORDER BY d.created_at DESC LIMIT " + n).setParameter("r", reference.trim());
+        q.setParameter("u", userId).setParameter("t", !live);
         List<Object[]> rows = q.getResultList();
         List<Map<String, Object>> out = new ArrayList<>();
         for (Object[] r : rows) out.add(view(r));
@@ -170,15 +184,44 @@ public class BusinessDepositService {
     }
 
     /** The business wallet: balance and the amount collected today. */
-    public Map<String, Object> balance(UUID userId) {
+    public Map<String, Object> balance(UUID userId, boolean live) {
+        if (!live) {
+            Map<String, Object> z = new LinkedHashMap<>();
+            z.put("currency", "SLE");
+            z.put("balance", money(0));
+            z.put("collectedToday", money(0));
+            z.put("livemode", false);
+            return z;
+        }
         long bal = ((Number) em.createNativeQuery("SELECT COALESCE(MAX(balance_minor), 0) FROM business_accounts WHERE user_id = :u").setParameter("u", userId).getSingleResult()).longValue();
         long today = ((Number) em.createNativeQuery("SELECT COALESCE(SUM(amount_minor), 0) FROM business_deposits WHERE user_id = :u AND status = 'COMPLETED' "
-                + "AND completed_at >= date_trunc('day', now())").setParameter("u", userId).getSingleResult()).longValue();
+                + "AND NOT test AND completed_at >= date_trunc('day', now())").setParameter("u", userId).getSingleResult()).longValue();
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("currency", "SLE");
         m.put("balance", money(bal));
         m.put("collectedToday", money(today));
         return m;
+    }
+
+    private static long feeOf(long amountMinor, int feeBps) {
+        return BigDecimal.valueOf(amountMinor).multiply(BigDecimal.valueOf(feeBps)).divide(BigDecimal.valueOf(10_000L), 0, RoundingMode.HALF_UP).longValueExact();
+    }
+
+    /** Test mode only: marks a pending test deposit as paid and sends the webhook, so the partner can test the whole flow. */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> completeTest(UUID userId, String idOrReference) {
+        UUID id = UUID.fromString(String.valueOf(get(userId, idOrReference, false).get("id")));
+        tx.executeWithoutResult(st -> {
+            List<Object[]> rows = em.createNativeQuery("SELECT reference, description, customer_name, amount_minor, fee_minor, net_minor, status FROM business_deposits "
+                    + "WHERE id = :i AND user_id = :u AND test = true FOR UPDATE").setParameter("i", id).setParameter("u", userId).getResultList();
+            if (rows.isEmpty()) throw new ApiException(404, "not_found", "Deposit not found.");
+            Object[] r = rows.get(0);
+            if (!"PENDING".equals(String.valueOf(r[6]))) throw new ApiException(409, "not_pending", "This test deposit is already completed.");
+            em.createNativeQuery("UPDATE business_deposits SET status = 'COMPLETED', completed_at = now() WHERE id = :i").setParameter("i", id).executeUpdate();
+            webhooks.queueDepositCompleted(userId, id, false, String.valueOf(r[0]), (String) r[1], (String) r[2],
+                    ((Number) r[3]).longValue(), ((Number) r[4]).longValue(), ((Number) r[5]).longValue());
+        });
+        return get(userId, id.toString(), false);
     }
 
     private Map<String, Object> view(Object[] r) {
@@ -192,10 +235,11 @@ public class BusinessDepositService {
         m.put("fee", money(((Number) r[5]).longValue()));
         m.put("net", money(((Number) r[6]).longValue()));
         m.put("status", String.valueOf(r[7]).toLowerCase(java.util.Locale.ROOT));
-        m.put("payUrl", links.payUrl(String.valueOf(r[11])));
+        m.put("payUrl", r[11] == null ? null : links.payUrl(String.valueOf(r[11])));
         m.put("expiresAt", java.time.Instant.ofEpochMilli(((Number) r[8]).longValue()).toString());
         m.put("completedAt", r[9] == null ? null : java.time.Instant.ofEpochMilli(((Number) r[9]).longValue()).toString());
         m.put("createdAt", java.time.Instant.ofEpochMilli(((Number) r[10]).longValue()).toString());
+        m.put("livemode", !Boolean.TRUE.equals(r[12]));
         return m;
     }
 }

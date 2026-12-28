@@ -40,18 +40,18 @@ public class PartnerApiController {
     @PostMapping("/deposits")
     public ResponseEntity<Map<String, Object>> create(@RequestBody(required = false) DepositIn in, HttpServletRequest req) {
         if (in == null) throw new ApiException(400, "invalid_request", "Send a JSON body with amount and reference.");
-        BusinessDepositService.Result r = deposits.create(userId(req), in.amount(), in.reference(), in.description(), in.customerName(), in.expiresInMinutes());
+        BusinessDepositService.Result r = deposits.create(userId(req), in.amount(), in.reference(), in.description(), in.customerName(), in.expiresInMinutes(), live(req));
         return ResponseEntity.status(r.created() ? HttpStatus.CREATED : HttpStatus.OK).body(r.deposit());
     }
 
     @GetMapping("/deposits/{id}")
     public Map<String, Object> one(@PathVariable String id, HttpServletRequest req) {
-        return deposits.get(userId(req), id);
+        return deposits.get(userId(req), id, live(req));
     }
 
     @GetMapping("/deposits")
     public Map<String, Object> list(@RequestParam(required = false) String reference, @RequestParam(defaultValue = "20") int limit, HttpServletRequest req) {
-        List<Map<String, Object>> rows = deposits.recent(userId(req), reference, limit);
+        List<Map<String, Object>> rows = deposits.recent(userId(req), reference, limit, live(req));
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("data", rows);
         return m;
@@ -59,7 +59,18 @@ public class PartnerApiController {
 
     @GetMapping("/balance")
     public Map<String, Object> balance(HttpServletRequest req) {
-        return deposits.balance(userId(req));
+        return deposits.balance(userId(req), live(req));
+    }
+
+    /** Finishes a test deposit. Test keys only. */
+    @PostMapping("/test/deposits/{id}/complete")
+    public Map<String, Object> completeTest(@PathVariable String id, HttpServletRequest req) {
+        if (live(req)) throw new ApiException(403, "test_key_required", "This call works only with a test key (dw_test_...).");
+        return deposits.completeTest(userId(req), id);
+    }
+
+    private static boolean live(HttpServletRequest req) {
+        return !(req.getAttribute(ApiKeyFilter.ATTR) instanceof BusinessApiKeyService.Auth auth) || auth.live();
     }
 
     private static UUID userId(HttpServletRequest req) {

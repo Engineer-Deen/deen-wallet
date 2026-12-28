@@ -127,6 +127,32 @@ public class BusinessWebhookService {
         return true;
     }
 
+    /** Queues the "deposit paid" message. livemode tells the partner whether it was a real or a test deposit. */
+    public boolean queueDepositCompleted(UUID userId, UUID depositId, boolean live, String reference, String description, String customerName,
+                                         long amountMinor, long feeMinor, long netMinor) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", depositId.toString());
+        data.put("reference", reference);
+        data.put("description", description);
+        data.put("customerName", customerName);
+        data.put("currency", "SLE");
+        data.put("amount", java.math.BigDecimal.valueOf(amountMinor, 2));
+        data.put("fee", java.math.BigDecimal.valueOf(feeMinor, 2));
+        data.put("net", java.math.BigDecimal.valueOf(netMinor, 2));
+        data.put("status", "completed");
+        Map<String, Object> event = new LinkedHashMap<>();
+        event.put("id", UUID.randomUUID().toString());
+        event.put("type", "deposit.completed");
+        event.put("createdAt", java.time.Instant.now().toString());
+        event.put("livemode", live);
+        event.put("data", data);
+        try {
+            return queue(userId, "deposit.completed", depositId, new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(event));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     // ---- sending
 
     private record Due(UUID id, UUID userId, String payload, int attempts) { }

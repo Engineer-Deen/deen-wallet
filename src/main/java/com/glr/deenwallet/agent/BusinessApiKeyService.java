@@ -28,9 +28,10 @@ import java.util.concurrent.ConcurrentHashMap;
 public class BusinessApiKeyService {
 
     /** Who a valid key belongs to. */
-    public record Auth(UUID keyId, UUID userId, String businessName) { }
+    public record Auth(UUID keyId, UUID userId, String businessName, boolean live) { }
 
     public static final String PREFIX = "dw_live_";
+    public static final String TEST_PREFIX = "dw_test_";
     private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     private static final int KEY_CHARS = 40;
     private static final int MAX_ACTIVE_KEYS = 3;
@@ -39,7 +40,7 @@ public class BusinessApiKeyService {
     private static final int RATE_MAX = 60;           // requests
     private static final long RATE_WINDOW_MS = 10_000L; // per 10 seconds, for each key
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final java.util.regex.Pattern SHAPE = java.util.regex.Pattern.compile("^dw_live_[A-Za-z0-9]{40}$");
+    private static final java.util.regex.Pattern SHAPE = java.util.regex.Pattern.compile("^dw_(live|test)_[A-Za-z0-9]{40}$");
 
     private record Cached(Auth auth, long at) { }
 
@@ -75,13 +76,13 @@ public class BusinessApiKeyService {
         Cached c = cache.get(h);
         if (c != null && now - c.at() < CACHE_MS) return c.auth();
         List<Object[]> rows = tx.execute(st -> em.createNativeQuery(
-                "SELECT k.id, k.user_id, b.business_name FROM business_api_keys k "
+                "SELECT k.id, k.user_id, b.business_name, k.livemode FROM business_api_keys k "
                         + "JOIN business_accounts b ON b.user_id = k.user_id JOIN users u ON u.id = k.user_id "
                         + "WHERE k.key_hash = :h AND k.status = 'ACTIVE' AND b.status = 'APPROVED' AND u.active = true AND u.locked = false")
                 .setParameter("h", h).getResultList());
         if (rows == null || rows.isEmpty()) { cache.remove(h); return null; }
         Object[] r = rows.get(0);
-        Auth a = new Auth(UUID.fromString(String.valueOf(r[0])), UUID.fromString(String.valueOf(r[1])), String.valueOf(r[2]));
+        Auth a = new Auth(UUID.fromString(String.valueOf(r[0])), UUID.fromString(String.valueOf(r[1])), String.valueOf(r[2]), Boolean.TRUE.equals(r[3]));
         if (cache.size() > 5000) cache.clear();
         cache.put(h, new Cached(a, now));
         touch(a.keyId(), now);
@@ -117,7 +118,7 @@ public class BusinessApiKeyService {
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> list(UUID userId) {
         List<Object[]> rows = em.createNativeQuery("SELECT id, label, key_prefix, status, CAST(EXTRACT(EPOCH FROM last_used_at) * 1000 AS bigint), "
-                + "CAST(EXTRACT(EPOCH FROM created_at) * 1000 AS bigint), CAST(EXTRACT(EPOCH FROM revoked_at) * 1000 AS bigint) "
+                + "CAST(EXTRACT(EPOCH FROM created_at) * 1000 AS bigint), CAST(EXTRACT(EPOCH FROM revoked_at) * 1000 AS bigint), livemode "
                 + "FROM business_api_keys WHERE user_id = :u ORDER BY created_at DESC LIMIT 20").setParameter("u", userId).getResultList();
         List<Map<String, Object>> out = new ArrayList<>();
         for (Object[] r : rows) {
@@ -129,18 +130,19 @@ public class BusinessApiKeyService {
             m.put("lastUsedAt", r[4] == null ? null : ((Number) r[4]).longValue());
             m.put("createdAt", ((Number) r[5]).longValue());
             m.put("revokedAt", r[6] == null ? null : ((Number) r[6]).longValue());
+            m.put("live", Boolean.TRUE.equals(r[7]));
             out.add(m);
         }
         return out;
     }
 
     /** Makes a key. The full key is in the answer once and cannot be read again. */
-    public Map<String, Object> create(UUID userId, String label) {
+    public Map<String, Object> create(UUID userId, String label, boolean test) {
         String name = label == null ? "" : label.replaceAll("[\\p{Cntrl}<>]", " ").trim().replaceAll("\\s+", " ");
         if (name.isEmpty()) name = "My key";
         if (name.length() > 60) name = name.substring(0, 60).trim();
         final String fName = name;
-        StringBuilder sb = new StringBuilder(PREFIX);
+        StringBuilder sb = new StringBuilder(test ? TEST_PREFIX : PREFIX);
         for (int i = 0; i < KEY_CHARS; i++) sb.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));
         final String key = sb.toString();
         final UUID id = UUID.randomUUID();
@@ -148,12 +150,12 @@ public class BusinessApiKeyService {
             requireApproved(userId);
             // Lock the business row so two requests cannot both pass the count.
             em.createNativeQuery("SELECT user_id FROM business_accounts WHERE user_id = :u FOR UPDATE").setParameter("u", userId).getResultList();
-            long active = ((Number) em.createNativeQuery("SELECT COUNT(*) FROM business_api_keys WHERE user_id = :u AND status = 'ACTIVE'")
-                    .setParameter("u", userId).getSingleResult()).longValue();
+            long active = ((Number) em.createNativeQuery("SELECT COUNT(*) FROM business_api_keys WHERE user_id = :u AND status = 'ACTIVE' AND livemode = :lm")
+                    .setParameter("u", userId).setParameter("lm", !test).getSingleResult()).longValue();
             if (active >= MAX_ACTIVE_KEYS) throw new IllegalStateException("You already have " + MAX_ACTIVE_KEYS + " active keys. Revoke one you no longer use first.");
-            em.createNativeQuery("INSERT INTO business_api_keys (id, user_id, label, key_prefix, key_hash) VALUES (:i, :u, :l, :p, :h)")
+            em.createNativeQuery("INSERT INTO business_api_keys (id, user_id, label, key_prefix, key_hash, livemode) VALUES (:i, :u, :l, :p, :h, :lm)")
                     .setParameter("i", id).setParameter("u", userId).setParameter("l", fName)
-                    .setParameter("p", key.substring(0, PREFIX.length() + 4)).setParameter("h", hash(key)).executeUpdate();
+                    .setParameter("p", key.substring(0, PREFIX.length() + 4)).setParameter("h", hash(key)).setParameter("lm", !test).executeUpdate();
         });
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id.toString());
