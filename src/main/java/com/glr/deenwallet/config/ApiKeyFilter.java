@@ -45,9 +45,14 @@ public class ApiKeyFilter extends OncePerRequestFilter {
             fail(res, 401, "missing_api_key", "Send your API key as Authorization: Bearer <key>.");
             return;
         }
-        BusinessApiKeyService.Auth auth = keys.authenticate(key);
+        String account = req.getHeader("DeenWallet-Account-Id");
+        if (account == null || account.isBlank()) {
+            fail(res, 401, "missing_account_id", "Send your Account ID in the DeenWallet-Account-Id header.");
+            return;
+        }
+        BusinessApiKeyService.Auth auth = keys.authenticate(key, account);
         if (auth == null) {
-            fail(res, 401, "invalid_api_key", "The API key is not valid, or it was revoked.");
+            fail(res, 401, "invalid_api_key", "The API key or the Account ID is not valid, or the key was revoked.");
             return;
         }
         if (!keys.allow(auth.keyId())) {

@@ -5647,13 +5647,16 @@
                         + agRow('Kind of business', BZ_TYPE[bz.businessType] || bz.businessType) + (bz.website ? agRow('Website', bz.website) : '')
                         + agRow('What it does', bz.description) + agRow('Why it needs the API', bz.purpose) + agRow('Expects each month', BZ_VOL[bz.expectedVolume] || bz.expectedVolume)
                         + agRow('Agreement', 'Version ' + bz.agreementVersion + ', signed as ' + bz.signedName + ' on ' + fpTime(bz.acceptedAt)) + agRow('Applied', fpTime(bz.requestedAt))
-                        + (bz.status === 'APPROVED' || bz.status === 'SUSPENDED' ? agRow('Deposit fee', (bz.feeBps / 100).toFixed(2) + '%') + agRow('Daily limit', bzm(bz.dailyLimitMinor)) + agRow('Business wallet', bzm(bz.balanceMinor)) : '')
+                        + (bz.status === 'APPROVED' || bz.status === 'SUSPENDED' ? agRow('Customer pays on top', (bz.customerFeeBps / 100).toFixed(2) + '%') + agRow('Customer pays on card', (bz.cardFeeBps / 100).toFixed(2) + '%') + agRow('Business pays on deposit', (bz.feeBps / 100).toFixed(2) + '%') + agRow('Business pays on withdrawal', (bz.withdrawFeeBps / 100).toFixed(2) + '%') + agRow('Hidden payout reserve', bzm(bz.reserveMinor)) + agRow('Daily limit', bzm(bz.dailyLimitMinor)) + agRow('Business wallet', bzm(bz.balanceMinor)) : '')
                         + (bz.reviewedAt ? agRow('Decided by', (bz.reviewedBy || '') + ' - ' + fpTime(bz.reviewedAt)) : '') + (bz.rejectReason ? agRow('Reason', bz.rejectReason) : '');
                     var bacts = { PENDING: [['APPROVE', 'Approve', 'btn-primary'], ['REJECT', 'Reject', 'btn-danger']], APPROVED: [['UPDATE', 'Save fee and limit', 'btn-primary'], ['SUSPEND', 'Suspend', 'btn-danger']], SUSPENDED: [['REINSTATE', 'Reinstate', 'btn-primary']], REJECTED: [] }[bz.status] || [];
                     if (bacts.length) {
                         var bterms = bz.status === 'PENDING' || bz.status === 'APPROVED';
                         h += '<div class="fp-verify"><span style="color:var(--muted);">Check the agent, the business and the answers before you approve. The agent has already been ID-verified.</span>'
-                            + (bterms ? '<input id="ag-bfee" inputmode="decimal" maxlength="5" placeholder="Deposit fee % (for example 1.5)" autocomplete="off" value="' + (bz.status === 'APPROVED' ? (bz.feeBps / 100).toFixed(2) : '') + '" />'
+                            + (bterms ? '<span style="color:var(--muted);">Customer pays on top (%)</span><input id="ag-bcust" inputmode="decimal" maxlength="5" autocomplete="off" value="' + (bz.status === 'APPROVED' ? (bz.customerFeeBps / 100).toFixed(2) : '2') + '" />'
+                                + '<span style="color:var(--muted);">Customer pays on top for a card (%)</span><input id="ag-bcard" inputmode="decimal" maxlength="5" autocomplete="off" value="' + (bz.status === 'APPROVED' ? (bz.cardFeeBps / 100).toFixed(2) : '2.50') + '" />'
+                                + '<span style="color:var(--muted);">Business pays on a deposit (%)</span><input id="ag-bfee" inputmode="decimal" maxlength="5" autocomplete="off" value="' + (bz.status === 'APPROVED' ? (bz.feeBps / 100).toFixed(2) : '0') + '" />'
+                                + '<span style="color:var(--muted);">Business pays on a withdrawal (%)</span><input id="ag-bwd" inputmode="decimal" maxlength="5" autocomplete="off" value="' + (bz.status === 'APPROVED' ? (bz.withdrawFeeBps / 100).toFixed(2) : '0') + '" />'
                                 + '<input id="ag-blimit" inputmode="decimal" maxlength="10" placeholder="Daily limit in SLE (for example 50000)" autocomplete="off" value="' + (bz.status === 'APPROVED' ? String(bz.dailyLimitMinor / 100) : '') + '" />' : '')
                             + '<input id="ag-breason" maxlength="300" placeholder="Reason (needed to reject or suspend; the agent will see it)" autocomplete="off" />'
                             + '<input id="ag-bpin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
@@ -5707,17 +5710,22 @@
                 var bb = ev.target.closest('[data-agb]');
                 if (bb && agCur) {
                     var bact = bb.getAttribute('data-agb'), bterm = bact === 'APPROVE' || bact === 'UPDATE';
-                    var bfeeEl = document.getElementById('ag-bfee'), blimEl = document.getElementById('ag-blimit');
+                    var bfeeEl = document.getElementById('ag-bfee'), blimEl = document.getElementById('ag-blimit'), bcustEl = document.getElementById('ag-bcust'), bwdEl = document.getElementById('ag-bwd');
+                    var bcust = bcustEl ? parseFloat(String(bcustEl.value).replace(',', '.')) : null, bwd = bwdEl ? parseFloat(String(bwdEl.value).replace(',', '.')) : null;
+                    var bcardEl = document.getElementById('ag-bcard'), bcard = bcardEl ? parseFloat(String(bcardEl.value).replace(',', '.')) : null;
                     var bfee = bfeeEl ? parseFloat(String(bfeeEl.value).replace(',', '.')) : null, blim = blimEl ? parseFloat(String(blimEl.value).replace(/,/g, '')) : null;
                     var breason = (document.getElementById('ag-breason').value || '').trim(), bpin = (document.getElementById('ag-bpin').value || '').trim();
                     if ((bact === 'REJECT' || bact === 'SUSPEND') && breason.length < 3) { showToast('Write the reason first.'); return; }
-                    if (bterm && !(bfee >= 0 && bfee <= 10)) { showToast('Enter a deposit fee between 0 and 10 percent.'); return; }
+                    if (bterm && !(bcust >= 0 && bcust <= 10)) { showToast('Enter what the customer pays on top, between 0 and 10 percent.'); return; }
+                    if (bterm && !(bcard >= 2.5 && bcard <= 10)) { showToast('Enter what the customer pays on a card, between 2.5 and 10 percent.'); return; }
+                    if (bterm && !(bfee >= 0 && bfee <= 10)) { showToast('Enter what the business pays on a deposit, between 0 and 10 percent.'); return; }
+                    if (bterm && !(bwd >= 0 && bwd <= 10)) { showToast('Enter what the business pays on a withdrawal, between 0 and 10 percent.'); return; }
                     if (bterm && !(blim > 0 && blim <= 10000000)) { showToast('Enter a daily limit in SLE (up to 10,000,000).'); return; }
                     if (!/^\d{4}$/.test(bpin)) { showToast('Enter your 4-digit PIN.'); return; }
                     var blabel = { APPROVE: 'Approve this Developer account', REJECT: 'Reject this Developer application', UPDATE: 'Save the fee and limit', SUSPEND: 'Suspend this Developer account', REINSTATE: 'Reinstate this Developer account' }[bact];
                     showModal(blabel, blabel + ' (' + agCur.fullName + ')?', function () {
                         bb.disabled = true;
-                        adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/business', { method: 'POST', body: { action: bact, reason: breason, pin: bpin, feePercent: bterm ? bfee : null, dailyLimit: bterm ? blim : null } }).then(function (u) {
+                        adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/business', { method: 'POST', body: { action: bact, reason: breason, pin: bpin, feePercent: bterm ? bfee : null, dailyLimit: bterm ? blim : null, customerFeePercent: bterm ? bcust : null, cardFeePercent: bterm ? bcard : null, withdrawFeePercent: bterm ? bwd : null } }).then(function (u) {
                             showToast('Done.'); renderAgent(u); loadAgentsMenu();
                         }).catch(function (e) { showToast(e.message || 'Could not save.'); bb.disabled = false; });
                     });

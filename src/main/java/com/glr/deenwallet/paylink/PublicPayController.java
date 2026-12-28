@@ -45,6 +45,12 @@ public class PublicPayController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.startPayment(slug, request.getRemoteAddr(), body));
     }
 
+    @PostMapping("/api/public/pay/{slug}/deen-lookup")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> deenLookup(@PathVariable String slug, @RequestBody Map<String, String> body, HttpServletRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.deenLookup(slug, request.getRemoteAddr(), body.get("account") == null ? "" : body.get("account").replaceAll("[^0-9+]", "")));
+    }
+
     @GetMapping("/api/public/pay/{slug}/status/{paymentId}")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> status(@PathVariable String slug, @PathVariable UUID paymentId) {

@@ -698,10 +698,10 @@ public class TransactionService {
         if (!userWallet.canSpend()) throw new IllegalStateException("This payment is not available right now.");
         final long minorUnits = p.amountMinor();
         if (minorUnits < 100) throw new IllegalArgumentException("Amount must be at least 1.00");
-        final long collectionPart = ConversionFee.linkMobile(minorUnits, true).monimeDepositFeeValue();
-        final long ownPart = p.partnerFeeMinor() - collectionPart;
-        if (ownPart < 0 || p.partnerFeeMinor() >= minorUnits) throw new IllegalStateException("This payment is not available right now.");
-        final Money collectAmount = new Money("SLE", minorUnits);
+        final long customerFee = p.customerFeeMinor();
+        final long ownPart = p.dwOwnFeeMinor();
+        if (customerFee < 0 || ownPart < 0 || customerFee > minorUnits) throw new IllegalStateException("This payment is not available right now.");
+        final Money collectAmount = new Money("SLE", minorUnits + customerFee);   // the customer pays the amount plus the fee on top
         final String transactionCode = generateTransactionCode();
 
         final Transaction saved;
@@ -729,11 +729,11 @@ public class TransactionService {
                         .payerName(p.payerName())
                         .amountCurrency("SLE")
                         .amountValue(minorUnits)
-                        .feeValue(0L)
-                        .monimeDepositFeeValue(collectionPart)
+                        .feeValue(customerFee)
+                        .monimeDepositFeeValue(p.monimeFeeMinor())
                         .deenWalletFeeValue(ownPart)
                         .monimeWithdrawalFeeValue(0L)
-                        .totalChargedValue(minorUnits)
+                        .totalChargedValue(minorUnits + customerFee)
                         .sourceProviderId(PAYER_UNKNOWN_PROVIDER)
                         .sourcePhone(p.payerPhone())
                         .serviceType(TransactionServiceType.BUSINESS_DEPOSIT)
@@ -752,7 +752,8 @@ public class TransactionService {
      * transaction. If the deposit was already settled by another payment, nothing is credited and the payment goes to an admin to refund.
      */
     private void completeBusinessDeposit(Transaction transaction) {
-        boolean credited = businessSettlement.settle(transaction.getPaymentRequestId(), transaction.getId(), transaction.getAmountValue());
+        boolean credited = businessSettlement.settle(transaction.getPaymentRequestId(), transaction.getId(), transaction.getAmountValue(),
+                transaction.getFeeValue() == null ? 0L : transaction.getFeeValue(), transaction.getMonimeDepositFeeValue() == null ? 0L : transaction.getMonimeDepositFeeValue(), ownFee(transaction));
         if (!credited) {
             transaction.setStatus(TransactionStatus.NEEDS_REVIEW);
             transactionRepository.save(transaction);
@@ -762,7 +763,8 @@ public class TransactionService {
         }
         transaction.setStatus(TransactionStatus.COMPLETED);
         transactionRepository.save(transaction);
-        sweeps.accrue("wlfee-" + transaction.getId(), com.glr.deenwallet.userwallet.WalletSweepService.MAIN, ownFee(transaction), "Partner deposit fee");   // the partner fee minus the provider's collection part
+        long own = ownFee(transaction);   // DeenWallet's own share of the fees; the withdrawal reserve stays in the wallet account
+        if (own > 0) sweeps.accrue("wlfee-" + transaction.getId(), com.glr.deenwallet.userwallet.WalletSweepService.MAIN, own, "Partner deposit fee");
     }
 
     /** Where a card payer's money came from: there is no phone number, so the transfer stores this marker. */
@@ -1114,6 +1116,153 @@ public class TransactionService {
                     "checkout-" + transactionId);
         } catch (org.springframework.web.client.RestClientResponseException | org.springframework.web.client.ResourceAccessException e) {
             log.warn("Card checkout could not be created for link payment {}: {}", transactionCode, e.getMessage());
+            transactionTemplate.executeWithoutResult(status -> transactionRepository.deleteById(transactionId));
+            throw new IllegalStateException("Card payments are not available right now. Please pay with Orange Money or Africell Money.");
+        } catch (RuntimeException e) {
+            transactionTemplate.executeWithoutResult(status -> transactionRepository.deleteById(transactionId));
+            throw e;
+        }
+        if (session == null || session.id() == null || session.id().isBlank() || session.redirectUrl() == null || session.redirectUrl().isBlank()) {
+            transactionTemplate.executeWithoutResult(status -> transactionRepository.deleteById(transactionId));
+            throw new IllegalStateException("Card payments are not available right now. Please pay with Orange Money or Africell Money.");
+        }
+        Transaction done = transactionTemplate.execute(status -> {
+            Transaction t = transactionRepository.findById(transactionId)
+                    .orElseThrow(() -> new IllegalStateException("Transaction disappeared during initiation"));
+            t.setMonimePaymentCodeId(com.glr.deenwallet.monime.MonimeClient.CHECKOUT_PREFIX + session.id());
+            return transactionRepository.save(t);
+        });
+        return new CardStart(done, session.redirectUrl());
+    }
+
+    /** Where a DeenWallet-balance payer's money came from: there is no phone number, so the transfer stores this marker. */
+    public static final String DEEN_MARKER = "DEEN";
+
+    /** Saves a partner deposit that a customer will pay from a DeenWallet balance (free; confirmed in the customer's app). */
+    public Transaction initiateForBusinessWalletDeposit(BusinessDepositPayment p) {
+        requireUsableUser(p.businessUserId());
+        if (!userWallet.canSpend()) throw new IllegalStateException("This payment is not available right now.");
+        final long minorUnits = p.amountMinor();
+        if (minorUnits < 100) throw new IllegalArgumentException("Amount must be at least 1.00");
+        if (p.dwOwnFeeMinor() < 0 || p.dwOwnFeeMinor() >= minorUnits) throw new IllegalStateException("This payment is not available right now.");
+        final String transactionCode = generateTransactionCode();
+        synchronized (userLock(p.businessUserId())) {
+            return transactionTemplate.execute(status -> {
+                if (transactionRepository.countLinkAwaitingSince(p.requestId(), Instant.now().minus(Duration.ofMinutes(15))) >= MAX_AWAITING_PER_LINK) {
+                    throw new TooManyRequestsException("This payment is very busy right now. Please try again in a few minutes.");
+                }
+                return transactionRepository.save(Transaction.builder()
+                        .userId(p.businessUserId())
+                        .paymentRequestId(p.requestId())
+                        .payerName(p.payerName())
+                        .amountCurrency("SLE")
+                        .amountValue(minorUnits)
+                        .feeValue(0L)
+                        .monimeDepositFeeValue(0L)
+                        .deenWalletFeeValue(p.dwOwnFeeMinor())
+                        .monimeWithdrawalFeeValue(0L)
+                        .totalChargedValue(minorUnits)
+                        .sourceProviderId("deen")
+                        .sourcePhone(DEEN_MARKER)
+                        .serviceType(TransactionServiceType.BUSINESS_DEPOSIT)
+                        .destinationHolderName(p.businessName())
+                        .status(TransactionStatus.AWAITING_PAYMENT)
+                        .smsSent(false)
+                        .transactionCode(transactionCode)
+                        .build());
+            });
+        }
+    }
+
+    /** Takes the money from the customer's balance for an open partner deposit. MUST run inside the caller's database transaction. */
+    public void debitBusinessWalletPayment(UUID transactionId, UUID payerId, String note) {
+        Transaction t = transactionRepository.findByIdForUpdate(transactionId).orElseThrow(() -> new IllegalArgumentException("This payment request was not found."));
+        if (t.getStatus() != TransactionStatus.AWAITING_PAYMENT || t.getServiceType() != TransactionServiceType.BUSINESS_DEPOSIT) {
+            throw new IllegalStateException("This payment request is no longer open. No money was taken.");
+        }
+        if (!userWallet.debitForTransaction(payerId, transactionId, t.getTotalChargedValue(), 0L, note)) {
+            throw new IllegalArgumentException("Your DeenWallet balance is too low for this payment.");
+        }
+        t.setMonimePaymentCodeId(WALLET_PREFIX + transactionId);
+        transactionRepository.save(t);
+    }
+
+    /** After the debit committed: tells the customer and credits the business wallet through the normal payment path. */
+    public void finishBusinessWalletPayment(UUID transactionId, UUID payerId, String note) {
+        Transaction t = transactionRepository.findById(transactionId).orElse(null);
+        if (t == null) return;
+        try {
+            userWallet.notifySpend(payerId, t.getTotalChargedValue(), note);
+        } catch (RuntimeException e) {
+            log.warn("Could not notify about wallet payment {}: {}", t.getTransactionCode(), e.toString());
+        }
+        try {
+            handlePaymentCodeProcessed(WALLET_PREFIX + transactionId);
+        } catch (RuntimeException e) {
+            // The money is already held and recorded; the scheduler completes the deposit.
+            log.warn("Wallet-funded partner deposit {} will be completed by the scheduler: {}", t.getTransactionCode(), e.toString());
+        }
+    }
+
+    /** A payment request was declined or timed out: nothing was taken, so just close it. */
+    public void cancelBusinessWalletPayment(UUID transactionId) {
+        transactionRepository.findByIdForUpdate(transactionId).ifPresent(t -> {
+            if (t.getStatus() == TransactionStatus.AWAITING_PAYMENT) {
+                t.setStatus(TransactionStatus.CANCELED);
+                transactionRepository.save(t);
+            }
+        });
+    }
+
+    /**
+     * A customer pays a partner deposit by card: the same amount and fee on top as mobile money; the provider's hosted card page takes the card
+     * and the money lands in the wallet account. The business wallet is credited when the card payment is confirmed. Not @Transactional.
+     */
+    public CardStart initiateCardForBusinessDeposit(BusinessDepositPayment p, String returnUrl, String sessionName) {
+        requireUsableUser(p.businessUserId());
+        if (!userWallet.canSpend()) throw new IllegalStateException("This payment is not available right now.");
+        final long minorUnits = p.amountMinor();
+        if (minorUnits < 100) throw new IllegalArgumentException("Amount must be at least 1.00");
+        final long customerFee = p.customerFeeMinor();
+        final long ownPart = p.dwOwnFeeMinor();
+        if (customerFee < 0 || ownPart < 0 || customerFee > minorUnits) throw new IllegalStateException("This payment is not available right now.");
+        final String transactionCode = generateTransactionCode();
+
+        final Transaction saved;
+        synchronized (userLock(p.businessUserId())) {
+            saved = transactionTemplate.execute(status -> {
+                if (transactionRepository.countLinkAwaitingSince(p.requestId(), Instant.now().minus(Duration.ofMinutes(15))) >= MAX_AWAITING_PER_LINK) {
+                    throw new TooManyRequestsException("This payment is very busy right now. Please try again in a few minutes.");
+                }
+                return transactionRepository.save(Transaction.builder()
+                        .userId(p.businessUserId())
+                        .paymentRequestId(p.requestId())
+                        .payerName(p.payerName())
+                        .amountCurrency("SLE")
+                        .amountValue(minorUnits)
+                        .feeValue(customerFee)
+                        .monimeDepositFeeValue(p.monimeFeeMinor())
+                        .deenWalletFeeValue(ownPart)
+                        .monimeWithdrawalFeeValue(0L)
+                        .totalChargedValue(minorUnits + customerFee)
+                        .sourceProviderId("card")
+                        .sourcePhone(CARD_MARKER)
+                        .serviceType(TransactionServiceType.BUSINESS_DEPOSIT)
+                        .destinationHolderName(p.businessName())
+                        .status(TransactionStatus.AWAITING_PAYMENT)
+                        .smsSent(false)
+                        .transactionCode(transactionCode)
+                        .build());
+            });
+        }
+        final UUID transactionId = saved.getId();
+        final com.glr.deenwallet.monime.CheckoutSessionResult session;
+        try {
+            session = monimeClient.createCheckoutSession(com.glr.deenwallet.monime.CreateCheckoutSessionRequest.cardOnly(
+                    sessionName, returnUrl + "?paid=" + transactionId, returnUrl + "?cancel=1", transactionId.toString(),
+                    minorUnits, customerFee).toAccount(userWallet.walletAccountId()), "checkout-" + transactionId);
+        } catch (org.springframework.web.client.RestClientResponseException | org.springframework.web.client.ResourceAccessException e) {
+            log.warn("Card checkout could not be created for partner deposit {}: {}", transactionCode, e.getMessage());
             transactionTemplate.executeWithoutResult(status -> transactionRepository.deleteById(transactionId));
             throw new IllegalStateException("Card payments are not available right now. Please pay with Orange Money or Africell Money.");
         } catch (RuntimeException e) {

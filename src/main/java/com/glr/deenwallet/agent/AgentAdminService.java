@@ -237,7 +237,7 @@ public class AgentAdminService {
         }
         List<Object[]> bz = em.createNativeQuery("SELECT b.status, b.business_name, b.business_type, b.website, b.description, b.purpose, b.expected_volume, "
                 + "b.agreement_version, b.agreement_signed_name, b.agreement_accepted_at, b.reject_reason, b.reviewed_at, rv.full_name, b.fee_bps, b.daily_limit_minor, "
-                + "b.balance_minor, b.created_at FROM business_accounts b LEFT JOIN users rv ON rv.id = b.reviewed_by WHERE b.user_id = :id").setParameter("id", id).getResultList();
+                + "b.balance_minor, b.created_at, b.customer_fee_bps, b.withdraw_fee_bps, b.payout_reserve_minor, b.card_fee_bps FROM business_accounts b LEFT JOIN users rv ON rv.id = b.reviewed_by WHERE b.user_id = :id").setParameter("id", id).getResultList();
         if (!bz.isEmpty()) {
             Object[] b = bz.get(0);
             Map<String, Object> bm = new LinkedHashMap<>();
@@ -258,6 +258,10 @@ public class AgentAdminService {
             bm.put("dailyLimitMinor", ((Number) b[14]).longValue());
             bm.put("balanceMinor", ((Number) b[15]).longValue());
             bm.put("requestedAt", iso(b[16]));
+            bm.put("customerFeeBps", ((Number) b[17]).intValue());
+            bm.put("withdrawFeeBps", ((Number) b[18]).intValue());
+            bm.put("reserveMinor", ((Number) b[19]).longValue());
+            bm.put("cardFeeBps", ((Number) b[20]).intValue());
             m.put("business", bm);
         }
         return m;
@@ -284,7 +288,8 @@ public class AgentAdminService {
      * needed), UPDATE (approved: change the fee and limit), SUSPEND (approved, reason needed), REINSTATE (suspended). Needs the admin PIN.
      */
     public Map<String, Object> businessDecide(User me, UUID id, String action, String reason, String pin,
-                                              java.math.BigDecimal feePercent, java.math.BigDecimal dailyLimit) {
+                                              java.math.BigDecimal feePercent, java.math.BigDecimal dailyLimit,
+                                              java.math.BigDecimal customerFeePercent, java.math.BigDecimal withdrawFeePercent, java.math.BigDecimal cardFeePercent) {
         wallet.verifyPin(me, pin);
         agentUser(id);
         String a = action == null ? "" : action.trim().toUpperCase(Locale.ROOT);
@@ -303,26 +308,44 @@ public class AgentAdminService {
         if ((a.equals("REJECT") || a.equals("SUSPEND")) && why.length() < 3) throw new IllegalArgumentException("Write the reason (the agent will see it).");
         final boolean terms = a.equals("APPROVE") || a.equals("UPDATE");
         int feeBps = 0;
+        int customerBps = 0;
+        int withdrawBps = 0;
+        int cardBps = 250;
         long limitMinor = 0L;
         if (terms) {
-            if (feePercent == null || dailyLimit == null) throw new IllegalArgumentException("Enter the fee percentage and the daily limit.");
-            if (feePercent.signum() < 0 || feePercent.compareTo(java.math.BigDecimal.TEN) > 0) throw new IllegalArgumentException("The fee must be between 0% and 10%.");
-            java.math.BigDecimal minFee = com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.LINK_PART);
-            if (feePercent.compareTo(minFee) < 0) throw new IllegalArgumentException("The fee must be at least " + minFee.stripTrailingZeros().toPlainString() + "%, which is what the payment provider charges to collect the money.");
+            if (feePercent == null || dailyLimit == null || customerFeePercent == null || withdrawFeePercent == null || cardFeePercent == null) throw new IllegalArgumentException("Fill in the three fees and the daily limit.");
+            java.math.BigDecimal payout = com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.WALLET_PAYOUT);
+            String payoutText = payout.stripTrailingZeros().toPlainString() + "%";
+            if (customerFeePercent.signum() < 0 || customerFeePercent.compareTo(java.math.BigDecimal.TEN) > 0) throw new IllegalArgumentException("What the customer pays on top must be between 0% and 10%.");
+            if (feePercent.signum() < 0 || feePercent.compareTo(java.math.BigDecimal.TEN) > 0) throw new IllegalArgumentException("What the business pays on a deposit must be between 0% and 10%.");
+            if (withdrawFeePercent.signum() < 0 || withdrawFeePercent.compareTo(payout) > 0) throw new IllegalArgumentException("What the business pays on a withdrawal cannot be more than the payout fee of " + payoutText + ".");
+            if (customerFeePercent.add(withdrawFeePercent).compareTo(payout) < 0) {
+                throw new IllegalArgumentException("The customer fee plus what the business pays on a withdrawal must be at least " + payoutText + ", so the provider's payout charge is covered.");
+            }
+            java.math.BigDecimal providerCard = new java.math.BigDecimal(com.glr.deenwallet.agent.BusinessDepositService.CARD_PROVIDER_BPS + com.glr.deenwallet.agent.BusinessDepositService.CARD_OWN_BPS).movePointLeft(2);
+            if (cardFeePercent.compareTo(providerCard) < 0 || cardFeePercent.compareTo(java.math.BigDecimal.TEN) > 0) {
+                throw new IllegalArgumentException("What the customer pays on a card must be between " + providerCard.stripTrailingZeros().toPlainString() + "% (the card provider's 1% plus DeenWallet's 1.5%) and 10%.");
+            }
             if (dailyLimit.signum() <= 0 || dailyLimit.compareTo(new java.math.BigDecimal("10000000")) > 0) {
                 throw new IllegalArgumentException("The daily limit must be between SLE 1 and SLE 10,000,000.");
             }
             feeBps = feePercent.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).intValueExact();
+            customerBps = customerFeePercent.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).intValueExact();
+            cardBps = cardFeePercent.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).intValueExact();
+            withdrawBps = withdrawFeePercent.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).intValueExact();
             limitMinor = dailyLimit.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
         }
         final String reasonText = why;
         final int fee = feeBps;
+        final int customerFee = customerBps;
+        final int withdrawFee = withdrawBps;
+        final int cardFee = cardBps;
         final long limit = limitMinor;
         Integer changed = tx.execute(st -> {
             if (terms) {
-                return em.createNativeQuery("UPDATE business_accounts SET status = :to, fee_bps = :fee, daily_limit_minor = :lim, reject_reason = NULL, reviewed_by = :by, "
+                return em.createNativeQuery("UPDATE business_accounts SET status = :to, fee_bps = :fee, customer_fee_bps = :cfee, withdraw_fee_bps = :wfee, card_fee_bps = :kfee, daily_limit_minor = :lim, reject_reason = NULL, reviewed_by = :by, "
                                 + "reviewed_at = now(), updated_at = now() WHERE user_id = :id AND status = :from")
-                        .setParameter("to", to).setParameter("fee", fee).setParameter("lim", limit).setParameter("by", me.getId())
+                        .setParameter("to", to).setParameter("fee", fee).setParameter("cfee", customerFee).setParameter("wfee", withdrawFee).setParameter("kfee", cardFee).setParameter("lim", limit).setParameter("by", me.getId())
                         .setParameter("id", id).setParameter("from", from).executeUpdate();
             }
             return em.createNativeQuery("UPDATE business_accounts SET status = :to, reject_reason = :why, reviewed_by = :by, reviewed_at = now(), updated_at = now() "
@@ -332,7 +355,7 @@ public class AgentAdminService {
         });
         if (changed == null || changed == 0) throw new IllegalArgumentException("This application is no longer " + from.toLowerCase(Locale.ROOT) + ". Refresh and check.");
         String verb = a.equals("APPROVE") ? "Approved" : a.equals("REJECT") ? "Rejected" : a.equals("UPDATE") ? "Changed the fee and limit of" : a.equals("SUSPEND") ? "Suspended" : "Reinstated";
-        String detail = terms ? " (fee " + new java.math.BigDecimal(fee).movePointLeft(2).toPlainString() + "%, daily limit SLE " + new java.math.BigDecimal(limit).movePointLeft(2).toPlainString() + ")" : "";
+        String detail = terms ? " (customer pays " + new java.math.BigDecimal(customerFee).movePointLeft(2).toPlainString() + "%, business pays " + new java.math.BigDecimal(fee).movePointLeft(2).toPlainString() + "% on deposit and " + new java.math.BigDecimal(withdrawFee).movePointLeft(2).toPlainString() + "% on withdrawal, daily limit SLE " + new java.math.BigDecimal(limit).movePointLeft(2).toPlainString() + ")" : "";
         audit.record(me, "AGENTS", "AGENT_BUSINESS_" + a, verb + " a Developer account" + detail, id, null, reasonText.isEmpty() ? null : reasonText, null);
         try {
             if (a.equals("APPROVE") || a.equals("REINSTATE")) {

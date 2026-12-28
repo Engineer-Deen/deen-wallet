@@ -85,6 +85,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("adminresetpin", "POST", "/api/admin/auth/reset-pin", 10, 900, false),
 
             new Rule("pin", "POST", "/api/users/me/verify-pin", 10, 300, true),
+            new Rule("promptpin", "POST", "/api/my-wallet/pay-prompts", 10, 300, true),
+            new Rule("promptlist", "GET", "/api/my-wallet/pay-prompts", 60, 60, true),
             new Rule("pay", "POST", "/api/transactions", 6, 60, true),
             new Rule("bank", "POST", "/api/bank-transfers", 6, 60, true),
             new Rule("waec", "POST", "/api/waec/purchases", 6, 60, true),

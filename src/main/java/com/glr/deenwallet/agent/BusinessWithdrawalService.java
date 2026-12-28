@@ -92,15 +92,16 @@ public class BusinessWithdrawalService {
         WalletService.Lookup l = walletService.lookup(agent, m, provider, dest);
         if (!l.ok()) throw new IllegalArgumentException(l.message() == null ? "This account could not be checked." : l.message());
         final String holder = l.holderName() == null || l.holderName().isBlank() ? null : (l.holderName().length() > 150 ? l.holderName().substring(0, 150) : l.holderName());
-        final long fee = feeOf(minor);
         final UUID id = UUID.randomUUID();
         final UUID userId = agent.getId();
 
         tx.executeWithoutResult(st -> {
             @SuppressWarnings("unchecked")
-            List<Object[]> acct = em.createNativeQuery("SELECT status, balance_minor FROM business_accounts WHERE user_id = :u FOR UPDATE").setParameter("u", userId).getResultList();
+            List<Object[]> acct = em.createNativeQuery("SELECT status, balance_minor, withdraw_fee_bps, payout_reserve_minor FROM business_accounts WHERE user_id = :u FOR UPDATE").setParameter("u", userId).getResultList();
             if (acct.isEmpty() || !"APPROVED".equals(String.valueOf(acct.get(0)[0]))) throw new IllegalStateException("Your Developer account is not active.");
             long balance = ((Number) acct.get(0)[1]).longValue();
+            final Charges c = charges(minor, ((Number) acct.get(0)[2]).intValue(), ((Number) acct.get(0)[3]).longValue());
+            final long fee = c.businessFee();
             long used = ((Number) em.createNativeQuery("SELECT COALESCE(SUM(amount_minor), 0) FROM business_withdrawals WHERE user_id = :u "
                     + "AND created_at > now() - interval '24 hours' AND status <> 'FAILED'").setParameter("u", userId).getSingleResult()).longValue();
             if (used + minor > safety.maxDailyMinor()) {
@@ -109,13 +110,13 @@ public class BusinessWithdrawalService {
             if (minor + fee > balance) {
                 throw new IllegalArgumentException("Your business wallet balance is " + money(balance) + ". You need " + money(minor + fee) + " (the amount plus the fee).");
             }
-            em.createNativeQuery("UPDATE business_accounts SET balance_minor = balance_minor - :t, updated_at = now() WHERE user_id = :u")
-                    .setParameter("t", minor + fee).setParameter("u", userId).executeUpdate();
+            em.createNativeQuery("UPDATE business_accounts SET balance_minor = balance_minor - :t, payout_reserve_minor = payout_reserve_minor - :rs, updated_at = now() WHERE user_id = :u")
+                    .setParameter("t", minor + fee).setParameter("rs", c.fromReserve()).setParameter("u", userId).executeUpdate();
             entry(userId, "WITHDRAWAL", -(minor + fee), fee, id, "Withdrawal " + ref(id));
-            em.createNativeQuery("INSERT INTO business_withdrawals (id, user_id, amount_minor, fee_minor, method, provider_id, destination, holder_name) "
-                            + "VALUES (:id, :u, :a, :f, :m, :p, :d, :h)")
+            em.createNativeQuery("INSERT INTO business_withdrawals (id, user_id, amount_minor, fee_minor, method, provider_id, destination, holder_name, reserve_used_minor) "
+                            + "VALUES (:id, :u, :a, :f, :m, :p, :d, :h, :rs)")
                     .setParameter("id", id).setParameter("u", userId).setParameter("a", minor).setParameter("f", fee).setParameter("m", m)
-                    .setParameter("p", provider).setParameter("d", dest).setParameter("h", holder).executeUpdate();
+                    .setParameter("p", provider).setParameter("d", dest).setParameter("h", holder).setParameter("rs", c.fromReserve()).executeUpdate();
         });
         log.info("Business withdrawal {} of {} started by {}", id, money(minor), agent.getEmail());
         safety.alert("WALLET_WITHDRAWAL", "Business withdrawal", agent.getFullName() + " (business wallet) started a withdrawal of " + money(minor) + " to " + m + " " + dest + ".");
@@ -124,6 +125,31 @@ public class BusinessWithdrawalService {
         out.put("ok", true);
         out.put("reference", ref(id));
         return out;
+    }
+
+    /** What a withdrawal costs: the business pays its agreed share (normally nothing); the hidden reserve pays the rest of the provider's charge. */
+    private record Charges(long businessFee, long fromReserve) { }
+
+    private static Charges charges(long minor, int withdrawBps, long reserve) {
+        long provider = feeOf(minor);   // the provider's payout charge
+        long share = Math.min(provider, BigDecimal.valueOf(minor).multiply(BigDecimal.valueOf(withdrawBps)).divide(BigDecimal.valueOf(10_000L), 0, RoundingMode.HALF_UP).longValueExact());
+        long rest = provider - share;
+        long fromReserve = Math.min(Math.max(reserve, 0L), rest);
+        return new Charges(share, fromReserve);   // the business never pays the rest: if the reserve runs short, DeenWallet absorbs the provider charge
+    }
+
+    /** The fee a withdrawal of this amount would have, for the screen. */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> quote(UUID userId, BigDecimal amount) {
+        long minor = amount == null ? 0L : amount.movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact();
+        if (minor < 100) throw new IllegalArgumentException("Enter an amount of at least 1.00.");
+        List<Object[]> a = em.createNativeQuery("SELECT withdraw_fee_bps, payout_reserve_minor FROM business_accounts WHERE user_id = :u").setParameter("u", userId).getResultList();
+        if (a.isEmpty()) throw new IllegalStateException("Your Developer account is not active.");
+        Charges c = charges(minor, ((Number) a.get(0)[0]).intValue(), ((Number) a.get(0)[1]).longValue());
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("feeMinor", c.businessFee());
+        m.put("totalMinor", minor + c.businessFee());
+        return m;
     }
 
     /** Writes a ledger line with the balance after it. Joins the caller's transaction. */
@@ -193,14 +219,15 @@ public class BusinessWithdrawalService {
         final AtomicBoolean changed = new AtomicBoolean(false);
         tx.executeWithoutResult(st -> {
             @SuppressWarnings("unchecked")
-            List<Object[]> rows = em.createNativeQuery("SELECT status, user_id, amount_minor, fee_minor FROM business_withdrawals WHERE id = :i FOR UPDATE").setParameter("i", id).getResultList();
+            List<Object[]> rows = em.createNativeQuery("SELECT status, user_id, amount_minor, fee_minor, reserve_used_minor FROM business_withdrawals WHERE id = :i FOR UPDATE").setParameter("i", id).getResultList();
             if (rows.isEmpty()) return;
             Object[] r = rows.get(0);
             if (!"PENDING".equals(String.valueOf(r[0])) && !"REVIEW".equals(String.valueOf(r[0]))) return;
             UUID userId = UUID.fromString(String.valueOf(r[1]));
             long back = ((Number) r[2]).longValue() + ((Number) r[3]).longValue();
             em.createNativeQuery("UPDATE business_withdrawals SET status = 'FAILED', failure_reason = :r, updated_at = now() WHERE id = :i").setParameter("r", reason).setParameter("i", id).executeUpdate();
-            em.createNativeQuery("UPDATE business_accounts SET balance_minor = balance_minor + :b, updated_at = now() WHERE user_id = :u").setParameter("b", back).setParameter("u", userId).executeUpdate();
+            em.createNativeQuery("UPDATE business_accounts SET balance_minor = balance_minor + :b, payout_reserve_minor = payout_reserve_minor + :rs, updated_at = now() WHERE user_id = :u")
+                    .setParameter("b", back).setParameter("rs", ((Number) r[4]).longValue()).setParameter("u", userId).executeUpdate();
             entry(userId, "WITHDRAWAL_REVERSAL", back, 0, id, "Withdrawal " + ref(id) + " failed - money returned");
             changed.set(true);
         });
@@ -214,7 +241,7 @@ public class BusinessWithdrawalService {
             if (rows.isEmpty()) return;
             Object[] r = rows.get(0);
             walletService.notifyAgent(UUID.fromString(String.valueOf(r[0])), title, intro, new String[][]{
-                    {"Reference", ref(id)}, {"Amount", money(((Number) r[1]).longValue())}, {"Fee", money(((Number) r[2]).longValue())},
+                    {"Reference", ref(id)}, {"Amount", money(((Number) r[1]).longValue())}, {"Fee", ((Number) r[2]).longValue() == 0 ? "Free" : money(((Number) r[2]).longValue())},
                     {"To", ("bank".equals(String.valueOf(r[3])) ? "Bank " : "Mobile money ") + r[4] + (r[5] == null ? "" : " (" + r[5] + ")")}});
         } catch (RuntimeException e) {
             log.warn("Could not queue the withdrawal email for {}: {}", id, e.toString());

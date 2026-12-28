@@ -1,7 +1,7 @@
 package com.glr.deenwallet.agent;
 
 import com.glr.deenwallet.paylink.PaymentRequestService;
-import com.glr.deenwallet.transaction.ConversionFee;
+
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
@@ -49,7 +49,7 @@ public class BusinessDepositService {
     private static final String VIEW_SQL = "SELECT d.id, d.reference, d.description, d.customer_name, d.amount_minor, d.fee_minor, d.net_minor, "
             + "CASE WHEN d.status = 'PENDING' AND d.expires_at < now() THEN 'EXPIRED' ELSE d.status END, "
             + "CAST(EXTRACT(EPOCH FROM d.expires_at) * 1000 AS bigint), CAST(EXTRACT(EPOCH FROM d.completed_at) * 1000 AS bigint), "
-            + "CAST(EXTRACT(EPOCH FROM d.created_at) * 1000 AS bigint), p.slug, d.test "
+            + "CAST(EXTRACT(EPOCH FROM d.created_at) * 1000 AS bigint), p.slug, d.test, d.customer_fee_minor "
             + "FROM business_deposits d LEFT JOIN payment_requests p ON p.id = d.payment_request_id ";
 
     @PersistenceContext
@@ -98,7 +98,7 @@ public class BusinessDepositService {
 
         Result r = tx.execute(st -> {
             // Locking the business row makes two deposits made at the same moment count one after the other against the daily limit.
-            List<Object[]> acct = em.createNativeQuery("SELECT status, fee_bps, daily_limit_minor, business_name FROM business_accounts WHERE user_id = :u FOR UPDATE")
+            List<Object[]> acct = em.createNativeQuery("SELECT status, fee_bps, daily_limit_minor, business_name, customer_fee_bps FROM business_accounts WHERE user_id = :u FOR UPDATE")
                     .setParameter("u", userId).getResultList();
             if (acct.isEmpty() || !"APPROVED".equals(String.valueOf(acct.get(0)[0]))) {
                 throw new ApiException(403, "account_inactive", "This business account is not active.");
@@ -106,6 +106,7 @@ public class BusinessDepositService {
             int feeBps = ((Number) acct.get(0)[1]).intValue();
             long limit = ((Number) acct.get(0)[2]).longValue();
             String business = String.valueOf(acct.get(0)[3]);
+            int custBps = ((Number) acct.get(0)[4]).intValue();
 
             List<Object[]> old = em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u AND d.reference = :r AND d.test = :t").setParameter("u", userId).setParameter("r", ref).setParameter("t", !live).getResultList();
             if (!old.isEmpty()) {
@@ -119,11 +120,12 @@ public class BusinessDepositService {
                 // Test mode: no payment page, no daily limit, no real money. The deposit is finished with the test call.
                 long testFee = feeOf(amountMinor, feeBps);
                 UUID testId = UUID.randomUUID();
-                em.createNativeQuery("INSERT INTO business_deposits (id, user_id, reference, description, customer_name, amount_minor, fee_bps, fee_minor, net_minor, expires_at, test) "
-                        + "VALUES (:id, :u, :ref, :d, :c, :a, :b, :f, :n, now() + (CAST(:m AS integer) * interval '1 minute'), true)")
+                em.createNativeQuery("INSERT INTO business_deposits (id, user_id, reference, description, customer_name, amount_minor, fee_bps, fee_minor, net_minor, expires_at, test, customer_fee_bps, customer_fee_minor) "
+                        + "VALUES (:id, :u, :ref, :d, :c, :a, :b, :f, :n, now() + (CAST(:m AS integer) * interval '1 minute'), true, :cb, :cf)")
                         .setParameter("id", testId).setParameter("u", userId).setParameter("ref", ref).setParameter("d", desc.isEmpty() ? null : desc)
                         .setParameter("c", cust.isEmpty() ? null : cust).setParameter("a", amountMinor).setParameter("b", feeBps).setParameter("f", testFee)
-                        .setParameter("n", Math.max(0L, amountMinor - testFee)).setParameter("m", minutes).executeUpdate();
+                        .setParameter("n", Math.max(0L, amountMinor - testFee)).setParameter("m", minutes)
+                        .setParameter("cb", custBps).setParameter("cf", feeOf(amountMinor, custBps)).executeUpdate();
                 List<Object[]> madeTest = em.createNativeQuery(VIEW_SQL + "WHERE d.id = :i").setParameter("i", testId).getResultList();
                 return new Result(view(madeTest.get(0)), true);
             }
@@ -133,9 +135,9 @@ public class BusinessDepositService {
                     + "AND (status = 'COMPLETED' OR (status = 'PENDING' AND expires_at > now()))").setParameter("u", userId).getSingleResult()).longValue();
             if (used + amountMinor > limit) throw new ApiException(422, "daily_limit_exceeded", "This deposit would go over your daily limit. Try again tomorrow or ask support to raise it.");
 
-            long fee = feeOf(amountMinor, feeBps);
-            long collectionPart = ConversionFee.linkMobile(amountMinor, true).monimeDepositFeeValue();
-            if (feeBps <= 0 || fee < collectionPart) throw new ApiException(403, "account_not_ready", "Your fee is not set up yet. Please contact support.");
+            long fee = feeOf(amountMinor, feeBps);                 // taken from the business (normally nothing)
+            long customerFee = feeOf(amountMinor, custBps);        // added on top, paid by the customer
+            long reserve = Math.min(customerFee, payoutCharge(amountMinor));   // kept hidden: pays the provider's charge when the business withdraws
             long net = amountMinor - fee;
             if (net < 1) throw new ApiException(422, "invalid_amount", "amount is too small after the fee.");
 
@@ -143,10 +145,12 @@ public class BusinessDepositService {
             PaymentRequestService.BusinessLink link = links.createBusinessRequest(userId, business, title, amountMinor, minutes);
             UUID id = UUID.randomUUID();
             em.createNativeQuery("INSERT INTO business_deposits (id, user_id, reference, description, customer_name, amount_minor, fee_bps, fee_minor, net_minor, "
-                    + "payment_request_id, expires_at) VALUES (:id, :u, :ref, :d, :c, :a, :b, :f, :n, :pr, now() + (CAST(:m AS integer) * interval '1 minute'))")
+                    + "payment_request_id, expires_at, customer_fee_bps, customer_fee_minor, reserve_minor) VALUES (:id, :u, :ref, :d, :c, :a, :b, :f, :n, :pr, "
+                    + "now() + (CAST(:m AS integer) * interval '1 minute'), :cb, :cf, :rs)")
                     .setParameter("id", id).setParameter("u", userId).setParameter("ref", ref).setParameter("d", desc.isEmpty() ? null : desc)
                     .setParameter("c", cust.isEmpty() ? null : cust).setParameter("a", amountMinor).setParameter("b", feeBps).setParameter("f", fee)
-                    .setParameter("n", net).setParameter("pr", link.id()).setParameter("m", minutes).executeUpdate();
+                    .setParameter("n", net).setParameter("pr", link.id()).setParameter("m", minutes)
+                    .setParameter("cb", custBps).setParameter("cf", customerFee).setParameter("rs", reserve).executeUpdate();
             List<Object[]> made = em.createNativeQuery(VIEW_SQL + "WHERE d.id = :i").setParameter("i", id).getResultList();
             return new Result(view(made.get(0)), true);
         });
@@ -203,7 +207,18 @@ public class BusinessDepositService {
         return m;
     }
 
-    private static long feeOf(long amountMinor, int feeBps) {
+    /** The provider's payout charge on this amount (the platform's payout percent, 1% by default). */
+    public static long payoutCharge(long amountMinor) {
+        return BigDecimal.valueOf(amountMinor).multiply(com.glr.deenwallet.settings.PlatformSettings.fraction(com.glr.deenwallet.settings.PlatformSettings.WALLET_PAYOUT))
+                .setScale(0, RoundingMode.HALF_UP).longValueExact();
+    }
+
+    /** What the card provider keeps on a card payment, in basis points of the amount (1%). */
+    public static final int CARD_PROVIDER_BPS = 100;
+    /** DeenWallet's own fee on a card payment (1.5%), swept to the main account. */
+    public static final int CARD_OWN_BPS = 150;
+
+    public static long feeOf(long amountMinor, int feeBps) {
         return BigDecimal.valueOf(amountMinor).multiply(BigDecimal.valueOf(feeBps)).divide(BigDecimal.valueOf(10_000L), 0, RoundingMode.HALF_UP).longValueExact();
     }
 
@@ -233,6 +248,8 @@ public class BusinessDepositService {
         m.put("currency", "SLE");
         m.put("amount", money(((Number) r[4]).longValue()));
         m.put("fee", money(((Number) r[5]).longValue()));
+        m.put("customerFee", money(((Number) r[13]).longValue()));   // added on top for the customer
+        m.put("totalToPay", money(((Number) r[4]).longValue() + ((Number) r[13]).longValue()));
         m.put("net", money(((Number) r[6]).longValue()));
         m.put("status", String.valueOf(r[7]).toLowerCase(java.util.Locale.ROOT));
         m.put("payUrl", r[11] == null ? null : links.payUrl(String.valueOf(r[11])));

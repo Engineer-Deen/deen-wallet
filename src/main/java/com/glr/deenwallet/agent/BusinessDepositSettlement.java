@@ -31,7 +31,7 @@ public class BusinessDepositSettlement {
      * False when it was already completed by a different payment or the amount does not match: the caller must not credit anything.
      */
     @SuppressWarnings("unchecked")
-    public boolean settle(UUID paymentRequestId, UUID transactionId, long paidMinor) {
+    public boolean settle(UUID paymentRequestId, UUID transactionId, long paidMinor, long customerFeeMinor, long providerFeeMinor, long ownFeeMinor) {
         List<Object[]> rows = em.createNativeQuery("SELECT id, user_id, amount_minor, fee_minor, net_minor, status, transaction_id FROM business_deposits "
                 + "WHERE payment_request_id = :r FOR UPDATE").setParameter("r", paymentRequestId).getResultList();
         if (rows.isEmpty()) return false;
@@ -39,14 +39,16 @@ public class BusinessDepositSettlement {
         UUID depositId = UUID.fromString(String.valueOf(d[0]));
         UUID userId = UUID.fromString(String.valueOf(d[1]));
         long amount = ((Number) d[2]).longValue(), fee = ((Number) d[3]).longValue(), net = ((Number) d[4]).longValue();
+        // The hidden withdrawal reserve is what is left of the fee the customer paid after the provider and DeenWallet took their parts.
+        long reserve = Math.max(0L, customerFeeMinor - providerFeeMinor - (ownFeeMinor - fee));
         String status = String.valueOf(d[5]);
         if ("COMPLETED".equals(status)) return d[6] != null && transactionId.toString().equals(String.valueOf(d[6]));
         if (paidMinor != amount) return false;
 
         em.createNativeQuery("UPDATE business_deposits SET status = 'COMPLETED', transaction_id = :t, completed_at = now() WHERE id = :i")
                 .setParameter("t", transactionId).setParameter("i", depositId).executeUpdate();
-        em.createNativeQuery("UPDATE business_accounts SET balance_minor = balance_minor + :n, updated_at = now() WHERE user_id = :u")
-                .setParameter("n", net).setParameter("u", userId).executeUpdate();
+        em.createNativeQuery("UPDATE business_accounts SET balance_minor = balance_minor + :n, payout_reserve_minor = payout_reserve_minor + :r, updated_at = now() WHERE user_id = :u")
+                .setParameter("n", net).setParameter("r", reserve).setParameter("u", userId).executeUpdate();
         long after = ((Number) em.createNativeQuery("SELECT balance_minor FROM business_accounts WHERE user_id = :u").setParameter("u", userId).getSingleResult()).longValue();
         em.createNativeQuery("INSERT INTO business_wallet_entries (id, user_id, kind, amount_minor, fee_minor, balance_after, deposit_id, note) "
                 + "VALUES (:id, :u, 'DEPOSIT', :n, :f, :b, :d, :note)")

@@ -61,6 +61,18 @@ public class BusinessController {
                 r.expectedVolume(), r.signedName(), r.accepted(), r.agreementVersion(), req.getRemoteAddr()));
     }
 
+    /** The Account ID and the API address shown under Developer. */
+    @GetMapping("/credentials")
+    public ResponseEntity<Map<String, Object>> credentials() {
+        return ResponseEntity.ok(keys.credentials(me().getId()));
+    }
+
+    /** What a withdrawal would cost the business (usually nothing). */
+    @GetMapping("/withdraw/quote")
+    public ResponseEntity<Map<String, Object>> withdrawQuote(@org.springframework.web.bind.annotation.RequestParam("amount") java.math.BigDecimal amount) {
+        return ResponseEntity.ok(businessWithdrawals.quote(me().getId(), amount));
+    }
+
     /** The agent's API keys (never the keys themselves, only their first characters). */
     @GetMapping("/keys")
     public ResponseEntity<Map<String, Object>> listKeys() {
