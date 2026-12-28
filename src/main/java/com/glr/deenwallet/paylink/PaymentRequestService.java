@@ -3,6 +3,7 @@ package com.glr.deenwallet.paylink;
 
 import com.glr.deenwallet.safety.MoneySafetyService;
 
+import com.glr.deenwallet.transaction.BusinessDepositPayment;
 import com.glr.deenwallet.transaction.ConversionFee;
 import com.glr.deenwallet.transaction.PaymentLinkPayment;
 import com.glr.deenwallet.transaction.TooManyRequestsException;
@@ -234,13 +235,13 @@ public class PaymentRequestService {
         m.put("note", row[4]);
         m.put("status", status);
         m.put("payeeName", row[10]);
-        m.put("payeeAccount", "BANK".equals(row[7]) ? maskAccount(String.valueOf(row[9])) : "WALLET".equals(row[7]) ? "" : maskPhone(String.valueOf(row[9])));
+        m.put("payeeAccount", "BANK".equals(row[7]) ? maskAccount(String.valueOf(row[9])) : ("WALLET".equals(row[7]) || "BUSINESS".equals(row[7])) ? "" : maskPhone(String.valueOf(row[9])));
         m.put("payeeBank", row[11]);
-        m.put("payeeType", row[7]);
-        m.put("payeePhoto", ownerPhoto(row[1]));
-        m.put("cardEnabled", cardEnabled);
+        m.put("payeeType", "BUSINESS".equals(row[7]) ? "WALLET" : row[7]);   // the payment page shows a business as a DeenWallet account
+        m.put("payeePhoto", "BUSINESS".equals(row[7]) ? null : ownerPhoto(row[1]));
+        m.put("cardEnabled", cardEnabled && !"BUSINESS".equals(row[7]));
         // The fee parts in percent, so the page adds them up the same way the server does (each part is rounded on its own).
-        m.put("feeMobileParts", java.util.List.of(com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.LINK_PART).toPlainString(), com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.LINK_PART).toPlainString()));
+        m.put("feeMobileParts", "BUSINESS".equals(row[7]) ? java.util.List.of("0", "0") : java.util.List.of(com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.LINK_PART).toPlainString(), com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.LINK_PART).toPlainString()));
         m.put("feeCardParts", java.util.List.of(com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.TRANSFER_COLLECT).toPlainString(), com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.TRANSFER_OWN).toPlainString(), com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.TRANSFER_PAYOUT).toPlainString()));
         // Card payments on a link are only for owners whose KYC identity verification was approved.
         m.put("cardOwnerVerified", !cardEnabled || kyc.isVerified(UUID.fromString(String.valueOf(row[1]))));
@@ -249,7 +250,7 @@ public class PaymentRequestService {
         m.put("ussdDialFull", dialFull(row.length > 18 ? row[18] : null));
         if (row[5] != null) {
             long amount = ((Number) row[5]).longValue();
-            ConversionFee fee = ConversionFee.linkMobile(amount, "WALLET".equals(row[7]));   // USSD / mobile money (link fee parts)
+            ConversionFee fee = "BUSINESS".equals(row[7]) ? new ConversionFee(amount, 0L, 0L, 0L, 0L, amount) : ConversionFee.linkMobile(amount, "WALLET".equals(row[7]));   // the customer of a partner deposit pays no fee; USSD / mobile money (link fee parts)
             ConversionFee cardFee = ConversionFee.calculate(amount);                          // card (transfer fee parts)
             m.put("amountMinor", amount);
             m.put("feeMinor", fee.feeValue());
@@ -259,7 +260,7 @@ public class PaymentRequestService {
         } else {
             m.put("amountMinor", null);
         }
-        m.put("maxMinor", ownerDailyLimit(UUID.fromString(String.valueOf(row[1])), "BANK".equals(row[7])));
+        m.put("maxMinor", "BUSINESS".equals(row[7]) && row[5] != null ? ((Number) row[5]).longValue() : ownerDailyLimit(UUID.fromString(String.valueOf(row[1])), "BANK".equals(row[7])));
         m.put("reusable", row[6]);
         m.put("providers", List.of(
                 Map.of("id", "m17", "name", "Orange Money"),
@@ -276,7 +277,8 @@ public class PaymentRequestService {
         UUID requestId = UUID.fromString(String.valueOf(row[0]));
         UUID ownerId = UUID.fromString(String.valueOf(row[1]));
         User owner = users.findById(ownerId).orElse(null);
-        if (owner == null || !owner.isActive() || owner.isLocked() || !owner.isEmailVerified()) {
+        final boolean business = "BUSINESS".equals(row[7]);
+        if (owner == null || !owner.isActive() || owner.isLocked() || (!business && !owner.isEmailVerified())) {
             throw new IllegalStateException("This payment link cannot take payments right now.");
         }
 
@@ -290,7 +292,7 @@ public class PaymentRequestService {
             }
             minor = a.movePointRight(2).longValueExact();
         }
-        long cap = ownerDailyLimit(ownerId, "BANK".equals(row[7]));
+        long cap = business ? minor : ownerDailyLimit(ownerId, "BANK".equals(row[7]));
         if (minor > cap) throw new IllegalArgumentException("The most you can pay on this payment link is SLE " + money(cap) + ".");
 
         String providerId = b.getProviderId() == null ? "" : b.getProviderId().trim();
@@ -301,6 +303,9 @@ public class PaymentRequestService {
         String phone = TransactionService.payerKey(ip, b.getDeviceKey());
         final boolean toWallet = "WALLET".equals(row[7]);
         if (toWallet && (!userWallet.canSpend() || !kyc.isVerified(ownerId))) throw new IllegalStateException("This payment link cannot take payments right now.");
+        if (business && !userWallet.canSpend()) throw new IllegalStateException("This payment is not available right now.");
+        final long partnerFee = business ? businessFee(requestId) : 0L;
+        if (card && business) throw new IllegalStateException("Card payments are not available for this payment yet. Please pay with Orange Money or Africell Money.");
         if (card) {
             if (!cardEnabled) throw new IllegalStateException("Card payments are coming soon. Please pay with Orange Money or Africell Money.");
             if (!kyc.isVerified(ownerId)) {
@@ -332,6 +337,9 @@ public class PaymentRequestService {
                     linkPayment, payLinkBase.replaceAll("/+$", "") + "/" + row[2], sessionName);
             t = started.transaction();
             redirectUrl = started.redirectUrl();
+        } else if (business) {
+            t = transactions.initiateForBusinessDeposit(new BusinessDepositPayment(
+                    ownerId, requestId, minor, partnerFee, String.valueOf(row[10]), phone, payerName.isEmpty() ? null : payerName));
         } else {
             t = transactions.initiateForPaymentLink(linkPayment);
         }
@@ -376,7 +384,7 @@ public class PaymentRequestService {
                 break;
             case "COMPLETED":
                 phase = "done";
-                message = toWallet ? "Done. The money was added to their DeenWallet balance." : "Done. The money has been sent.";
+                message = "BUSINESS".equals(String.valueOf(x[7])) ? "Done. Your payment was received." : toWallet ? "Done. The money was added to their DeenWallet balance." : "Done. The money has been sent.";
                 break;
             case "PAYOUT_FAILED":
                 phase = "delayed";
@@ -461,6 +469,40 @@ public class PaymentRequestService {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /** A payment page made for a partner deposit. */
+    public record BusinessLink(UUID id, String slug) { }
+
+    /** The address a customer opens to pay: the payment page of this slug. */
+    public String payUrl(String slug) {
+        return payLinkBase.replaceAll("/+$", "") + "/" + slug;
+    }
+
+    /**
+     * Makes the one-time payment page of a partner deposit (Partner API). Fixed amount, closes after one payment. Joins the caller's database
+     * transaction, so the page and the deposit are saved together.
+     */
+    public BusinessLink createBusinessRequest(UUID businessUserId, String businessName, String title, long amountMinor, int expiresMinutes) {
+        final UUID id = UUID.randomUUID();
+        final String slug = newSlug();
+        final String shortCode = newShortCode();
+        em.createNativeQuery("INSERT INTO payment_requests (id, owner_user_id, slug, title, note, amount_value, reusable, dest_type, dest_provider_id, "
+                        + "dest_account, dest_holder_name, status, expires_at, short_code) "
+                        + "VALUES (:id, :o, :s, :t, NULL, :a, false, 'BUSINESS', 'BUSINESS', 'BUSINESS', :dh, 'ACTIVE', now() + (CAST(:m AS integer) * interval '1 minute'), :sc)")
+                .setParameter("id", id).setParameter("o", businessUserId).setParameter("s", slug).setParameter("sc", shortCode)
+                .setParameter("t", clean(title, 80)).setParameter("a", amountMinor).setParameter("dh", clean(businessName, 200)).setParameter("m", expiresMinutes)
+                .executeUpdate();
+        return new BusinessLink(id, slug);
+    }
+
+    /** The partner fee saved with an open deposit of this payment page. Fails when the deposit is not open or the business is not approved. */
+    @SuppressWarnings("unchecked")
+    private long businessFee(UUID requestId) {
+        List<Object> r = em.createNativeQuery("SELECT d.fee_minor FROM business_deposits d JOIN business_accounts b ON b.user_id = d.user_id "
+                + "WHERE d.payment_request_id = :r AND d.status = 'PENDING' AND b.status = 'APPROVED'").setParameter("r", requestId).getResultList();
+        if (r.isEmpty()) throw new IllegalStateException("This payment is not available right now.");
+        return ((Number) r.get(0)).longValue();
     }
 
     private Object[] loadBySlug(String slug) {

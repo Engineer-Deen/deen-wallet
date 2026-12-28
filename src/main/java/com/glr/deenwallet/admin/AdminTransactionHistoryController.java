@@ -80,7 +80,7 @@ public class AdminTransactionHistoryController {
             case "REFUND" -> sql.append(" AND t.status IN ('REFUND_PENDING','REFUNDED','NEEDS_REVIEW')");
             default -> { }
         }
-        boolean typed = List.of("MOBILE_MONEY", "BANK_TRANSFER", "WAEC_RESULT_PIN", "WALLET_RECEIVE").contains(ty);
+        boolean typed = List.of("MOBILE_MONEY", "BANK_TRANSFER", "WAEC_RESULT_PIN", "WALLET_RECEIVE", "BUSINESS_DEPOSIT").contains(ty);
         if (typed) sql.append(" AND t.service_type = :ty");
         if (d > 0) sql.append(" AND t.created_at >= now() - (CAST(:days AS integer) * interval '1 day')");
         if (search) {
@@ -288,6 +288,7 @@ public class AdminTransactionHistoryController {
 
     private static String payoutState(String status, String type, boolean paidIn) {
         if ("WALLET_RECEIVE".equals(type)) return "Credited to the wallet";
+        if ("BUSINESS_DEPOSIT".equals(type)) return "Credited to the business wallet";
         return switch (status) {
             case "COMPLETED" -> "WAEC_RESULT_PIN".equals(type) ? "Pin delivered" : "Paid out";
             case "PAYING_OUT" -> "Paying out now";

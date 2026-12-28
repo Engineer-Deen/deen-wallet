@@ -1,0 +1,201 @@
+package com.glr.deenwallet.agent;
+
+import com.glr.deenwallet.paylink.PaymentRequestService;
+import com.glr.deenwallet.transaction.ConversionFee;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+/**
+ * Deposits of the Partner API. A partner asks for a deposit (an amount and its own reference); we answer with a payment page where the customer
+ * pays with Orange Money or Africell Money. When the payment is confirmed, the amount minus the partner's fee is added to the business wallet
+ * (see BusinessDepositSettlement). The partner's own reference makes a repeated request safe: the same reference returns the same deposit.
+ */
+@Service
+public class BusinessDepositService {
+
+    /** An error the Partner API shows as {"error": {"code", "message"}} with this HTTP status. */
+    public static class ApiException extends RuntimeException {
+        private final int status;
+        private final String code;
+
+        public ApiException(int status, String code, String message) {
+            super(message);
+            this.status = status;
+            this.code = code;
+        }
+
+        public int status() { return status; }
+
+        public String code() { return code; }
+    }
+
+    /** The deposit and whether this call made it (a repeated request returns the old deposit). */
+    public record Result(Map<String, Object> deposit, boolean created) { }
+
+    private static final Pattern REFERENCE = Pattern.compile("^[A-Za-z0-9._:\\-]{1,64}$");
+    private static final long MAX_MINOR = 1_000_000_000L;   // SLE 10,000,000 in one deposit
+
+    private static final String VIEW_SQL = "SELECT d.id, d.reference, d.description, d.customer_name, d.amount_minor, d.fee_minor, d.net_minor, "
+            + "CASE WHEN d.status = 'PENDING' AND d.expires_at < now() THEN 'EXPIRED' ELSE d.status END, "
+            + "CAST(EXTRACT(EPOCH FROM d.expires_at) * 1000 AS bigint), CAST(EXTRACT(EPOCH FROM d.completed_at) * 1000 AS bigint), "
+            + "CAST(EXTRACT(EPOCH FROM d.created_at) * 1000 AS bigint), p.slug "
+            + "FROM business_deposits d JOIN payment_requests p ON p.id = d.payment_request_id ";
+
+    @PersistenceContext
+    private EntityManager em;
+
+    private final TransactionTemplate tx;
+    private final PaymentRequestService links;
+
+    public BusinessDepositService(TransactionTemplate tx, PaymentRequestService links) {
+        this.tx = tx;
+        this.links = links;
+    }
+
+    private static String clean(String v, int max) {
+        if (v == null) return "";
+        String c = v.replaceAll("[\\p{Cntrl}<>]", " ").trim().replaceAll("\\s+", " ");
+        return c.length() > max ? c.substring(0, max).trim() : c;
+    }
+
+    private static BigDecimal money(long minor) {
+        return BigDecimal.valueOf(minor, 2);
+    }
+
+    @SuppressWarnings("unchecked")
+    public Result create(UUID userId, BigDecimal amount, String reference, String description, String customerName, Integer expiresInMinutes) {
+        if (amount == null || amount.compareTo(BigDecimal.ONE) < 0 || amount.scale() > 2 && amount.stripTrailingZeros().scale() > 2) {
+            throw new ApiException(400, "invalid_amount", "amount must be at least 1.00 and have at most 2 decimal places.");
+        }
+        final long amountMinor;
+        try {
+            amountMinor = amount.movePointRight(2).setScale(0, RoundingMode.UNNECESSARY).longValueExact();
+        } catch (ArithmeticException e) {
+            throw new ApiException(400, "invalid_amount", "amount must be at least 1.00 and have at most 2 decimal places.");
+        }
+        if (amountMinor > MAX_MINOR) throw new ApiException(400, "invalid_amount", "amount is too large.");
+        final String ref = reference == null ? "" : reference.trim();
+        if (!REFERENCE.matcher(ref).matches()) {
+            throw new ApiException(400, "invalid_reference", "reference is required: 1 to 64 letters, digits, dots, dashes, underscores or colons.");
+        }
+        final String desc = clean(description, 120);
+        final String cust = clean(customerName, 60);
+        final int minutes = expiresInMinutes == null ? 60 : expiresInMinutes;
+        if (minutes < 5 || minutes > 1440) throw new ApiException(400, "invalid_expiry", "expiresInMinutes must be between 5 and 1440.");
+
+        Result r = tx.execute(st -> {
+            // Locking the business row makes two deposits made at the same moment count one after the other against the daily limit.
+            List<Object[]> acct = em.createNativeQuery("SELECT status, fee_bps, daily_limit_minor, business_name FROM business_accounts WHERE user_id = :u FOR UPDATE")
+                    .setParameter("u", userId).getResultList();
+            if (acct.isEmpty() || !"APPROVED".equals(String.valueOf(acct.get(0)[0]))) {
+                throw new ApiException(403, "account_inactive", "This business account is not active.");
+            }
+            int feeBps = ((Number) acct.get(0)[1]).intValue();
+            long limit = ((Number) acct.get(0)[2]).longValue();
+            String business = String.valueOf(acct.get(0)[3]);
+
+            List<Object[]> old = em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u AND d.reference = :r").setParameter("u", userId).setParameter("r", ref).getResultList();
+            if (!old.isEmpty()) {
+                if (((Number) old.get(0)[4]).longValue() != amountMinor) {
+                    throw new ApiException(409, "reference_already_used", "A deposit with this reference already exists with a different amount.");
+                }
+                return new Result(view(old.get(0)), false);
+            }
+
+            if (limit <= 0) throw new ApiException(403, "account_not_ready", "Your daily limit is not set yet. Please contact support.");
+            if (amountMinor > limit) throw new ApiException(422, "above_limit", "amount is above your daily limit of " + money(limit).toPlainString() + ".");
+            long used = ((Number) em.createNativeQuery("SELECT COALESCE(SUM(amount_minor), 0) FROM business_deposits WHERE user_id = :u AND created_at >= date_trunc('day', now()) "
+                    + "AND (status = 'COMPLETED' OR (status = 'PENDING' AND expires_at > now()))").setParameter("u", userId).getSingleResult()).longValue();
+            if (used + amountMinor > limit) throw new ApiException(422, "daily_limit_exceeded", "This deposit would go over your daily limit. Try again tomorrow or ask support to raise it.");
+
+            long fee = BigDecimal.valueOf(amountMinor).multiply(BigDecimal.valueOf(feeBps)).divide(BigDecimal.valueOf(10_000L), 0, RoundingMode.HALF_UP).longValueExact();
+            long collectionPart = ConversionFee.linkMobile(amountMinor, true).monimeDepositFeeValue();
+            if (feeBps <= 0 || fee < collectionPart) throw new ApiException(403, "account_not_ready", "Your fee is not set up yet. Please contact support.");
+            long net = amountMinor - fee;
+            if (net < 1) throw new ApiException(422, "invalid_amount", "amount is too small after the fee.");
+
+            String title = desc.isEmpty() ? "Payment to " + business : desc;
+            PaymentRequestService.BusinessLink link = links.createBusinessRequest(userId, business, title, amountMinor, minutes);
+            UUID id = UUID.randomUUID();
+            em.createNativeQuery("INSERT INTO business_deposits (id, user_id, reference, description, customer_name, amount_minor, fee_bps, fee_minor, net_minor, "
+                    + "payment_request_id, expires_at) VALUES (:id, :u, :ref, :d, :c, :a, :b, :f, :n, :pr, now() + (CAST(:m AS integer) * interval '1 minute'))")
+                    .setParameter("id", id).setParameter("u", userId).setParameter("ref", ref).setParameter("d", desc.isEmpty() ? null : desc)
+                    .setParameter("c", cust.isEmpty() ? null : cust).setParameter("a", amountMinor).setParameter("b", feeBps).setParameter("f", fee)
+                    .setParameter("n", net).setParameter("pr", link.id()).setParameter("m", minutes).executeUpdate();
+            List<Object[]> made = em.createNativeQuery(VIEW_SQL + "WHERE d.id = :i").setParameter("i", id).getResultList();
+            return new Result(view(made.get(0)), true);
+        });
+        return r;
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> get(UUID userId, String idOrReference) {
+        List<Object[]> rows = List.of();
+        String key = idOrReference == null ? "" : idOrReference.trim();
+        try {
+            UUID id = UUID.fromString(key);
+            rows = em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u AND d.id = :i").setParameter("u", userId).setParameter("i", id).getResultList();
+        } catch (IllegalArgumentException notAnId) {
+            // not an id: try it as the partner's own reference below
+        }
+        if (rows.isEmpty() && REFERENCE.matcher(key).matches()) {
+            rows = em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u AND d.reference = :r").setParameter("u", userId).setParameter("r", key).getResultList();
+        }
+        if (rows.isEmpty()) throw new ApiException(404, "not_found", "Deposit not found.");
+        return view(rows.get(0));
+    }
+
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> recent(UUID userId, String reference, int limit) {
+        int n = Math.max(1, Math.min(50, limit));
+        jakarta.persistence.Query q = reference == null || reference.isBlank()
+                ? em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u ORDER BY d.created_at DESC LIMIT " + n)
+                : em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u AND d.reference = :r ORDER BY d.created_at DESC LIMIT " + n).setParameter("r", reference.trim());
+        q.setParameter("u", userId);
+        List<Object[]> rows = q.getResultList();
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Object[] r : rows) out.add(view(r));
+        return out;
+    }
+
+    /** The business wallet: balance and the amount collected today. */
+    public Map<String, Object> balance(UUID userId) {
+        long bal = ((Number) em.createNativeQuery("SELECT COALESCE(MAX(balance_minor), 0) FROM business_accounts WHERE user_id = :u").setParameter("u", userId).getSingleResult()).longValue();
+        long today = ((Number) em.createNativeQuery("SELECT COALESCE(SUM(amount_minor), 0) FROM business_deposits WHERE user_id = :u AND status = 'COMPLETED' "
+                + "AND completed_at >= date_trunc('day', now())").setParameter("u", userId).getSingleResult()).longValue();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("currency", "SLE");
+        m.put("balance", money(bal));
+        m.put("collectedToday", money(today));
+        return m;
+    }
+
+    private Map<String, Object> view(Object[] r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", String.valueOf(r[0]));
+        m.put("reference", r[1]);
+        m.put("description", r[2]);
+        m.put("customerName", r[3]);
+        m.put("currency", "SLE");
+        m.put("amount", money(((Number) r[4]).longValue()));
+        m.put("fee", money(((Number) r[5]).longValue()));
+        m.put("net", money(((Number) r[6]).longValue()));
+        m.put("status", String.valueOf(r[7]).toLowerCase(java.util.Locale.ROOT));
+        m.put("payUrl", links.payUrl(String.valueOf(r[11])));
+        m.put("expiresAt", java.time.Instant.ofEpochMilli(((Number) r[8]).longValue()).toString());
+        m.put("completedAt", r[9] == null ? null : java.time.Instant.ofEpochMilli(((Number) r[9]).longValue()).toString());
+        m.put("createdAt", java.time.Instant.ofEpochMilli(((Number) r[10]).longValue()).toString());
+        return m;
+    }
+}

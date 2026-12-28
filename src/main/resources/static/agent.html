@@ -340,7 +340,7 @@ input,select{border-radius:16px;padding:14px 16px}
   </div>
 
   <div id="w-panel-withdraw" class="hide">
-    <div class="panel-head"><button type="button" data-back aria-label="Back">&#8592;</button><h2>Withdraw</h2></div>
+    <div class="panel-head"><button type="button" data-back aria-label="Back">&#8592;</button><h2 id="wd-title">Withdraw</h2></div>
     <div class="seg"><button type="button" class="on" id="wd-tm">Mobile money</button><button type="button" id="wd-tb">Bank</button></div>
     <div id="wd-momo">
       <label for="wd-phone">Mobile money number (8 digits after +232)</label><input id="wd-phone" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="77123456">
@@ -491,7 +491,11 @@ input,select{border-radius:16px;padding:14px 16px}
   </div>
   <div id="bz-on" class="hide">
     <div class="sec-h"><h2>Incoming deposits</h2></div>
-    <p class="bz-note">Deposits from your customers will appear here, with every action on your integration.</p>
+    <button class="btn" id="bz-wd" type="button">Withdraw</button>
+    <p class="bz-note" id="bz-depnote">Deposits from your customers will appear here.</p>
+    <div id="bz-dep"></div>
+    <div class="sec-h"><h2>Withdrawals</h2></div>
+    <div id="bz-wdl"></div>
   </div>
 </div>
 
@@ -509,6 +513,31 @@ input,select{border-radius:16px;padding:14px 16px}
     <h2 class="center" id="dv-title" style="margin-top:12px"></h2>
     <p class="sub center" id="dv-text"></p>
     <div id="dv-rows"></div>
+    <div id="dv-keys" class="hide">
+      <div class="sec-h"><h2>API keys</h2></div>
+      <p class="bz-note">Use a key on your own server only. Send it as Authorization: Bearer your-key. Never put it in a website or app that others can read.</p>
+      <div id="dv-klist"></div>
+      <div class="hide" id="dv-newkey">
+        <label>Your new key. Copy it now, it is shown only once.</label>
+        <div class="agr" id="dv-newkey-v" style="word-break:break-all;user-select:all"></div>
+        <button class="btn ghost" id="dv-kcopy" type="button">Copy key</button>
+      </div>
+      <label for="dv-klabel">Key name</label><input id="dv-klabel" maxlength="60" placeholder="For example: Website">
+      <div class="msg" id="dv-kmsg"></div>
+      <button class="btn" id="dv-kmake" type="button">Create live key</button>
+    </div>
+    <div id="dv-hook" class="hide">
+      <div class="sec-h"><h2>Webhook</h2></div>
+      <p class="bz-note">When a customer pays a deposit, we send a signed message to this address. Your server should answer with status 200.</p>
+      <label for="dv-hurl">Webhook address</label><input id="dv-hurl" inputmode="url" autocapitalize="none" maxlength="300" placeholder="https://example.com/deenwallet-webhook">
+      <button class="btn" id="dv-hsave" type="button">Save address</button>
+      <div class="hide" id="dv-hsec"><label>Signing secret</label><div class="agr" id="dv-hsec-v" style="word-break:break-all;user-select:all"></div></div>
+      <button class="btn ghost" id="dv-hshow" type="button">Show signing secret</button>
+      <button class="btn ghost" id="dv-htest" type="button">Send a test message</button>
+      <div class="msg" id="dv-hmsg"></div>
+      <div class="sec-h"><h2>Delivery log</h2></div>
+      <div id="dv-hlog"></div>
+    </div>
   </div>
   <div id="dv-form" class="hide">
     <p class="sub">Apply to use the DeenWallet API to collect payments from your customers. We review every application before your business wallet and keys are activated.</p>
@@ -831,7 +860,9 @@ input,select{border-radius:16px;padding:14px 16px}
     if (sp.email) { $('sp-em').href = 'mailto:' + sp.email; $('sp-em-t').textContent = sp.email; }
   }
   $('bn-home').onclick = function () { openPanel(''); show('v-wallet'); loadWallet().catch(handled); };
-  $('bn-biz').onclick = function () { show('v-biz'); renderBiz(); loadBiz(); };
+  function refreshBiz() { loadBiz().then(function (s) { if (s && s.status === 'APPROVED') loadDeposits(); }); }
+  $('bn-biz').onclick = function () { show('v-biz'); renderBiz(); refreshBiz(); };
+  $('bz-wd').onclick = function () { wdBiz = true; show('v-wallet'); openPanel('withdraw'); };
   $('bn-sup').onclick = function () { show('v-support'); renderSupport(); loadBiz(); };
   $('bz-open').onclick = function () { openDev(); };
   $('dr-dev').onclick = function () { drawer(false); openDev(); };
@@ -855,16 +886,110 @@ input,select{border-radius:16px;padding:14px 16px}
     }
     var map = {
       PENDING: ['Under review', 'Application received', 'We are reviewing your application. We will tell you here when it is approved.'],
-      APPROVED: ['Active', 'Developer account active', 'Your business wallet is active. Your API keys, webhook and documentation are coming next.'],
+      APPROVED: ['Active', 'Developer account active', 'Your business wallet is active. Create a live key below to start collecting payments.'],
       SUSPENDED: ['Paused', 'Developer account paused', 'Your Developer account is paused. Please contact support.']
     };
     var m = map[s.status] || map.PENDING;
     $('dv-badge').textContent = m[0]; $('dv-badge').className = 'badge ' + (s.status === 'APPROVED' ? 'b-a' : 'b-p');
     $('dv-title').textContent = m[1]; $('dv-text').textContent = m[2];
     fillRows($('dv-rows'), s.status === 'APPROVED'
-      ? [['Business', s.businessName || ''], ['API keys', 'Coming next'], ['Webhook', 'Coming next'], ['Documentation', 'Coming next']]
+      ? [['Business', s.businessName || ''], ['API address', 'https://api.deenwallapp.com/v1'], ['Documentation', 'Coming next']]
       : [['Business', s.businessName || '']]);
+    $('dv-newkey').classList.add('hide');
+    $('dv-keys').classList.toggle('hide', s.status !== 'APPROVED');
+    $('dv-hook').classList.toggle('hide', s.status !== 'APPROVED');
+    $('dv-hsec').classList.add('hide');
+    if (s.status === 'APPROVED') { loadKeys(); loadHook(); }
   }
+  function loadHook() {
+    return api('/api/agent/business/webhook', { auth: true }).then(function (r) {
+      $('dv-hurl').value = r.url || '';
+      var word = { DELIVERED: 'Delivered', FAILED: 'Failed', PENDING: 'Sending' };
+      var rows = (r.events || []).map(function (e) {
+        var st = e.status === 'PENDING' && e.attempts > 0 ? 'Retrying' : (word[e.status] || e.status);
+        return [(e.type === 'webhook.test' ? 'Test' : 'Deposit paid') + ' - ' + new Date(e.createdAt).toLocaleString(), st + (e.attempts > 1 ? ' (' + e.attempts + ' tries)' : '')];
+      });
+      if (!rows.length) { $('dv-hlog').innerHTML = '<p class="bz-note">No messages yet.</p>'; } else { fillRows($('dv-hlog'), rows); }
+    }).catch(handled);
+  }
+  $('dv-hsave').onclick = function () {
+    askPin('Enter your PIN to save the webhook address').then(function (pin) {
+      if (!pin) return;
+      busy($('dv-hsave'), true, 'Save address'); say('dv-hmsg', '');
+      api('/api/agent/business/webhook', { auth: true, body: { pin: pin, url: $('dv-hurl').value.trim() } })
+        .then(function () { say('dv-hmsg', 'Saved.', true); return loadHook(); })
+        .catch(function (e) { if (!handled(e)) say('dv-hmsg', e.message || 'Could not save the address.'); })
+        .then(function () { busy($('dv-hsave'), false, 'Save address'); });
+    });
+  };
+  $('dv-hshow').onclick = function () {
+    askPin('Enter your PIN to show the signing secret').then(function (pin) {
+      if (!pin) return;
+      say('dv-hmsg', '');
+      api('/api/agent/business/webhook/secret', { auth: true, body: { pin: pin, rotate: false } })
+        .then(function (r) { $('dv-hsec-v').textContent = r.secret; $('dv-hsec').classList.remove('hide'); })
+        .catch(function (e) { if (!handled(e)) say('dv-hmsg', e.message || 'Could not show the secret.'); });
+    });
+  };
+  $('dv-htest').onclick = function () {
+    busy($('dv-htest'), true, 'Send a test message'); say('dv-hmsg', '');
+    api('/api/agent/business/webhook/test', { auth: true, body: {} })
+      .then(function () { say('dv-hmsg', 'Test message queued. It is sent within seconds.', true); setTimeout(loadHook, 15000); })
+      .catch(function (e) { if (!handled(e)) say('dv-hmsg', e.message || 'Could not send the test.'); })
+      .then(function () { busy($('dv-htest'), false, 'Send a test message'); });
+  };
+  function loadDeposits() {
+    api('/api/agent/business/deposits', { auth: true }).then(function (r) {
+      var rows = (r.data || []).map(function (d) {
+        var st = { completed: 'Paid', pending: 'Waiting', expired: 'Expired' }[d.status] || d.status;
+        return [d.reference + (d.customerName ? ' - ' + d.customerName : ''), money(Math.round(Number(d.net) * 100)) + ' (' + st + ')'];
+      });
+      $('bz-depnote').classList.toggle('hide', rows.length > 0);
+      fillRows($('bz-dep'), rows);
+    }).catch(handled);
+    api('/api/agent/business/withdrawals', { auth: true }).then(function (r) {
+      var word = { completed: 'Paid', pending: 'Sending', review: 'Being checked', failed: 'Failed - money returned' };
+      fillRows($('bz-wdl'), (r.data || []).map(function (w) {
+        return [w.reference + ' - ' + w.destination, money(Math.round(Number(w.amount) * 100)) + ' (' + (word[w.status] || w.status) + ')'];
+      }));
+    }).catch(handled);
+  }
+  function loadKeys() {
+    api('/api/agent/business/keys', { auth: true }).then(function (r) {
+      var box = $('dv-klist'), list = (r.data || []).filter(function (k) { return k.status === 'ACTIVE'; });
+      box.innerHTML = '';
+      if (!list.length) { box.innerHTML = '<p class="bz-note">You have no keys yet.</p>'; return; }
+      list.forEach(function (k) {
+        var d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('button');
+        d.className = 'row'; a.textContent = k.label + ' - ' + k.prefix + '... (last used: ' + (k.lastUsedAt ? new Date(k.lastUsedAt).toLocaleString() : 'never') + ')';
+        b.type = 'button'; b.className = 'btn ghost'; b.style.cssText = 'width:auto;padding:6px 12px;font-size:13px'; b.textContent = 'Revoke';
+        b.onclick = function () { revokeKey(k.id); };
+        d.appendChild(a); d.appendChild(b); box.appendChild(d);
+      });
+    }).catch(handled);
+  }
+  function revokeKey(id) {
+    askPin('Enter your PIN to revoke this key').then(function (pin) {
+      if (!pin) return;
+      api('/api/agent/business/keys/' + encodeURIComponent(id) + '/revoke', { auth: true, body: { pin: pin } })
+        .then(function () { say('dv-kmsg', 'Key revoked.'); loadKeys(); })
+        .catch(function (e) { if (!handled(e)) say('dv-kmsg', e.message || 'Could not revoke the key.'); });
+    });
+  }
+  $('dv-kmake').onclick = function () {
+    askPin('Enter your PIN to create a live key').then(function (pin) {
+      if (!pin) return;
+      busy($('dv-kmake'), true, 'Create live key'); say('dv-kmsg', '');
+      api('/api/agent/business/keys', { auth: true, body: { pin: pin, label: $('dv-klabel').value.trim() } }).then(function (r) {
+        $('dv-newkey-v').textContent = r.key; $('dv-newkey').classList.remove('hide'); $('dv-klabel').value = ''; loadKeys();
+      }).catch(function (e) { if (!handled(e)) say('dv-kmsg', e.message || 'Could not create the key.'); })
+        .then(function () { busy($('dv-kmake'), false, 'Create live key'); });
+    });
+  };
+  $('dv-kcopy').onclick = function () {
+    var t = $('dv-newkey-v').textContent, hint = function () { say('dv-kmsg', 'Press and hold the key to copy it.'); };
+    try { navigator.clipboard.writeText(t).then(function () { say('dv-kmsg', 'Copied.'); }, hint); } catch (e) { hint(); }
+  };
   $('dv-go').onclick = function () {
     var v = function (id) { return $(id).value.trim(); };
     if (!v('bz-bname')) return say('dv-msg', 'Enter your business name.');
@@ -1013,6 +1138,8 @@ input,select{border-radius:16px;padding:14px 16px}
     PANELS.forEach(function (p) { $('w-panel-' + p).classList.toggle('hide', p !== name); });
     $('w-main').classList.toggle('hide', !!name);
     syncNav();
+    if (name !== 'withdraw') wdBiz = false;
+    $('wd-title').textContent = wdBiz ? 'Business withdrawal' : 'Withdraw';
     if (name === 'withdraw') initWithdraw();
     if (name === 'waec') initWaec();
     if (name === 'abroad') initAbroad();
@@ -1020,7 +1147,12 @@ input,select{border-radius:16px;padding:14px 16px}
     topScroll();
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-svc]'), function (b) { b.onclick = function () { openPanel(b.getAttribute('data-svc')); }; });
-  Array.prototype.forEach.call(document.querySelectorAll('[data-back]'), function (b) { b.onclick = function () { openPanel(''); }; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-back]'), function (b) { b.onclick = function () {
+      var biz = wdBiz && !$('w-panel-withdraw').classList.contains('hide');
+      openPanel('');
+      if (biz) { show('v-biz'); renderBiz(); refreshBiz(); }
+    };
+  });
   function newRid() {
     if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
     return 'r' + Date.now() + Math.random().toString(16).slice(2, 12);
@@ -1448,7 +1580,7 @@ input,select{border-radius:16px;padding:14px 16px}
     });
   };
   // ----- withdraw: mobile money or bank
-  var wdProv = '', wdMode = 'momo', wdBankOk = false, wdInit = false, wdTimer = null;
+  var wdProv = '', wdMode = 'momo', wdBankOk = false, wdInit = false, wdTimer = null, wdBiz = false;
   function wdMsgReset() { say('wd-msg', ''); }
   function wdSetMode(m) {
     wdMode = m;
@@ -1516,10 +1648,10 @@ input,select{border-radius:16px;padding:14px 16px}
     askPin('Confirm withdrawal').then(function (pin) {
       if (!pin) return;
       body.pin = pin; busy(b, true, 'Withdraw');
-      api('/api/agent/withdraw', { auth: true, body: body }).then(function () {
+      api(wdBiz ? '/api/agent/business/withdraw' : '/api/agent/withdraw', { auth: true, body: body }).then(function () {
         $('wd-amt').value = ''; $('wd-phone').value = ''; $('wd-acct').value = ''; wdProv = ''; wdBankOk = false;
         $('wd-found').classList.add('hide'); $('wd-bfound').classList.add('hide'); $('wd-fee').classList.add('hide');
-        loadWallet().then(function () { say('wd-msg', 'Withdrawal started.', true); }).catch(function () { });
+        (wdBiz ? loadBiz() : loadWallet()).then(function () { say('wd-msg', 'Withdrawal started.', true); }).catch(function () { });
       }).catch(function (e) { if (!handled(e)) say('wd-msg', e.message); }).then(function () { busy(b, false, 'Withdraw'); });
     });
   };

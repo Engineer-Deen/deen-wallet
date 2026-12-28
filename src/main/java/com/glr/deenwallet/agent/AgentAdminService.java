@@ -307,6 +307,8 @@ public class AgentAdminService {
         if (terms) {
             if (feePercent == null || dailyLimit == null) throw new IllegalArgumentException("Enter the fee percentage and the daily limit.");
             if (feePercent.signum() < 0 || feePercent.compareTo(java.math.BigDecimal.TEN) > 0) throw new IllegalArgumentException("The fee must be between 0% and 10%.");
+            java.math.BigDecimal minFee = com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.LINK_PART);
+            if (feePercent.compareTo(minFee) < 0) throw new IllegalArgumentException("The fee must be at least " + minFee.stripTrailingZeros().toPlainString() + "%, which is what the payment provider charges to collect the money.");
             if (dailyLimit.signum() <= 0 || dailyLimit.compareTo(new java.math.BigDecimal("10000000")) > 0) {
                 throw new IllegalArgumentException("The daily limit must be between SLE 1 and SLE 10,000,000.");
             }

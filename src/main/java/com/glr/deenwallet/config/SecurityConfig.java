@@ -30,6 +30,7 @@ public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
     private final RateLimitFilter rateLimitFilter;
+    private final ApiKeyFilter apiKeyFilter;
 
     @Value("${app.cors.allowed-origins:http://localhost:8081,http://127.0.0.1:8081,https://deenwallapp.com,https://api.deenwallapp.com}")
     private String origins;
@@ -143,7 +144,8 @@ public class SecurityConfig {
                                 "/flags/**",
                                 "/dw-agent.py",
                                 "/.well-known/assetlinks.json",
-                                "/api/monitor/agent/report"
+                                "/api/monitor/agent/report",
+                                "/v1/**"   // the Partner API: checked by ApiKeyFilter
                         ).permitAll()
 
                         // User-protected endpoints
@@ -179,6 +181,7 @@ public class SecurityConfig {
                         UsernamePasswordAuthenticationFilter.class
                 )
                 .addFilterAfter(rateLimitFilter, JwtAuthFilter.class)
+                .addFilterAfter(apiKeyFilter, JwtAuthFilter.class)
                 // The content security policy is report-only: violations are reported, not blocked.
                 .headers(h -> h
                         .contentSecurityPolicy(csp -> csp.reportOnly().policyDirectives(

@@ -7,11 +7,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -23,11 +25,28 @@ public class BusinessController {
     public record ApplyIn(String businessName, String businessType, String website, String description, String purpose, String expectedVolume,
                           String signedName, boolean accepted, String agreementVersion) { }
 
+    public record KeyIn(String pin, String label) { }
+
+    public record WithdrawIn(String method, String providerId, String destination, java.math.BigDecimal amount, String pin) { }
+
+    public record WebhookIn(String pin, String url, boolean rotate) { }
+
     private final BusinessService service;
+    private final BusinessApiKeyService keys;
+    private final BusinessDepositService deposits;
+    private final BusinessWebhookService webhooks;
+    private final BusinessWithdrawalService businessWithdrawals;
+    private final AgentWalletService agentWallet;
     private final UserRepository users;
 
-    public BusinessController(BusinessService service, UserRepository users) {
+    public BusinessController(BusinessService service, BusinessApiKeyService keys, BusinessDepositService deposits, BusinessWebhookService webhooks,
+                              BusinessWithdrawalService businessWithdrawals, AgentWalletService agentWallet, UserRepository users) {
+        this.businessWithdrawals = businessWithdrawals;
         this.service = service;
+        this.keys = keys;
+        this.deposits = deposits;
+        this.webhooks = webhooks;
+        this.agentWallet = agentWallet;
         this.users = users;
     }
 
@@ -40,6 +59,77 @@ public class BusinessController {
     public ResponseEntity<Map<String, Object>> apply(@RequestBody ApplyIn r, HttpServletRequest req) {
         return ResponseEntity.ok(service.apply(me().getId(), r.businessName(), r.businessType(), r.website(), r.description(), r.purpose(),
                 r.expectedVolume(), r.signedName(), r.accepted(), r.agreementVersion(), req.getRemoteAddr()));
+    }
+
+    /** The agent's API keys (never the keys themselves, only their first characters). */
+    @GetMapping("/keys")
+    public ResponseEntity<Map<String, Object>> listKeys() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("data", keys.list(me().getId()));
+        return ResponseEntity.ok(m);
+    }
+
+    /** Makes a live key. The PIN is checked first. The full key is in this answer only. */
+    @PostMapping("/keys")
+    public ResponseEntity<Map<String, Object>> createKey(@RequestBody KeyIn r) {
+        User u = me();
+        agentWallet.checkPin(u.getId(), r.pin());
+        return ResponseEntity.ok(keys.create(u.getId(), r.label()));
+    }
+
+    @PostMapping("/keys/{id}/revoke")
+    public ResponseEntity<Map<String, Object>> revokeKey(@PathVariable UUID id, @RequestBody KeyIn r) {
+        User u = me();
+        agentWallet.checkPin(u.getId(), r.pin());
+        keys.revoke(u.getId(), id);
+        return ResponseEntity.ok(Map.of("revoked", true));
+    }
+
+    /** The webhook address and the delivery log. */
+    @GetMapping("/webhook")
+    public ResponseEntity<Map<String, Object>> webhook() {
+        return ResponseEntity.ok(webhooks.view(me().getId()));
+    }
+
+    @PostMapping("/webhook")
+    public ResponseEntity<Map<String, Object>> saveWebhook(@RequestBody WebhookIn r) {
+        User u = me();
+        agentWallet.checkPin(u.getId(), r.pin());
+        return ResponseEntity.ok(webhooks.setUrl(u.getId(), r.url()));
+    }
+
+    /** The signing secret. The PIN is checked first. */
+    @PostMapping("/webhook/secret")
+    public ResponseEntity<Map<String, Object>> webhookSecret(@RequestBody WebhookIn r) {
+        User u = me();
+        agentWallet.checkPin(u.getId(), r.pin());
+        return ResponseEntity.ok(Map.of("secret", webhooks.secret(u.getId(), r.rotate())));
+    }
+
+    @PostMapping("/webhook/test")
+    public ResponseEntity<Map<String, Object>> webhookTest() {
+        webhooks.sendTest(me().getId());
+        return ResponseEntity.ok(Map.of("queued", true));
+    }
+
+    /** Withdraws from the business wallet to mobile money or a bank. The PIN is checked inside. */
+    @PostMapping("/withdraw")
+    public ResponseEntity<Map<String, Object>> withdraw(@RequestBody WithdrawIn r) {
+        return ResponseEntity.ok(businessWithdrawals.withdraw(me(), r.method(), r.providerId(), r.destination(), r.amount(), r.pin()));
+    }
+
+    @GetMapping("/withdrawals")
+    public ResponseEntity<Map<String, Object>> withdrawals() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("data", businessWithdrawals.recent(me().getId()));
+        return ResponseEntity.ok(m);
+    }
+
+    @GetMapping("/deposits")
+    public ResponseEntity<Map<String, Object>> deposits() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("data", deposits.recent(me().getId(), null, 30));
+        return ResponseEntity.ok(m);
     }
 
     private User me() {

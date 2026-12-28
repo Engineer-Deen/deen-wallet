@@ -22,6 +22,13 @@ public class SecurityFilterRegistrationConfig {
     }
 
     @Bean
+    public FilterRegistrationBean<ApiKeyFilter> apiKeyFilterServletRegistration(ApiKeyFilter filter) {
+        FilterRegistrationBean<ApiKeyFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
     public FilterRegistrationBean<RateLimitFilter> rateLimitFilterServletRegistration(
             RateLimitFilter filter) {
         FilterRegistrationBean<RateLimitFilter> registration =

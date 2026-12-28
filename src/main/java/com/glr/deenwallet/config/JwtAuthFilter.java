@@ -60,6 +60,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         return s;
     }
 
+    /** The Partner API (/v1) is authenticated by API key (ApiKeyFilter), so a key must never be read as a login token here. */
+    @Override
+    protected boolean shouldNotFilter(@NonNull HttpServletRequest req) {
+        String p = req.getRequestURI();
+        return p.equals("/v1") || p.startsWith("/v1/");
+    }
+
     @Override
     protected void doFilterInternal(
             @NonNull HttpServletRequest req,

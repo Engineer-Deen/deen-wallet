@@ -76,6 +76,7 @@ public class TransactionService {
     private final com.glr.deenwallet.safety.MoneySafetyService safety;
     private final com.glr.deenwallet.userwallet.UserWalletService userWallet;
     private final com.glr.deenwallet.userwallet.WalletSweepService sweeps;
+    private final com.glr.deenwallet.agent.BusinessDepositSettlement businessSettlement;
 
     // Abuse and velocity limits for starting transfers. The daily cap is in minor units.
     private static final int MAX_PENDING_PER_USER = 3;
@@ -655,6 +656,11 @@ public class TransactionService {
                         .build());
             });
         }
+        return attachPaymentCode(saved, collectAmount, p.wallet());
+    }
+
+    /** Asks the payment provider for the one-time code of a saved link payment and saves it on the row. */
+    private Transaction attachPaymentCode(Transaction saved, Money collectAmount, boolean toWallet) {
         if (saved.getMonimePaymentCodeId() != null) return saved;   // replay
         final UUID transactionId = saved.getId();
 
@@ -664,7 +670,7 @@ public class TransactionService {
                     "DeenWallet Transfer payment link",
                     collectAmount,
                     null,   // p.payerPhone() is only this guest's key, never a number to restrict the code to
-                    transactionId.toString()).withFinancialAccount(p.wallet() ? userWallet.walletAccountId() : null),   // a balance link settles into the wallet account
+                    transactionId.toString()).withFinancialAccount(toWallet ? userWallet.walletAccountId() : null),   // a balance link settles into the wallet account
                     "paycode-" + transactionId);
         } catch (RuntimeException e) {
             transactionTemplate.executeWithoutResult(status -> transactionRepository.deleteById(transactionId));
@@ -680,6 +686,83 @@ public class TransactionService {
             t.setMonimeUssdCode(paymentCode.ussdCode());
             return transactionRepository.save(t);
         });
+    }
+
+    /**
+     * Starts one customer payment for a partner deposit (Partner API). The customer pays exactly the deposit amount; the partner fee is taken out of
+     * what the business wallet receives. Like a wallet payment link: the money lands in the wallet account and the business wallet is credited
+     * when the payment is confirmed. Not @Transactional (the provider call is slow network I/O).
+     */
+    public Transaction initiateForBusinessDeposit(BusinessDepositPayment p) {
+        requireUsableUser(p.businessUserId());
+        if (!userWallet.canSpend()) throw new IllegalStateException("This payment is not available right now.");
+        final long minorUnits = p.amountMinor();
+        if (minorUnits < 100) throw new IllegalArgumentException("Amount must be at least 1.00");
+        final long collectionPart = ConversionFee.linkMobile(minorUnits, true).monimeDepositFeeValue();
+        final long ownPart = p.partnerFeeMinor() - collectionPart;
+        if (ownPart < 0 || p.partnerFeeMinor() >= minorUnits) throw new IllegalStateException("This payment is not available right now.");
+        final Money collectAmount = new Money("SLE", minorUnits);
+        final String transactionCode = generateTransactionCode();
+
+        final Transaction saved;
+        synchronized (userLock(p.businessUserId())) {
+            saved = transactionTemplate.execute(status -> {
+                Instant now = Instant.now();
+                List<Transaction> dups = transactionRepository.findRecentLinkDuplicates(
+                        p.requestId(), p.payerPhone(), minorUnits, now.minus(DUPLICATE_WINDOW));
+                if (!dups.isEmpty()) {
+                    Transaction existing = dups.get(0);
+                    if (existing.getMonimePaymentCodeId() == null) {
+                        throw new TooManyRequestsException("Your previous attempt is still being set up. Please wait a moment.");
+                    }
+                    return existing;   // double tap: show the same payment code again
+                }
+                if (transactionRepository.countLinkAwaitingSince(p.requestId(), now.minus(Duration.ofMinutes(15))) >= MAX_AWAITING_PER_LINK) {
+                    throw new TooManyRequestsException("This payment is very busy right now. Please try again in a few minutes.");
+                }
+                if (transactionRepository.countLinkAwaitingForPayerSince(p.payerPhone(), now.minus(Duration.ofMinutes(15))) >= MAX_AWAITING_PER_PAYER) {
+                    throw new TooManyRequestsException("You have too many unpaid payments. Finish them or wait a few minutes.");
+                }
+                return transactionRepository.save(Transaction.builder()
+                        .userId(p.businessUserId())
+                        .paymentRequestId(p.requestId())
+                        .payerName(p.payerName())
+                        .amountCurrency("SLE")
+                        .amountValue(minorUnits)
+                        .feeValue(0L)
+                        .monimeDepositFeeValue(collectionPart)
+                        .deenWalletFeeValue(ownPart)
+                        .monimeWithdrawalFeeValue(0L)
+                        .totalChargedValue(minorUnits)
+                        .sourceProviderId(PAYER_UNKNOWN_PROVIDER)
+                        .sourcePhone(p.payerPhone())
+                        .serviceType(TransactionServiceType.BUSINESS_DEPOSIT)
+                        .destinationHolderName(p.businessName())
+                        .status(TransactionStatus.AWAITING_PAYMENT)
+                        .smsSent(false)
+                        .transactionCode(transactionCode)
+                        .build());
+            });
+        }
+        return attachPaymentCode(saved, collectAmount, true);
+    }
+
+    /**
+     * A partner deposit was paid: the business wallet is credited (after the partner fee) and the payment is finished. Runs inside the caller's
+     * transaction. If the deposit was already settled by another payment, nothing is credited and the payment goes to an admin to refund.
+     */
+    private void completeBusinessDeposit(Transaction transaction) {
+        boolean credited = businessSettlement.settle(transaction.getPaymentRequestId(), transaction.getId(), transaction.getAmountValue());
+        if (!credited) {
+            transaction.setStatus(TransactionStatus.NEEDS_REVIEW);
+            transactionRepository.save(transaction);
+            safety.alertOnce("bizdep:" + transaction.getId(), "BUSINESS_DEPOSIT_REVIEW", "Partner deposit needs a refund",
+                    "A payment for a partner deposit (" + transaction.getTransactionCode() + ") could not be credited because the deposit was already paid or the amount did not match. Please refund the customer.");
+            return;
+        }
+        transaction.setStatus(TransactionStatus.COMPLETED);
+        transactionRepository.save(transaction);
+        sweeps.accrue("wlfee-" + transaction.getId(), com.glr.deenwallet.userwallet.WalletSweepService.MAIN, ownFee(transaction), "Partner deposit fee");   // the partner fee minus the provider's collection part
     }
 
     /** Where a card payer's money came from: there is no phone number, so the transfer stores this marker. */
@@ -1462,6 +1545,10 @@ public class TransactionService {
             log.warn("Payout for {} is on hold: money movement is frozen", transaction.getTransactionCode());
             return null;   // stays PAID_IN; the scheduler resumes it after a super admin resumes
         }
+        if (transaction.getServiceType() == TransactionServiceType.BUSINESS_DEPOSIT) {
+            completeBusinessDeposit(transaction);
+            return null;
+        }
         if (transaction.getServiceType() == TransactionServiceType.WALLET_RECEIVE) {
             completeWalletReceive(transaction);
             return null;
@@ -1747,7 +1834,7 @@ public class TransactionService {
     private String refundSourceAccount(Transaction t) {
         String main = monimeProperties.defaultFinancialAccountId();
         String waec = monimeProperties.waecFinancialAccountId();
-        if (t.getServiceType() == TransactionServiceType.WALLET_RECEIVE) {   // the payer's money went into the wallet account
+        if (t.getServiceType() == TransactionServiceType.WALLET_RECEIVE || t.getServiceType() == TransactionServiceType.BUSINESS_DEPOSIT) {   // the payer's money went into the wallet account
             String w = userWallet.walletAccountId();
             return w == null || w.isBlank() ? main : w.trim();
         }
