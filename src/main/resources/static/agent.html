@@ -543,7 +543,7 @@ DeenWallet-Account-Id: acct_k3m9x2abq7tz</pre>
   "expiresAt": "2026-12-27T23:10:00Z",
   "livemode": true
 }</pre>
-  <p class="bz-note">Send your customer to payUrl. They pay on that page: with mobile money (totalToPay: the amount plus a small service fee that the customer covers), by card (a little more), or from their DeenWallet account (free, confirmed with their PIN in the app). status becomes completed when the payment is confirmed, and net is added to your business wallet. net is the full amount unless a fee was agreed with you. A pending deposit that is not paid in time shows as expired. A test deposit has no payUrl: finish it with the test call below.</p>
+  <p class="bz-note">Send your customer to payUrl. They pay on that page: with mobile money (totalToPay: the amount plus a small service fee that the customer covers), by card (a little more), or from their DeenWallet account (with a small fee on top, confirmed with their PIN in the app). status becomes completed when the payment is confirmed, and net is added to your business wallet. net is the full amount unless a fee was agreed with you. A pending deposit that is not paid in time shows as expired. A test deposit has no payUrl: finish it with the test call below.</p>
 
   <h3>Check a deposit</h3>
   <pre>GET /deposits/{id or reference}
@@ -1749,7 +1749,7 @@ function verify(rawBody, header, secret) {
       return;
     }
     var cents = Math.round(Number(v) * 100), fee = Math.round(cents * feePct / 100);
-    $('wd-feel').textContent = 'Fee (' + feePct + '%)'; $('wd-feev').textContent = money(fee) + ' - total ' + money(cents + fee);
+    $('wd-feel').textContent = 'Fee'; $('wd-feev').textContent = money(fee) + ' - total ' + money(cents + fee);
     $('wd-fee').classList.remove('hide');
   });
   $('wd-go').onclick = function () {

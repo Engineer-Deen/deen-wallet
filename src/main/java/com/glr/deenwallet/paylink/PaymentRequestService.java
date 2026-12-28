@@ -244,6 +244,7 @@ public class PaymentRequestService {
         m.put("payeePhoto", "BUSINESS".equals(row[7]) ? null : ownerPhoto(row[1]));
         m.put("cardEnabled", cardEnabled);
         m.put("deenEnabled", "BUSINESS".equals(row[7]));
+        m.put("feeDeenParts", java.util.List.of(com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.WALLET_PAYOUT).toPlainString()));
         // The fee parts in percent, so the page adds them up the same way the server does (each part is rounded on its own).
         m.put("feeMobileParts", "BUSINESS".equals(row[7]) ? java.util.List.of(java.math.BigDecimal.valueOf(businessCustomerFee(row[0])[0], 2).stripTrailingZeros().toPlainString()) : java.util.List.of(com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.LINK_PART).toPlainString(), com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.LINK_PART).toPlainString()));
         m.put("feeCardParts", "BUSINESS".equals(row[7]) ? java.util.List.of(java.math.BigDecimal.valueOf(businessCustomerFee(row[0])[2], 2).stripTrailingZeros().toPlainString()) : java.util.List.of(com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.TRANSFER_COLLECT).toPlainString(), com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.TRANSFER_OWN).toPlainString(), com.glr.deenwallet.settings.PlatformSettings.get(com.glr.deenwallet.settings.PlatformSettings.TRANSFER_PAYOUT).toPlainString()));
@@ -351,7 +352,7 @@ public class PaymentRequestService {
             redirectUrl = started.redirectUrl();
         } else if (business && deen) {
             t = walletPay.start(new BusinessDepositPayment(
-                    ownerId, requestId, minor, 0L, charges[1], 0L, String.valueOf(row[10]), phone, payerName.isEmpty() ? null : payerName), b.getAccount());
+                    ownerId, requestId, minor, charges[0], charges[1], 0L, String.valueOf(row[10]), phone, payerName.isEmpty() ? null : payerName), b.getAccount());
         } else if (business) {
             t = transactions.initiateForBusinessDeposit(new BusinessDepositPayment(
                     ownerId, requestId, minor, charges[0], charges[1], charges[2], String.valueOf(row[10]), phone, payerName.isEmpty() ? null : payerName));
@@ -538,7 +539,7 @@ public class PaymentRequestService {
         if (r.isEmpty()) throw new IllegalStateException("This payment is not available right now.");
         long customerFee = ((Number) r.get(0)[0]).longValue(), reserve = ((Number) r.get(0)[1]).longValue(), businessFee = ((Number) r.get(0)[2]).longValue();
         long amount = ((Number) r.get(0)[3]).longValue();
-        if ("deen".equals(method)) return new long[] {0L, businessFee, 0L};   // paying from a DeenWallet balance is free
+        if ("deen".equals(method)) return new long[] {com.glr.deenwallet.agent.BusinessDepositService.payoutCharge(amount), businessFee, 0L};   // 1% on top, all of it kept as the withdrawal reserve
         if ("card".equals(method)) {
             long cardFee = com.glr.deenwallet.agent.BusinessDepositService.feeOf(amount, ((Number) r.get(0)[4]).intValue());
             long provider = Math.min(cardFee, com.glr.deenwallet.agent.BusinessDepositService.feeOf(amount, com.glr.deenwallet.agent.BusinessDepositService.CARD_PROVIDER_BPS));

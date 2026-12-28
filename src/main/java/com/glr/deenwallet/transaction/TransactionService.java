@@ -1144,7 +1144,7 @@ public class TransactionService {
         if (!userWallet.canSpend()) throw new IllegalStateException("This payment is not available right now.");
         final long minorUnits = p.amountMinor();
         if (minorUnits < 100) throw new IllegalArgumentException("Amount must be at least 1.00");
-        if (p.dwOwnFeeMinor() < 0 || p.dwOwnFeeMinor() >= minorUnits) throw new IllegalStateException("This payment is not available right now.");
+        if (p.dwOwnFeeMinor() < 0 || p.dwOwnFeeMinor() >= minorUnits || p.customerFeeMinor() < 0 || p.customerFeeMinor() > minorUnits) throw new IllegalStateException("This payment is not available right now.");
         final String transactionCode = generateTransactionCode();
         synchronized (userLock(p.businessUserId())) {
             return transactionTemplate.execute(status -> {
@@ -1157,11 +1157,11 @@ public class TransactionService {
                         .payerName(p.payerName())
                         .amountCurrency("SLE")
                         .amountValue(minorUnits)
-                        .feeValue(0L)
+                        .feeValue(p.customerFeeMinor())
                         .monimeDepositFeeValue(0L)
                         .deenWalletFeeValue(p.dwOwnFeeMinor())
                         .monimeWithdrawalFeeValue(0L)
-                        .totalChargedValue(minorUnits)
+                        .totalChargedValue(minorUnits + p.customerFeeMinor())
                         .sourceProviderId("deen")
                         .sourcePhone(DEEN_MARKER)
                         .serviceType(TransactionServiceType.BUSINESS_DEPOSIT)

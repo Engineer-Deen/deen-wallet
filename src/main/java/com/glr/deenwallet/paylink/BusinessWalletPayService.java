@@ -101,14 +101,14 @@ public class BusinessWalletPayService {
             em.createNativeQuery("INSERT INTO business_pay_prompts (id, payment_request_id, transaction_id, payer_user_id, business_user_id, business_name, amount_minor, expires_at) "
                     + "VALUES (:id, :r, :t, :p, :b, :n, :a, now() + (CAST(:m AS integer) * interval '1 minute'))")
                     .setParameter("id", id).setParameter("r", p.requestId()).setParameter("t", t.getId()).setParameter("p", payer.getId())
-                    .setParameter("b", p.businessUserId()).setParameter("n", clip(p.businessName(), 120)).setParameter("a", p.amountMinor()).setParameter("m", MINUTES).executeUpdate();
+                    .setParameter("b", p.businessUserId()).setParameter("n", clip(p.businessName(), 120)).setParameter("a", p.amountMinor() + p.customerFeeMinor()).setParameter("m", MINUTES).executeUpdate();
         });
         for (UUID u : old) {
             try { transactions.cancelBusinessWalletPayment(u); } catch (RuntimeException e) { log.warn("Could not cancel old wallet payment {}: {}", u, e.toString()); }
         }
         try {
             String title = "Payment waiting for your approval";
-            String msg = clip(p.businessName(), 60) + " is asking for SLE " + money(p.amountMinor()) + " from your DeenWallet balance. Open DeenWallet Transfer and confirm with your PIN. If this was not you, decline it.";
+            String msg = clip(p.businessName(), 60) + " is asking for SLE " + money(p.amountMinor() + p.customerFeeMinor()) + " from your DeenWallet balance. Open DeenWallet Transfer and confirm with your PIN. If this was not you, decline it.";
             notifications.create(payer.getId(), "PAY_PROMPT", title, msg, null, null);
             push.sendToUser(payer.getId(), title, msg, Map.of("type", "PAY_PROMPT", "promptId", id.toString()));
         } catch (RuntimeException e) {
@@ -126,7 +126,7 @@ public class BusinessWalletPayService {
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> pending(UUID payerId) {
         List<Object[]> rows = em.createNativeQuery("SELECT CAST(id AS varchar), business_name, amount_minor, "
-                + "CAST(EXTRACT(EPOCH FROM (expires_at - now())) AS bigint) FROM business_pay_prompts "
+                + "CAST(EXTRACT(EPOCH FROM (expires_at - now())) AS bigint), COALESCE((SELECT t.fee_value FROM transactions t WHERE t.id = business_pay_prompts.transaction_id), 0) FROM business_pay_prompts "
                 + "WHERE payer_user_id = :p AND status = 'PENDING' AND expires_at > now() ORDER BY created_at DESC LIMIT 3")
                 .setParameter("p", payerId).getResultList();
         List<Map<String, Object>> out = new ArrayList<>();
@@ -136,6 +136,7 @@ public class BusinessWalletPayService {
             m.put("businessName", r[1]);
             m.put("amountMinor", ((Number) r[2]).longValue());
             m.put("secondsLeft", Math.max(0L, ((Number) r[3]).longValue()));
+            m.put("feeMinor", ((Number) r[4]).longValue());
             out.add(m);
         }
         return out;
