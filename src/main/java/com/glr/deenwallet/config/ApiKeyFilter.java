@@ -1,6 +1,8 @@
 package com.glr.deenwallet.config;
 
 import com.glr.deenwallet.agent.BusinessApiKeyService;
+import com.glr.deenwallet.agent.BusinessIpBlockService;
+import org.springframework.beans.factory.annotation.Value;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,8 +25,26 @@ public class ApiKeyFilter extends OncePerRequestFilter {
 
     private final BusinessApiKeyService keys;
 
-    public ApiKeyFilter(BusinessApiKeyService keys) {
+    private final BusinessIpBlockService ipBlocks;
+
+    @Value("${app.rate-limit.trust-forwarded-for:false}")
+    private boolean trustForwardedFor;
+
+    public ApiKeyFilter(BusinessApiKeyService keys, BusinessIpBlockService ipBlocks) {
         this.keys = keys;
+        this.ipBlocks = ipBlocks;
+    }
+
+    /** The caller's address (X-Forwarded-For is only used when the platform is set up to trust it, like the rate limiter). */
+    private String clientIp(HttpServletRequest req) {
+        if (trustForwardedFor) {
+            String f = req.getHeader("X-Forwarded-For");
+            if (f != null && !f.isBlank()) {
+                String first = f.split(",", 2)[0].trim();
+                if (!first.isBlank()) return first;
+            }
+        }
+        return req.getRemoteAddr();
     }
 
     @Override
@@ -53,6 +73,10 @@ public class ApiKeyFilter extends OncePerRequestFilter {
         BusinessApiKeyService.Auth auth = keys.authenticate(key, account);
         if (auth == null) {
             fail(res, 401, "invalid_api_key", "The API key or the Account ID is not valid, or the key was revoked.");
+            return;
+        }
+        if (ipBlocks.isRefused(auth.userId(), clientIp(req))) {
+            fail(res, 403, "ip_not_allowed", "Requests from this IP address are not allowed for your account.");
             return;
         }
         if (!keys.allow(auth.keyId())) {

@@ -508,7 +508,7 @@ input,select{border-radius:16px;padding:14px 16px}
 </div>
 
 <div class="card hide doc" id="v-docs">
-  <div class="panel-head"><button type="button" id="dk-back" aria-label="Back">&#8592;</button><h2>API documentation</h2></div>
+  <div class="panel-head"><button type="button" id="dk-back" aria-label="Back">&#8592;</button><h2>API documentation</h2><button type="button" id="dk-pdf" style="margin-left:auto;width:auto;height:auto;padding:9px 14px;border-radius:12px;font-size:13px;font-weight:700;background:var(--card);border:1px solid var(--bd)">Download PDF</button></div>
   <p class="sub">Collect payments from your customers with the DeenWallet API. Customers pay with Orange Money or Africell Money, and the money (minus your fee) is added to your business wallet.</p>
 
   <h3>Base address</h3>
@@ -582,7 +582,7 @@ function verify(rawBody, header, secret) {
   <p class="bz-note">Errors look like {"error": {"code": "...", "message": "..."}}.</p>
   <pre>400 invalid_amount, invalid_reference, invalid_expiry, invalid_request
 401 missing_api_key, missing_account_id, invalid_api_key
-403 account_inactive, account_not_ready, test_key_required
+403 account_inactive, account_not_ready, test_key_required, ip_not_allowed (you use an allowed IP list and the caller's address is not on it)
 404 not_found
 409 reference_already_used (same reference, different amount)
 422 above_limit, daily_limit_exceeded
@@ -606,7 +606,7 @@ function verify(rawBody, header, secret) {
         <div class="row"><span>API address</span><span style="user-select:all">https://api.deenwallapp.com/v1</span></div>
         <button class="btn ghost" id="dv-acopy" type="button">Copy Account ID</button>
       </div>
-      <div class="seg"><button type="button" class="on" id="dv-tk">API keys</button><button type="button" id="dv-th">Webhook</button><button type="button" id="dv-td">Docs</button></div>
+      <div class="seg"><button type="button" class="on" id="dv-tk">API keys</button><button type="button" id="dv-th">Webhook</button><button type="button" id="dv-ti">Allowed IPs</button><button type="button" id="dv-td">Docs</button></div>
     </div>
     <div id="dv-keys" class="hide">
       <p class="bz-note">Keep keys on your own server only, never in a website or app. Every call needs the key and your Account ID. Test keys use fake money.</p>
@@ -620,6 +620,14 @@ function verify(rawBody, header, secret) {
       <div class="msg" id="dv-kmsg"></div>
       <button class="btn" id="dv-kmake" type="button">Create live key</button>
       <button class="btn ghost" id="dv-ktest" type="button">Create test key (fake money)</button>
+    </div>
+    <div id="dv-ips" class="hide">
+      <p class="bz-note">Choose the IP addresses that may use your keys. Add an address, or a range such as 203.0.113.0/24. Once you add one, requests from every other address are refused, even with a valid key. With an empty list every address is accepted. Add your server's address first.</p>
+      <div id="dv-ilist"></div>
+      <label for="dv-iip">IP address or range</label><input id="dv-iip" maxlength="45" autocapitalize="none" autocomplete="off" placeholder="203.0.113.7">
+      <label for="dv-inote">Note (optional)</label><input id="dv-inote" maxlength="60" placeholder="For example: My web server">
+      <div class="msg" id="dv-imsg"></div>
+      <button class="btn" id="dv-iadd" type="button">Allow this address</button>
     </div>
     <div id="dv-hook" class="hide">
 
@@ -996,8 +1004,8 @@ function verify(rawBody, header, secret) {
     if (on) { loadCreds(); loadKeys(); loadHook(); }
   }
   function devTab(t) {
-    $('dv-keys').classList.toggle('hide', t !== 'keys'); $('dv-hook').classList.toggle('hide', t !== 'hook');
-    $('dv-tk').classList.toggle('on', t === 'keys'); $('dv-th').classList.toggle('on', t === 'hook');
+    $('dv-keys').classList.toggle('hide', t !== 'keys'); $('dv-hook').classList.toggle('hide', t !== 'hook'); $('dv-ips').classList.toggle('hide', t !== 'ips');
+    $('dv-tk').classList.toggle('on', t === 'keys'); $('dv-th').classList.toggle('on', t === 'hook'); $('dv-ti').classList.toggle('on', t === 'ips');
   }
   function loadCreds() {
     api('/api/agent/business/credentials', { auth: true }).then(function (c) { $('dv-acct').textContent = c.accountId; }).catch(handled);
@@ -1009,6 +1017,128 @@ function verify(rawBody, header, secret) {
     var b = this, t = $('dv-acct').textContent, done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy Account ID'; }, 1500); };
     try { navigator.clipboard.writeText(t).then(done, function () { }); } catch (e) { }
   };
+  function loadIps() {
+    api('/api/agent/business/ip-blocks', { auth: true }).then(function (r) {
+      var box = $('dv-ilist'), list = r.data || [];
+      box.innerHTML = '';
+      if (!list.length) { box.innerHTML = '<p class="bz-note">No restriction yet: requests are accepted from any address.</p>'; return; }
+      list.forEach(function (k) {
+        var d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('button');
+        d.className = 'row'; a.textContent = k.ip + (k.note ? ' - ' + k.note : '');
+        b.type = 'button'; b.className = 'btn ghost'; b.style.cssText = 'width:auto;padding:6px 12px;font-size:13px'; b.textContent = 'Remove';
+        b.onclick = function () {
+          askPin('Enter your PIN to remove this address').then(function (pin) {
+            if (!pin) return;
+            api('/api/agent/business/ip-blocks/' + encodeURIComponent(k.id) + '/remove', { auth: true, body: { pin: pin } })
+              .then(function () { say('dv-imsg', 'Address removed.', true); loadIps(); })
+              .catch(function (e) { if (!handled(e)) say('dv-imsg', e.message || 'Could not remove the address.'); });
+          });
+        };
+        d.appendChild(a); d.appendChild(b); box.appendChild(d);
+      });
+    }).catch(handled);
+  }
+  $('dv-ti').onclick = function () { devTab('ips'); loadIps(); };
+  $('dv-iadd').onclick = function () {
+    var ip = $('dv-iip').value.trim(), btn = this;
+    if (!ip) { say('dv-imsg', 'Enter an IP address or range.'); return; }
+    askPin('Enter your PIN to allow this address').then(function (pin) {
+      if (!pin) return;
+      busy(btn, true, 'Allow this address'); say('dv-imsg', '');
+      api('/api/agent/business/ip-blocks', { auth: true, body: { pin: pin, ip: ip, note: $('dv-inote').value.trim() } }).then(function () {
+        $('dv-iip').value = ''; $('dv-inote').value = ''; say('dv-imsg', 'Address added.', true); loadIps();
+      }).catch(function (e) { if (!handled(e)) say('dv-imsg', e.message || 'Could not add the address.'); })
+        .then(function () { busy(btn, false, 'Allow this address'); });
+    });
+  };
+  function docsPdf() {
+    var W = 595, H = 842, M = 48, CW = W - 2 * M, TOP = 118, BOT = 60;
+    var HW = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+    var clean = function (s) {
+      return String(s).replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\u2026/g, '...').replace(/\u00a0/g, ' ')
+        .replace(/\u2192/g, '->').replace(/\u2190/g, '<-').replace(/\t/g, '  ').replace(/[^\x20-\x7e\n]/g, '?');
+    };
+    var esc = function (s) { return s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)'); };
+    var wid = function (s, size, bold) { var w = 0; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i) - 32; w += (HW[c] || 556); } return w * size / 1000 * (bold ? 1.07 : 1); };
+    var wrap = function (text, size, bold, width) {
+      var out = [], words = text.split(/\s+/), line = '';
+      words.forEach(function (w) {
+        var t = line ? line + ' ' + w : w;
+        if (wid(t, size, bold) <= width || !line) { line = t; } else { out.push(line); line = w; }
+      });
+      if (line) out.push(line);
+      return out;
+    };
+    var pages = [], ops = '', y = 0;
+    var color = function (hex) { return (parseInt(hex.substr(0, 2), 16) / 255).toFixed(3) + ' ' + (parseInt(hex.substr(2, 2), 16) / 255).toFixed(3) + ' ' + (parseInt(hex.substr(4, 2), 16) / 255).toFixed(3); };
+    var text = function (s, x, yy, font, size, hex) { ops += 'BT /' + font + ' ' + size + ' Tf ' + color(hex) + ' rg ' + x.toFixed(1) + ' ' + yy.toFixed(1) + ' Td (' + esc(s) + ') Tj ET\n'; };
+    var rect = function (x, yy, w, h, hex) { ops += color(hex) + ' rg ' + x.toFixed(1) + ' ' + yy.toFixed(1) + ' ' + w.toFixed(1) + ' ' + h.toFixed(1) + ' re f\n'; };
+    var newPage = function (first) {
+      if (ops) pages.push(ops);
+      ops = ''; y = H - (first ? TOP : 56);
+      if (first) {
+        rect(0, H - 92, W, 92, '0C2A33'); rect(0, H - 96, W, 4, '1C7A91');
+        text('DeenWallet Transfer', M, H - 44, 'F2', 22, 'FFFFFF');
+        text('Partner API documentation', M, H - 66, 'F1', 12, 'BFE3EC');
+        var d = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+        text(d, W - M - wid(d, 10, false), H - 66, 'F1', 10, 'BFE3EC');
+      }
+    };
+    var ensure = function (h) { if (y - h < BOT) newPage(false); };
+    newPage(true);
+    var root = document.getElementById('v-docs');
+    Array.prototype.forEach.call(root.children, function (n) {
+      if (n.classList.contains('panel-head')) return;
+      var tg = n.tagName, raw = clean(tg === 'PRE' ? n.textContent.replace(/\s+$/, '') : (n.textContent || '').replace(/\s+/g, ' ').trim());
+      if (!raw) return;
+      if (tg === 'H3') {
+        ensure(70); y -= 20; text(raw, M, y, 'F2', 14, '0C2A33'); y -= 6; rect(M, y, 36, 2, '1C7A91'); y -= 14;
+      } else if (tg === 'PRE') {
+        var size = 8.5, lh = 11.5, per = Math.floor((CW - 20) / (size * 0.6)), lines = [];
+        raw.split('\n').forEach(function (l) { if (!l.length) lines.push(''); while (l.length > per) { lines.push(l.slice(0, per)); l = '  ' + l.slice(per); } if (l.length || !lines.length) lines.push(l); });
+        lines.unshift(''); lines.push('');
+        ensure(lh * Math.min(lines.length, 6));
+        lines.forEach(function (l) {
+          if (y - lh < BOT) newPage(false);
+          rect(M, y - lh + 3, CW, lh, 'EEF5F7'); rect(M, y - lh + 3, 3, lh, '1C7A91');
+          if (l) text(l, M + 12, y - lh + 6, 'F3', size, '12313B');
+          y -= lh;
+        });
+        y -= 8;
+      } else if (tg === 'P') {
+        var sub = n.classList.contains('sub');
+        wrap(raw, 10, false, CW).forEach(function (l) { ensure(15); y -= 14; text(l, M, y, 'F1', 10, sub ? '3E5A64' : '26414A'); });
+        y -= 6;
+      }
+    });
+    pages.push(ops);
+    var enc = function (s) { var a = new Uint8Array(s.length); for (var k = 0; k < s.length; k++) a[k] = s.charCodeAt(k) & 255; return a; };
+    var N = pages.length, parts = [], offs = [], len = 0;
+    var push = function (s) { var u = enc(s); parts.push(u); len += u.length; };
+    var obj = function (n, body) { offs[n] = len; push(n + ' 0 obj\n' + body + '\nendobj\n'); };
+    push('%PDF-1.4\n');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    var kids = []; for (var i = 0; i < N; i++) kids.push((6 + 2 * i) + ' 0 R');
+    obj(2, '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + N + ' >>');
+    obj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    obj(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    obj(5, '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>');
+    pages.forEach(function (p, idx) {
+      var foot = '0.82 0.88 0.90 rg ' + M + ' 40 ' + CW + ' 0.6 re f\n';
+      var f1 = 'DeenWallet Transfer - Partner API', f2 = 'Page ' + (idx + 1) + ' of ' + N;
+      foot += 'BT /F1 8.5 Tf 0.42 0.50 0.54 rg ' + M + ' 27 Td (' + esc(f1) + ') Tj ET\n' + 'BT /F1 8.5 Tf 0.42 0.50 0.54 rg ' + (W - M - wid(f2, 8.5, false)).toFixed(1) + ' 27 Td (' + esc(f2) + ') Tj ET\n';
+      var content = p + foot;
+      obj(6 + 2 * idx, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ' + (7 + 2 * idx) + ' 0 R >>');
+      obj(7 + 2 * idx, '<< /Length ' + content.length + ' >>\nstream\n' + content + 'endstream');
+    });
+    var total = 6 + 2 * N, xref = len, x = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
+    for (var n2 = 1; n2 < total; n2++) x += ('0000000000' + offs[n2]).slice(-10) + ' 00000 n \n';
+    push(x + 'trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+    var blob = new Blob(parts, { type: 'application/pdf' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'DeenWallet-Transfer-API-documentation.pdf';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  $('dk-pdf').onclick = function () { try { docsPdf(); } catch (e) { alert('Could not make the PDF. Please try again.'); } };
   function loadHook() {
     return api('/api/agent/business/webhook', { auth: true }).then(function (r) {
       $('dv-hurl').value = r.url || '';

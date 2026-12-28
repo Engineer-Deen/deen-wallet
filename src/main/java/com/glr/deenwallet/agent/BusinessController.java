@@ -27,6 +27,8 @@ public class BusinessController {
 
     public record KeyIn(String pin, String label, boolean test) { }
 
+    public record IpIn(String pin, String ip, String note) { }
+
     public record WithdrawIn(String method, String providerId, String destination, java.math.BigDecimal amount, String pin) { }
 
     public record WebhookIn(String pin, String url, boolean rotate) { }
@@ -38,9 +40,12 @@ public class BusinessController {
     private final BusinessWithdrawalService businessWithdrawals;
     private final AgentWalletService agentWallet;
     private final UserRepository users;
+    private final BusinessIpBlockService ipBlocks;
 
     public BusinessController(BusinessService service, BusinessApiKeyService keys, BusinessDepositService deposits, BusinessWebhookService webhooks,
-                              BusinessWithdrawalService businessWithdrawals, AgentWalletService agentWallet, UserRepository users) {
+                              BusinessWithdrawalService businessWithdrawals, AgentWalletService agentWallet, UserRepository users,
+                              BusinessIpBlockService ipBlocks) {
+        this.ipBlocks = ipBlocks;
         this.businessWithdrawals = businessWithdrawals;
         this.service = service;
         this.keys = keys;
@@ -59,6 +64,29 @@ public class BusinessController {
     public ResponseEntity<Map<String, Object>> apply(@RequestBody ApplyIn r, HttpServletRequest req) {
         return ResponseEntity.ok(service.apply(me().getId(), r.businessName(), r.businessType(), r.website(), r.description(), r.purpose(),
                 r.expectedVolume(), r.signedName(), r.accepted(), r.agreementVersion(), req.getRemoteAddr()));
+    }
+
+    /** The IP addresses this business has blocked from using its keys. */
+    @GetMapping("/ip-blocks")
+    public ResponseEntity<Map<String, Object>> ipBlocks() {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("data", ipBlocks.list(me().getId()));
+        return ResponseEntity.ok(m);
+    }
+
+    @PostMapping("/ip-blocks")
+    public ResponseEntity<Map<String, Object>> blockIp(@RequestBody IpIn r) {
+        User u = me();
+        agentWallet.checkPin(u.getId(), r.pin());
+        return ResponseEntity.ok(ipBlocks.add(u.getId(), r.ip(), r.note()));
+    }
+
+    @PostMapping("/ip-blocks/{id}/remove")
+    public ResponseEntity<Map<String, Object>> unblockIp(@PathVariable UUID id, @RequestBody IpIn r) {
+        User u = me();
+        agentWallet.checkPin(u.getId(), r.pin());
+        ipBlocks.remove(u.getId(), id);
+        return ResponseEntity.ok(Map.of("removed", true));
     }
 
     /** The Account ID and the API address shown under Developer. */
