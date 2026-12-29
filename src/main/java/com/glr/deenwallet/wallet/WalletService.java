@@ -1241,9 +1241,30 @@ public class WalletService {
         try {
             User u = users.findById(agentId).orElse(null);
             if (u == null || !"AGENT".equals(u.getRole())) return;
+            inAppNotice(agentId, title, intro, rows);
             emails.sendAgentNoticeEmail(u, title, intro, rows);
         } catch (RuntimeException e) {
             log.warn("Wallet: could not queue the agent email '{}': {}", title, e.toString());
+        }
+    }
+
+    /** The same notice in the agent's Notifications section (the notifications table the customer app also uses). Never breaks the caller. */
+    void inAppNotice(UUID userId, String title, String intro, String[][] rows) {
+        try {
+            StringBuilder sb = new StringBuilder(intro == null ? "" : intro);
+            if (rows != null && rows.length > 0) {
+                sb.append("\n");
+                for (int i = 0; i < rows.length; i++) {
+                    if (rows[i] == null || rows[i].length < 2 || rows[i][1] == null) continue;
+                    sb.append(i == 0 ? "" : " | ").append(rows[i][0]).append(": ").append(rows[i][1]);
+                }
+            }
+            String msg = sb.length() > 1900 ? sb.substring(0, 1900) : sb.toString();
+            String ttl = title != null && title.length() > 190 ? title.substring(0, 190) : title;
+            tx.executeWithoutResult(s -> em.createNativeQuery("INSERT INTO notifications (id, user_id, type, title, message, is_read, created_at) VALUES (:id, :u, 'AGENT', :t, :m, false, now())")
+                    .setParameter("id", UUID.randomUUID()).setParameter("u", userId).setParameter("t", ttl).setParameter("m", msg).executeUpdate());
+        } catch (RuntimeException e) {
+            log.warn("Wallet: could not save the in-app notice '{}': {}", title, e.toString());
         }
     }
 
@@ -1839,7 +1860,7 @@ public class WalletService {
         audit.record(me, "WALLET", "AGENT_WITHDRAW", "Agent withdrew " + money(minor) + " (" + d.label() + ")", null,
                 d.holder == null || d.holder.isBlank() ? null : d.holder, "Ref " + refOf(id), null);
         notifyWithdrawal(id, "started");
-        safety.alert("WALLET_WITHDRAWAL", "Agent withdrawal", me.getFullName() + " (agent) started a withdrawal of " + money(minor) + " to " + d.label() + ".");
+
         finishWithdrawalFast(id);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
@@ -2002,6 +2023,10 @@ public class WalletService {
             if (owner == null) return;
             String dest = ("momo".equals(r[3]) ? MOMO_PROVIDERS.getOrDefault((String) r[4], "Mobile money") : "Bank")
                     + " " + r[5] + (r[6] == null ? "" : " (" + r[6] + ")");
+            if ("AGENT".equals(owner.getRole())) {
+                inAppNotice(owner.getId(), "Withdrawal " + stage, "Your withdrawal of " + money(((Number) r[1]).longValue()) + " to " + dest + (r[7] != null && "failed".equals(stage) ? ". " + r[7] : "."),
+                        new String[][] {{"Reference", refOf(id)}});
+            }
             emails.sendWalletWithdrawalEmail(owner, stage, money(((Number) r[1]).longValue()),
                     ((Number) r[2]).longValue() == 0 ? "Free" : money(((Number) r[2]).longValue()), dest, (String) r[7], refOf(id));
         } catch (RuntimeException e) {

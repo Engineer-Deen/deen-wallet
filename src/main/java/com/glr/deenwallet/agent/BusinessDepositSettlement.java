@@ -57,6 +57,11 @@ public class BusinessDepositSettlement {
 
         // Tell the partner (queued in this same transaction, sent by a background job).
         List<Object[]> info = em.createNativeQuery("SELECT reference, description, customer_name FROM business_deposits WHERE id = :i").setParameter("i", depositId).getResultList();
+        String who = info.get(0)[2] == null || String.valueOf(info.get(0)[2]).isBlank() ? "A customer" : String.valueOf(info.get(0)[2]);
+        String money = "SLE " + String.format(java.util.Locale.US, "%,.2f", net / 100.0);
+        em.createNativeQuery("INSERT INTO notifications (id, user_id, type, title, message, is_read, created_at) VALUES (:id, :u, 'AGENT', 'Business deposit received', :m, false, now())")
+                .setParameter("id", UUID.randomUUID()).setParameter("u", userId)
+                .setParameter("m", who + " paid you. " + money + " was added to your business wallet.\nReference: " + info.get(0)[0]).executeUpdate();
         webhooks.queueDepositCompleted(userId, depositId, true, String.valueOf(info.get(0)[0]), (String) info.get(0)[1], (String) info.get(0)[2], amount, fee, net);
         return true;
     }

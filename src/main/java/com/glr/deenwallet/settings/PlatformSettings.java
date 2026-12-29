@@ -77,6 +77,9 @@ public class PlatformSettings {
     public static final String CARD_MAX_USD = "cfg.card.max_usd";
     public static final String CASHOUT_MIN = "cfg.cashout.min_sle";
     public static final String CASHOUT_MAX = "cfg.cashout.max_sle";
+    // Cash out: from this cash amount DeenWallet takes a share (percent of the cash amount) out of the agent's fee. Below it the agent keeps all of the fee.
+    public static final String CASHOUT_DW_FROM = "cfg.cashout.dw_from_sle";
+    public static final String CASHOUT_DW_PCT = "cfg.cashout.dw_pct";
     // DeenWallet Cash In (an agent takes cash and adds it to a customer's balance): fee in percent, smallest / largest one cash in, agent commission.
     public static final String CASHIN_FEE = "cfg.cashin.fee_pct";
     public static final String CASHIN_MIN = "cfg.cashin.min_sle";
@@ -172,11 +175,13 @@ public class PlatformSettings {
                             new Def(CARD_MAX_USD, "card", "Largest card payment", "One payment.", "USD", d("500"), d("1"), d("100000"), 2))),
             new Section("cashout", "DeenWallet Cash Out",
                     "A customer asks for cash from the balance and a DeenWallet agent pays it in person. The fee is taken from the balance on top of the amount; "
-                            + "the agent who pays the cash is credited the amount and keeps the whole fee. The usual fee is 0, which means no fee. A request that is not collected within 24 hours is cancelled and the money returned.",
+                            + "the agent who pays the cash is credited the amount and keeps the fee. From the amount set in 'DeenWallet takes from', DeenWallet takes its share out of that fee. The usual fee is 0, which means no fee. A request that is not collected within 24 hours is cancelled and the money returned.",
                     List.of(
-                            new Def(CASHOUT_FEE, "cashout", "Fee", "Of the cash amount, charged on top. The agent keeps all of it.", "%", d("0"), d("0"), d("2"), 2),
+                            new Def(CASHOUT_FEE, "cashout", "Fee", "Of the cash amount, charged on top. The agent keeps it, minus DeenWallet's share on larger cash outs (below).", "%", d("0"), d("0"), d("2"), 2),
                             new Def(CASHOUT_MIN, "cashout", "Smallest cash out", "One request.", "SLE", d("5"), d("1"), d("100000000"), 2),
-                            new Def(CASHOUT_MAX, "cashout", "Largest cash out", "One request.", "SLE", d("2000"), d("1"), d("100000000"), 2))),
+                            new Def(CASHOUT_MAX, "cashout", "Largest cash out", "One request.", "SLE", d("2000"), d("1"), d("100000000"), 2),
+                            new Def(CASHOUT_DW_FROM, "cashout", "DeenWallet takes from", "A cash out of this amount or more gives DeenWallet a share of the agent's fee. Below it the agent keeps all of the fee.", "SLE", d("1000"), d("1"), d("100000000"), 2),
+                            new Def(CASHOUT_DW_PCT, "cashout", "DeenWallet share", "Of the cash amount, taken out of the agent's fee on those larger cash outs (never more than the fee). 0 means DeenWallet takes nothing.", "%", d("0.5"), d("0"), d("2"), 2))),
             new Section("cashin", "DeenWallet Cash In",
                     "Agents add cash to a customer's DeenWallet balance. The fee is taken from the amount. 0 means no fee.",
                     List.of(

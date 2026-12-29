@@ -233,7 +233,8 @@ public class MoneySafetyService {
             try {
                 long n = ((Number) em.createNativeQuery(
                         "SELECT (SELECT COUNT(*) FROM transactions WHERE monime_payout_id = :p OR refund_payout_id = :p) "
-                                + "+ (SELECT COUNT(*) FROM wallet_withdrawals WHERE monime_payout_id = :p)")
+                                + "+ (SELECT COUNT(*) FROM wallet_withdrawals WHERE monime_payout_id = :p) "
+                                + "+ (SELECT COUNT(*) FROM business_withdrawals WHERE monime_payout_id = :p)")
                         .setParameter("p", payoutId).getSingleResult()).longValue();
                 if (n > 0) return true;
             } catch (RuntimeException e) {

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <script>(function(){function f(){try{var h=Math.round(window.innerHeight);if(h>0)document.documentElement.style.setProperty("--app-h",h+"px");}catch(e){}}f();window.addEventListener("resize",f);window.addEventListener("orientationchange",function(){setTimeout(f,150);});if(window.visualViewport)window.visualViewport.addEventListener("resize",f);})();</script>
 <meta name="theme-color" content="#0b3d2e">
 <title>DeenWallet Transfer - Agents</title>
@@ -37,6 +37,9 @@ textarea:focus{border-color:var(--ac)}
 .badge{display:inline-block;padding:5px 12px;border-radius:99px;font-size:12px;font-weight:700}
 .b-p{background:rgba(183,121,31,.15);color:var(--wa)}.b-a{background:rgba(30,142,90,.15);color:var(--ok)}.b-r{background:rgba(192,57,43,.13);color:var(--er)}
 .row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--bd);font-size:14px}.row span:first-child{color:var(--mu)}.row span:last-child{text-align:right;font-weight:600;word-break:break-word}
+.bdot{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--er);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.nrow{padding:12px 4px;border-bottom:1px solid var(--bd);cursor:pointer;position:relative}.nrow .t{font-weight:700;font-size:14.5px;padding-right:14px}.nrow .m{color:var(--mu);font-size:13.5px;margin-top:3px;white-space:pre-line;line-height:1.45}.nrow small{display:block;color:var(--mu);font-size:11.5px;margin-top:4px}
+.nrow.un::after{content:"";position:absolute;right:6px;top:17px;width:9px;height:9px;border-radius:50%;background:var(--g2)}.nrow.un .t{color:var(--tx)}.nrow:not(.un) .t{font-weight:600}
 .hide{display:none!important}.center{text-align:center}
 .note{font-size:12px;color:var(--mu);margin-top:12px;line-height:1.5;text-align:center}
 .bal{background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;border-radius:16px;padding:18px 16px;margin-bottom:14px}
@@ -169,7 +172,7 @@ input,select{border-radius:16px;padding:14px 16px}
 .dg-ar{width:20px;height:20px;fill:none;stroke:var(--mu);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .dr .dr-danger{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:6px;min-height:56px;border:1px solid rgba(192,57,43,.4);border-radius:20px;background:transparent;color:var(--er);font-weight:700;font-size:15.5px;padding:0}
 .dr-danger svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.bnav{flex:none;display:flex;gap:4px;width:min(calc(100% - 32px),380px);align-self:center;box-sizing:border-box;background:var(--card);border:1px solid var(--bd);border-radius:32px;padding:6px;margin:6px 0 calc(10px + env(safe-area-inset-bottom));box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.bnav{flex:none;display:flex;gap:4px;width:min(calc(100% - 32px),380px);align-self:center;box-sizing:border-box;background:var(--card);border:1px solid var(--bd);border-radius:32px;padding:6px;margin:6px 0 calc(14px + env(safe-area-inset-bottom));box-shadow:0 8px 24px rgba(0,0,0,.12)}
 .bnav button{flex:1;min-width:0;border:0;background:none;color:var(--mu);font:inherit;font-size:11.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;border-radius:16px;cursor:pointer}
 .bnav button svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .bnav button.on{color:var(--g2);background:rgba(31,169,122,.13)}
@@ -185,12 +188,13 @@ input,select{border-radius:16px;padding:14px 16px}
 </style>
 </head>
 <body>
-<div class="top"><button type="button" class="menu-btn hide" id="menu-btn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="brand"><img src="/assets/brand-logos/deenwallet-logo-sm.png" alt="DeenWallet Transfer" onerror="this.style.display='none'"><span>Agents</span></div></div>
+<div class="top"><button type="button" class="menu-btn hide" id="menu-btn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="brand"><img src="/assets/brand-logos/deenwallet-logo-sm.png" alt="DeenWallet Transfer" onerror="this.style.display='none'"><span>Agents</span></div><button type="button" class="menu-btn hide" id="bell-btn" aria-label="Notifications" style="grid-column:3;grid-row:1;position:relative"><svg viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2.2V10a4.5 4.5 0 0 0-9 0v4.8z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span class="bdot hide" id="bell-n"></span></button></div>
 <div class="ov hide" id="drawer"><div class="dr">
   <div class="dr-prof"><div class="dr-av" id="dr-av">A</div><b id="dr-name"></b><small id="dr-sub"></small><span class="dr-role">Agent</span></div>
   <div class="dg">
     <button type="button" id="dr-home"><i class="dg-ic ic-g"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg></i><span>Home</span><svg class="dg-ar" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
     <button type="button" id="dr-prof"><i class="dg-ic ic-b"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-4 4-6 7.5-6s6.7 2 7.5 6"/></svg></i><span>Profile</span><svg class="dg-ar" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button type="button" id="dr-notif"><i class="dg-ic ic-b"><svg viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2.2V10a4.5 4.5 0 0 0-9 0v4.8z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></i><span>Notifications</span><svg class="dg-ar" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
     <button type="button" id="dr-dev"><i class="dg-ic ic-g"><svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m14 4-4 16"/></svg></i><span>Developer</span><svg class="dg-ar" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
   </div>
   <button type="button" class="dr-danger" id="dr-out"><svg viewBox="0 0 24 24"><path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H9"/><path d="M15 8l4 4-4 4M19 12H9"/></svg>Sign out</button>
@@ -486,6 +490,11 @@ input,select{border-radius:16px;padding:14px 16px}
   <div id="pf-rows"></div>
 </div>
 
+<div class="card hide" id="v-notif">
+  <div class="panel-head"><button type="button" id="nt-back" aria-label="Back">&#8592;</button><h2>Notifications</h2><button type="button" id="nt-all" style="margin-left:auto;width:auto;height:auto;padding:8px 12px;font-size:13px;font-weight:700">Mark all read</button></div>
+  <div id="nt-list"></div>
+</div>
+
 <div class="card hide" id="v-biz">
   <div class="bal off" id="bz-bal"><small id="bz-name">Business wallet</small><div class="amt" id="bz-amt" style="font-size:30px;font-weight:800;margin:6px 0 2px">SLE 0.00</div><small id="bz-state">Inactive</small></div>
   <div id="bz-off">
@@ -691,11 +700,13 @@ function verify(rawBody, header, secret) {
   var photos = { front: '', back: '', selfie: '' }, pickFor = null, regEmail = '';
 
   function $(id) { return document.getElementById(id); }
-  var VIEWS = ['v-boot', 'v-login', 'v-reg', 'v-code', 'v-status', 'v-wallet', 'v-profile', 'v-biz', 'v-support', 'v-dev', 'v-docs'];
+  var VIEWS = ['v-boot', 'v-login', 'v-reg', 'v-code', 'v-status', 'v-wallet', 'v-profile', 'v-biz', 'v-support', 'v-dev', 'v-docs', 'v-notif'];
   function show(id) {
     if (id === 'v-login') { loginStep(1); bz = null; }
     VIEWS.forEach(function (v) { $(v).classList.toggle('hide', v !== id); });
     $('menu-btn').classList.toggle('hide', id !== 'v-wallet' && id !== 'v-profile' && id !== 'v-biz' && id !== 'v-support');
+    $('bell-btn').classList.toggle('hide', $('menu-btn').classList.contains('hide'));
+    if (!$('bell-btn').classList.contains('hide')) pollNotes(false);
     syncNav(); topScroll();
   }
   // Bottom tabs: Home, Wallet, Support. Hidden on every other screen and while a Home service is open.
@@ -718,7 +729,7 @@ function verify(rawBody, header, secret) {
     opts = opts || {};
     var headers = { 'Content-Type': 'application/json' };
     if (opts.auth) headers.Authorization = 'Bearer ' + read(TK);
-    return fetch(API + path, { method: opts.body ? 'POST' : 'GET', headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined })
+    return fetch(API + path, { method: opts.method || (opts.body ? 'POST' : 'GET'), headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined })
       .then(function (r) {
         return r.text().then(function (t) {
           var d = {}; try { d = t ? JSON.parse(t) : {}; } catch (e) { }
@@ -913,6 +924,7 @@ function verify(rawBody, header, secret) {
   function signOut() {
     var r = read(RK); clearSession();
     if (r) api('/api/agent/auth/logout', { body: { refreshToken: r } }).catch(function () { });
+    noteList = []; nSeen = {}; nFirst = true; setBell(0);
     show('v-login');
   }
   $('st-out').onclick = signOut;
@@ -933,6 +945,59 @@ function verify(rawBody, header, secret) {
   };
   $('dr-out').onclick = function () { drawer(false); signOut(); };
   $('pf-back').onclick = function () { openPanel(''); show('v-wallet'); };
+  // ---------- Notifications: the agent's own cash in/out, withdrawals, business deposits and so on (same system as the customer app)
+  var noteList = [], nSeen = {}, nFirst = true, nLast = 0;
+  function setBell(n) { var b = $('bell-n'); b.textContent = n > 99 ? '99+' : String(n); b.classList.toggle('hide', !n); }
+  function when(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  function popup(n) {
+    try {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      new Notification(n.title, { body: String(n.message || '').split('\n')[0], icon: '/assets/icon-192.png' });
+    } catch (e) { }
+  }
+  function renderNotes() {
+    var box = $('nt-list'); box.textContent = '';
+    if (!noteList.length) { var p = document.createElement('p'); p.className = 'sub center'; p.textContent = 'No notifications yet.'; box.appendChild(p); return; }
+    noteList.forEach(function (n) {
+      var r = document.createElement('div'); r.className = 'nrow' + (n.read ? '' : ' un');
+      var t = document.createElement('div'); t.className = 't'; t.textContent = n.title;
+      var m = document.createElement('div'); m.className = 'm'; m.textContent = n.message;
+      var s = document.createElement('small'); s.textContent = when(n.createdAt);
+      r.appendChild(t); r.appendChild(m); r.appendChild(s);
+      r.onclick = function () {
+        if (n.read) return;
+        n.read = true; r.classList.remove('un'); setBell(noteList.filter(function (x) { return !x.read; }).length);
+        api('/api/notifications/' + n.id + '/read', { auth: true, method: 'PUT' }).catch(function () { });
+      };
+      box.appendChild(r);
+    });
+  }
+  function pollNotes(force) {
+    if (!read(TK)) return;
+    var now = Date.now();
+    if (!force && now - nLast < 8000) return;
+    nLast = now;
+    api('/api/notifications', { auth: true }).then(function (list) {
+      var unread = 0, fresh = [];
+      (list || []).forEach(function (n) { if (!n.read) { unread++; if (!nFirst && !nSeen[n.id]) fresh.push(n); } nSeen[n.id] = 1; });
+      nFirst = false; noteList = list || []; setBell(unread);
+      if (!$('v-notif').classList.contains('hide')) renderNotes();
+      fresh.slice(0, 3).forEach(popup);
+    }).catch(function () { });
+  }
+  function openNotes() {
+    show('v-notif'); renderNotes(); pollNotes(true);
+    try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { }
+  }
+  $('bell-btn').onclick = openNotes;
+  $('dr-notif').onclick = function () { drawer(false); openNotes(); };
+  $('nt-back').onclick = function () { openPanel(''); show('v-wallet'); loadWallet().catch(handled); };
+  $('nt-all').onclick = function () {
+    noteList.forEach(function (n) { n.read = true; }); setBell(0); renderNotes();
+    api('/api/notifications/read-all', { auth: true, method: 'PUT' }).catch(function () { });
+  };
+  setInterval(function () { pollNotes(false); }, 20000);
+
   // ---------- Wallet tab, Support tab and the Developer application
   var bz = null;
   function loadBiz() {

@@ -119,7 +119,7 @@ public class BusinessWithdrawalService {
                     .setParameter("p", provider).setParameter("d", dest).setParameter("h", holder).setParameter("rs", c.fromReserve()).executeUpdate();
         });
         log.info("Business withdrawal {} of {} started by {}", id, money(minor), agent.getEmail());
-        safety.alert("WALLET_WITHDRAWAL", "Business withdrawal", agent.getFullName() + " (business wallet) started a withdrawal of " + money(minor) + " to " + m + " " + dest + ".");
+        notifyOwner(id, "Withdrawal started", "Your business wallet withdrawal was received and is being sent.");
         submit(id);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);

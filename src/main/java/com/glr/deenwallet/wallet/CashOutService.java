@@ -93,6 +93,16 @@ public class CashOutService {
     }
 
     // Money helpers
+    /**
+     * DeenWallet's share of the agent's fee on a cash out: a percent of the cash amount (Fees and Limits), only from the set cash amount upwards,
+     * and never more than the fee itself. Below that amount the agent keeps all of the fee.
+     */
+    static long dwShare(long amountMinor, long feeMinor) {
+        if (feeMinor <= 0 || amountMinor < PlatformSettings.minor(PlatformSettings.CASHOUT_DW_FROM)) return 0L;
+        long share = feeOf(amountMinor, PlatformSettings.fraction(PlatformSettings.CASHOUT_DW_PCT));
+        return Math.max(0L, Math.min(share, feeMinor));
+    }
+
     /** The fee on an amount, in minor units, rounded to the nearest unit. */
     public static long feeOf(long amountMinor, BigDecimal fraction) {
         return BigDecimal.valueOf(amountMinor).multiply(fraction).setScale(0, RoundingMode.HALF_UP).longValueExact();
@@ -316,9 +326,10 @@ public class CashOutService {
                 long after = wallet.credit(agent.id(), q[0]);
                 wallet.insertEntry(agent.id(), "CASHOUT_PAID", q[0], after, "Paid cash to " + cust.getFullName() + " (cash out by agent code)",
                         cust.getId(), cust.getFullName(), null, agent.id());
-                if (q[1] > 0) {
-                    long afterCommission = wallet.credit(agent.id(), q[1]);
-                    wallet.insertEntry(agent.id(), "CASHOUT_COMMISSION", q[1], afterCommission, "Commission on a cash out of " + money(q[0]),
+                final long agentFee = q[1] - dwShare(q[0], q[1]);   // the agent keeps the fee, minus DeenWallet's share on large cash outs
+                if (agentFee > 0) {
+                    long afterCommission = wallet.credit(agent.id(), agentFee);
+                    wallet.insertEntry(agent.id(), "CASHOUT_COMMISSION", agentFee, afterCommission, "Commission on a cash out of " + money(q[0]),
                             cust.getId(), cust.getFullName(), null, agent.id());
                 }
                 sweeps.accrue("co-" + id, WalletSweepService.MAIN, q[0] + q[1], "Cash out " + id);
@@ -424,7 +435,7 @@ public class CashOutService {
                     "Paid cash to " + cust.getFullName() + " (cash out)" + (superAgent ? " - kept in the main account" : ""),
                     cust.getId(), cust.getFullName(), null, me.getId());
             if ("AGENT".equals(me.getRole())) {
-                commission[0] = fee;   // the agent who pays the cash keeps the whole fee
+                commission[0] = fee - dwShare(amount[0], fee);   // the agent keeps the fee, minus DeenWallet's share on large cash outs
                 if (commission[0] > 0) {
                     long afterCommission = wallet.credit(me.getId(), commission[0]);
                     wallet.insertEntry(me.getId(), "CASHOUT_COMMISSION", commission[0], afterCommission, "Commission on a cash out of " + money(amount[0]),
