@@ -43,6 +43,109 @@ public class AdminTransactionHistoryController {
         this.users = users;
     }
 
+    /** What the agents did, for an admin looking into a concern (read only): wallet ledger, business deposits or business withdrawals. */
+    @GetMapping("/agents")
+    @Transactional(readOnly = true)
+    @SuppressWarnings("unchecked")
+    public ResponseEntity<?> agentActivity(@RequestParam(defaultValue = "wallet") String kind,
+                                           @RequestParam(defaultValue = "") String q,
+                                           @RequestParam(defaultValue = "0") int days,
+                                           @RequestParam(defaultValue = "0") int page) {
+        staff();
+        final boolean deposits = "deposits".equalsIgnoreCase(kind), withdrawals = "withdrawals".equalsIgnoreCase(kind);
+        String needle = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
+        boolean search = !needle.isEmpty();
+        String like = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        String digits = needle.replaceAll("\\D", "");
+        boolean phoneSearch = digits.length() >= 5;
+        String tail = needle.length() >= 8 ? needle.substring(needle.length() - 8).toUpperCase(Locale.ROOT) : "-";
+        int d = Math.max(0, Math.min(days, 3650));
+        String who = "u.full_name, p.agent_code, p.shop_name, ";
+        String person = " OR lower(u.full_name) LIKE :q ESCAPE '\\' OR lower(u.email) LIKE :q ESCAPE '\\' OR lower(p.agent_code) LIKE :q ESCAPE '\\' OR lower(p.shop_name) LIKE :q ESCAPE '\\'"
+                + (phoneSearch ? " OR regexp_replace(COALESCE(u.phone,''), '\\D', '', 'g') LIKE :dg" : "");
+        StringBuilder sql;
+        if (deposits) {
+            sql = new StringBuilder("SELECT d.reference, COALESCE(d.customer_name, t.payer_name), d.amount_minor, d.fee_minor, d.net_minor, "
+                    + "CASE WHEN d.status = 'PENDING' AND d.expires_at < now() THEN 'EXPIRED' ELSE d.status END, d.test, d.created_at, d.description, t.transaction_code, " + who + "d.id "
+                    + "FROM business_deposits d JOIN users u ON u.id = d.user_id JOIN agent_profiles p ON p.user_id = u.id LEFT JOIN transactions t ON t.id = d.transaction_id WHERE 1 = 1");
+            if (d > 0) sql.append(" AND d.created_at >= now() - (CAST(:days AS integer) * interval '1 day')");
+            if (search) sql.append(" AND (lower(d.reference) LIKE :q ESCAPE '\\' OR lower(COALESCE(d.customer_name, t.payer_name, '')) LIKE :q ESCAPE '\\' OR lower(COALESCE(d.description, '')) LIKE :q ESCAPE '\\' "
+                    + "OR lower(COALESCE(t.transaction_code, '')) LIKE :q ESCAPE '\\'" + person + ")");
+            sql.append(" ORDER BY d.created_at DESC, d.id DESC LIMIT :lim OFFSET :off");
+        } else if (withdrawals) {
+            sql = new StringBuilder("SELECT w.id, w.amount_minor, w.fee_minor, w.method, w.destination, w.holder_name, w.status, w.failure_reason, w.created_at, " + who + "w.id "
+                    + "FROM business_withdrawals w JOIN users u ON u.id = w.user_id JOIN agent_profiles p ON p.user_id = u.id WHERE 1 = 1");
+            if (d > 0) sql.append(" AND w.created_at >= now() - (CAST(:days AS integer) * interval '1 day')");
+            if (search) sql.append(" AND (lower(w.destination) LIKE :q ESCAPE '\\' OR lower(COALESCE(w.holder_name, '')) LIKE :q ESCAPE '\\' OR upper(substr(CAST(w.id AS text), 1, 8)) = :tail" + person + ")");
+            sql.append(" ORDER BY w.created_at DESC, w.id DESC LIMIT :lim OFFSET :off");
+        } else {
+            sql = new StringBuilder("SELECT e.kind, e.amount_value, e.balance_after, e.note, e.counterparty_name, e.created_at, e.id, " + who + "e.id "
+                    + "FROM wallet_entries e JOIN users u ON u.id = e.user_id JOIN agent_profiles p ON p.user_id = u.id WHERE 1 = 1");
+            if (d > 0) sql.append(" AND e.created_at >= now() - (CAST(:days AS integer) * interval '1 day')");
+            if (search) sql.append(" AND (lower(COALESCE(e.counterparty_name, '')) LIKE :q ESCAPE '\\' OR lower(COALESCE(e.note, '')) LIKE :q ESCAPE '\\' OR upper(substr(CAST(e.id AS text), 1, 8)) = :tail" + person + ")");
+            sql.append(" ORDER BY e.created_at DESC, e.id DESC LIMIT :lim OFFSET :off");
+        }
+        jakarta.persistence.Query query = em.createNativeQuery(sql.toString());
+        if (d > 0) query.setParameter("days", d);
+        if (search) {
+            query.setParameter("q", like);
+            if (deposits == false) query.setParameter("tail", tail);
+            if (phoneSearch) query.setParameter("dg", "%" + digits + "%");
+        }
+        int p0 = Math.max(0, page);
+        query.setParameter("lim", PAGE + 1).setParameter("off", p0 * PAGE);
+        List<Object[]> rows = query.getResultList();
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (int i = 0; i < rows.size() && i < PAGE; i++) {
+            Object[] r = rows.get(i);
+            Map<String, Object> m = new LinkedHashMap<>();
+            int w0;
+            if (deposits) {
+                w0 = 10;
+                m.put("reference", r[0]);
+                m.put("customer", r[1]);
+                m.put("amountMinor", ((Number) r[2]).longValue());
+                m.put("feeMinor", ((Number) r[3]).longValue());
+                m.put("netMinor", ((Number) r[4]).longValue());
+                m.put("status", String.valueOf(r[5]).toLowerCase(Locale.ROOT));
+                m.put("test", Boolean.TRUE.equals(r[6]));
+                m.put("at", iso(r[7]));
+                m.put("description", r[8]);
+                m.put("paymentReference", r[9]);
+            } else if (withdrawals) {
+                w0 = 9;
+                m.put("reference", "BW-" + String.valueOf(r[0]).replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT));
+                m.put("amountMinor", ((Number) r[1]).longValue());
+                m.put("feeMinor", ((Number) r[2]).longValue());
+                m.put("method", r[3]);
+                m.put("destination", r[4]);
+                m.put("holder", r[5]);
+                m.put("status", String.valueOf(r[6]).toLowerCase(Locale.ROOT));
+                m.put("reason", r[7]);
+                m.put("at", iso(r[8]));
+            } else {
+                w0 = 7;
+                m.put("kind", r[0]);
+                m.put("amountMinor", ((Number) r[1]).longValue());
+                m.put("balanceAfterMinor", r[2] == null ? null : ((Number) r[2]).longValue());
+                m.put("note", r[3]);
+                m.put("counterparty", r[4]);
+                m.put("at", iso(r[5]));
+                m.put("receiptNo", "AG-" + (r[5] instanceof Timestamp t0 ? java.time.format.DateTimeFormatter.BASIC_ISO_DATE.withZone(java.time.ZoneOffset.UTC).format(t0.toInstant()) : "00000000")
+                        + "-" + String.valueOf(r[6]).replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT));
+            }
+            m.put("agentName", r[w0]);
+            m.put("agentCode", r[w0 + 1]);
+            m.put("shop", r[w0 + 2]);
+            items.add(m);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("kind", deposits ? "deposits" : withdrawals ? "withdrawals" : "wallet");
+        out.put("items", items);
+        out.put("hasMore", rows.size() > PAGE);
+        return ResponseEntity.ok(out);
+    }
+
     @GetMapping("/history")
     @Transactional(readOnly = true)
     @SuppressWarnings("unchecked")

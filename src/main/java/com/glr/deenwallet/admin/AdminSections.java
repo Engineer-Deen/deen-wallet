@@ -32,7 +32,7 @@ public final class AdminSections {
     public static String keyForPath(String method, String path) {
         if (path == null) return null;
         if (path.startsWith("/api/admin/kyc")) return "kyc";
-        if (path.startsWith("/api/admin/transactions/history")) return "transactions";
+        if (path.startsWith("/api/admin/transactions/history") || path.startsWith("/api/admin/transactions/agents")) return "transactions";
         if (path.startsWith("/api/admin/failed-payouts")) return "failed-payouts";
         if (path.startsWith("/api/admin/payment-links")) return "payment-links";
         if (path.startsWith("/api/admin/crypto")) return "crypto";

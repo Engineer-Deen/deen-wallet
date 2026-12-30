@@ -40,6 +40,9 @@ textarea:focus{border-color:var(--ac)}
 .bdot{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--er);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
 .nrow{padding:12px 4px;border-bottom:1px solid var(--bd);cursor:pointer;position:relative}.nrow .t{font-weight:700;font-size:14.5px;padding-right:14px}.nrow .m{color:var(--mu);font-size:13.5px;margin-top:3px;white-space:pre-line;line-height:1.45}.nrow small{display:block;color:var(--mu);font-size:11.5px;margin-top:4px}
 .nrow.un::after{content:"";position:absolute;right:6px;top:17px;width:9px;height:9px;border-radius:50%;background:var(--g2)}.nrow.un .t{color:var(--tx)}.nrow:not(.un) .t{font-weight:600}
+.gr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid var(--bd);cursor:pointer}.gr .t{font-weight:700;font-size:14.5px}.gr small{display:block;color:var(--mu);font-size:12px;margin-top:2px}.gr .a{font-weight:700;white-space:nowrap}
+.seg{display:flex;gap:8px;margin-top:6px}.seg button{flex:1;padding:12px 8px;border:1px solid var(--bd);border-radius:14px;background:var(--bg);color:var(--tx);font:inherit;font-size:14px;font-weight:700;cursor:pointer}.seg button.on{background:rgba(31,169,122,.13);border-color:var(--g2);color:var(--g2)}
+.gplink{word-break:break-all;background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:12px;font-weight:600;font-size:14px;margin:10px 0}
 .hide{display:none!important}.center{text-align:center}
 .note{font-size:12px;color:var(--mu);margin-top:12px;line-height:1.5;text-align:center}
 .bal{background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;border-radius:16px;padding:18px 16px;margin-bottom:14px}
@@ -495,6 +498,34 @@ input,select{border-radius:16px;padding:14px 16px}
   <div id="nt-list"></div>
 </div>
 
+<div class="card hide" id="v-gp">
+  <div class="panel-head"><button type="button" id="gp-back" aria-label="Back">&#8592;</button><h2>Get paid</h2></div>
+  <div id="gp-form">
+    <p class="sub">Make a link for people to pay you. They pay on the payment page, where the service fee is added for them.</p>
+    <label>How much?</label>
+    <div class="seg"><button type="button" id="gp-m-fix" class="on">Fixed amount</button><button type="button" id="gp-m-any">Customer chooses</button></div>
+    <div id="gp-amt-f"><label for="gp-amt">Amount (SLE)</label><input id="gp-amt" inputmode="decimal" autocomplete="off" placeholder="0.00"></div>
+    <label for="gp-title">What is it for? (optional)</label><input id="gp-title" maxlength="80" autocomplete="off" placeholder="e.g. Rent, Order 12">
+    <div class="msg" id="gp-msg"></div>
+    <button class="btn" id="gp-go" type="button">Create link</button>
+  </div>
+  <div id="gp-res" class="hide">
+    <p class="sub center" id="gp-what"></p>
+    <div class="gplink" id="gp-link"></div>
+    <div class="msg" id="gp-msg2"></div>
+    <button class="btn" id="gp-copy" type="button">Copy link</button>
+    <button class="btn ghost" id="gp-share" type="button">Share</button>
+    <button class="btn ghost" id="gp-close" type="button">Close this link</button>
+  </div>
+</div>
+
+<div class="card hide" id="v-rcpt">
+  <div class="panel-head"><button type="button" id="rc-back" aria-label="Back">&#8592;</button><h2>Receipt</h2></div>
+  <div class="center" id="rc-amt" style="font-size:30px;font-weight:800;margin:10px 0 6px"></div>
+  <div class="center"><span class="badge" id="rc-badge"></span></div>
+  <div id="rc-rows" style="margin-top:12px"></div>
+</div>
+
 <div class="card hide" id="v-biz">
   <div class="bal off" id="bz-bal"><small id="bz-name">Business wallet</small><div class="amt" id="bz-amt" style="font-size:30px;font-weight:800;margin:6px 0 2px">SLE 0.00</div><small id="bz-state">Inactive</small></div>
   <div id="bz-off">
@@ -502,6 +533,8 @@ input,select{border-radius:16px;padding:14px 16px}
     <button class="btn" id="bz-open">Open Developer</button>
   </div>
   <div id="bz-on" class="hide">
+    <button class="btn" id="bz-gp" type="button">Get paid</button>
+    <div id="bz-lk-box" class="hide"><div class="sec-h"><h2>Payment links</h2></div><div id="bz-links"></div></div>
     <div class="sec-h"><h2>Incoming deposits</h2></div>
     <button class="btn" id="bz-wd" type="button">Withdraw</button>
     <p class="bz-note" id="bz-depnote">Deposits from your customers will appear here.</p>
@@ -520,6 +553,23 @@ input,select{border-radius:16px;padding:14px 16px}
 <div class="card hide doc" id="v-docs">
   <div class="panel-head"><button type="button" id="dk-back" aria-label="Back">&#8592;</button><h2>API documentation</h2><button type="button" id="dk-pdf" style="margin-left:auto;width:auto;height:auto;padding:9px 14px;border-radius:12px;font-size:13px;font-weight:700;background:var(--card);border:1px solid var(--bd)">Download PDF</button></div>
   <p class="sub">Collect payments from your customers with the DeenWallet API. Customers pay with Orange Money or Africell Money, and the money (minus your fee) is added to your business wallet.</p>
+
+  <h3>How it works</h3>
+  <p class="bz-note">1. Your website or app asks DeenWallet for a payment: you send the amount and your own order number (the reference).</p>
+  <p class="bz-note">2. DeenWallet answers with a payUrl. This is a ready-made payment page with your business name on it.</p>
+  <p class="bz-note">3. You send your customer to that page. They choose Orange Money, Africell Money, a card, or their DeenWallet account, and pay. You do not build any payment screen.</p>
+  <p class="bz-note">4. The moment the payment is confirmed, DeenWallet adds the money to your business wallet and sends a message (a webhook) to your server.</p>
+  <p class="bz-note">5. Your server reads the message, finds the order by its reference, and marks it as paid. That is when you give your customer what they bought.</p>
+  <p class="bz-note">6. You withdraw from your business wallet to mobile money or a bank whenever you like (Wallet tab).</p>
+  <p class="bz-note">Never mark an order as paid just because the customer came back to your site. Only the webhook, or a check of the deposit with your key, proves the money arrived.</p>
+
+  <h3>Quick start</h3>
+  <p class="bz-note">1. Open Developer and copy your Account ID (it starts with acct_).</p>
+  <p class="bz-note">2. Create a test key (dw_test_...) under Keys. Test keys use fake money, so you cannot lose anything while you learn.</p>
+  <p class="bz-note">3. Create a deposit with the call below. Open the payUrl it returns to see the page your customers will see.</p>
+  <p class="bz-note">4. In Developer, save your webhook address (a page on your server that can receive a POST). Copy the signing secret.</p>
+  <p class="bz-note">5. Finish the test deposit with POST /test/deposits/{reference}/complete. Your webhook receives deposit.completed, exactly as it will with real money.</p>
+  <p class="bz-note">6. When the whole flow works, create a live key (dw_live_...), put it on your server in place of the test key, and you are live.</p>
 
   <h3>Base address</h3>
   <pre>https://api.deenwallapp.com/v1</pre>
@@ -555,6 +605,25 @@ DeenWallet-Account-Id: acct_k3m9x2abq7tz</pre>
 }</pre>
   <p class="bz-note">Send your customer to payUrl. They pay on that page: with mobile money (totalToPay: the amount plus a small service fee that the customer covers), by card (a little more), or from their DeenWallet account (with a small fee on top, confirmed with their PIN in the app). status becomes completed when the payment is confirmed, and net is added to your business wallet. net is the full amount unless a fee was agreed with you. A pending deposit that is not paid in time shows as expired. A test deposit has no payUrl: finish it with the test call below.</p>
 
+  <h3>What the answer means</h3>
+  <pre>id            DeenWallet's own id for this deposit
+reference     your order number, exactly as you sent it
+currency      always SLE
+amount        what you asked to collect. This is what you get
+customerFee   the service fee the customer pays on top
+totalToPay    amount + customerFee: what the customer pays
+fee           what you pay (0.00 unless DeenWallet agreed a fee)
+net           what is added to your business wallet
+status        pending, completed or expired
+payUrl        the payment page: send your customer here
+expiresAt     after this time the page no longer accepts payment
+completedAt   when it was paid (only when completed)
+customerName  the name you sent, or the one the customer typed
+paymentReference  DeenWallet's payment number, for support
+livemode      true for a live key, false for a test key</pre>
+  <p class="bz-note">pending: waiting for the customer to pay. completed: paid, the money is in your wallet. expired: nobody paid before expiresAt, nothing was charged; create a new deposit if the customer still wants to pay.</p>
+  <p class="bz-note">If you send customerName, the payment page does not ask the customer for their name again. If you leave it out, the page asks and the name they type is kept on the deposit and on your receipt.</p>
+
   <h3>Check a deposit</h3>
   <pre>GET /deposits/{id or reference}
 GET /deposits?reference=ORDER-1001&amp;limit=20
@@ -588,6 +657,86 @@ function verify(rawBody, header, secret) {
     Math.abs(Date.now() / 1000 - Number(p.t)) &lt; 300;
 }</pre>
 
+  <h3>Full example (Node.js)</h3>
+  <p class="bz-note">A small server that starts a payment and receives the webhook. Put the key, Account ID and secret in environment variables, never in your page or app. The verify function is the one shown above.</p>
+  <pre>// npm install express
+const express = require('express');
+const app = express();
+const KEY = process.env.DW_KEY;          // dw_test_...
+const ACCOUNT = process.env.DW_ACCOUNT;  // acct_...
+const SECRET = process.env.DW_WEBHOOK_SECRET;
+
+// 1. Start a payment, send the customer to payUrl
+app.post('/checkout', express.json(), async (req, res) =&gt; {
+  const r = await fetch('https://api.deenwallapp.com/v1/deposits', {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer ' + KEY,
+      'DeenWallet-Account-Id': ACCOUNT,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      amount: 25.00,
+      reference: 'ORDER-' + req.body.orderId,
+      description: 'Order ' + req.body.orderId,
+      customerName: req.body.name
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) return res.status(400).json(d);
+  res.json({ payUrl: d.payUrl });
+});
+
+// 2. DeenWallet tells you when it is paid
+app.post('/webhooks/deenwallet',
+  express.raw({ type: '*/*' }), (req, res) =&gt; {
+  const raw = req.body.toString();
+  if (!verify(raw, req.get('DeenWallet-Signature'), SECRET)) {
+    return res.sendStatus(400);
+  }
+  const ev = JSON.parse(raw);
+  if (ev.type === 'deposit.completed') {
+    // Find the order by ev.data.reference and mark it paid.
+    // Do it only once: the same event can arrive again.
+  }
+  res.sendStatus(200);
+});
+app.listen(3000);</pre>
+
+  <h3>Full example (Python)</h3>
+  <pre># pip install flask requests
+import hmac, hashlib, os, time, requests
+from flask import Flask, request
+
+app = Flask(__name__)
+HEAD = {
+    'Authorization': 'Bearer ' + os.environ['DW_KEY'],
+    'DeenWallet-Account-Id': os.environ['DW_ACCOUNT'],
+}
+
+@app.post('/checkout')
+def checkout():
+    r = requests.post('https://api.deenwallapp.com/v1/deposits',
+        headers=HEAD,
+        json={'amount': 25.00, 'reference': 'ORDER-1001',
+              'description': 'Order 1001', 'customerName': 'Aminata'})
+    return r.json(), r.status_code   # payUrl is in the answer
+
+@app.post('/webhooks/deenwallet')
+def webhook():
+    raw = request.get_data()
+    head = dict(x.split('=') for x in
+        request.headers['DeenWallet-Signature'].split(','))
+    want = hmac.new(os.environ['DW_WEBHOOK_SECRET'].encode(),
+        head['t'].encode() + b'.' + raw, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(want, head['v1']) \
+            or abs(time.time() - int(head['t'])) &gt; 300:
+        return '', 400
+    ev = request.get_json()
+    if ev['type'] == 'deposit.completed':
+        pass   # mark ev['data']['reference'] as paid, once
+    return '', 200</pre>
+
   <h3>Errors</h3>
   <p class="bz-note">Errors look like {"error": {"code": "...", "message": "..."}}.</p>
   <pre>400 invalid_amount, invalid_reference, invalid_expiry, invalid_request
@@ -600,6 +749,26 @@ function verify(rawBody, header, secret) {
 
   <h3>Fees and limits</h3>
   <p class="bz-note">Your customers pay the service fee on top of the amount, so by default you pay nothing to receive money and nothing to withdraw. Your daily limit was set when your account was approved. Withdraw from the Wallet tab to mobile money or a bank account.</p>
+  <h3>Get paid links</h3>
+  <p class="bz-note">No website? Use Get paid in the Business wallet tab. Choose a fixed amount or let the customer choose, then copy or share the link by WhatsApp or SMS. Every payment on the link is its own deposit with its own receipt. You can close a link at any time.</p>
+
+  <h3>Withdrawing your money</h3>
+  <p class="bz-note">Withdrawals are made in the app (Business wallet, Withdraw) with your PIN, to mobile money or a bank account. They are not part of the API. Each one shows as a receipt you can open.</p>
+
+  <h3>Go live checklist</h3>
+  <p class="bz-note">1. The whole flow works with a test key: create, pay (complete), webhook received, order marked paid.</p>
+  <p class="bz-note">2. Your webhook checks the signature and answers 200 quickly. It marks an order paid only once, even if the same message arrives twice.</p>
+  <p class="bz-note">3. Your key is only on your server. If it ever leaks, revoke it under Developer and make a new one.</p>
+  <p class="bz-note">4. Optional: add your server's address under Allowed IPs. Then only those addresses can use your keys.</p>
+  <p class="bz-note">5. Swap the test key for a live key. Make one small real payment and check it arrives in your wallet.</p>
+
+  <h3>Something not working?</h3>
+  <p class="bz-note">401 invalid_api_key: the key is wrong, revoked, or does not belong to this Account ID. Check both headers are sent.</p>
+  <p class="bz-note">403 ip_not_allowed: you use Allowed IPs and this server's address is not on the list. Add it or clear the list.</p>
+  <p class="bz-note">The customer paid but your order is not paid: look at the deposit in Developer or call GET /deposits/{reference}. If it says completed, your webhook did not answer 200. Fix it and we keep retrying for a day.</p>
+  <p class="bz-note">409 reference_already_used: you sent a reference you used before with a different amount. Use a new reference for each order.</p>
+  <p class="bz-note">The customer says the page expired: pages stay open for the time in expiresInMinutes. Create a new deposit with a new reference.</p>
+  <p class="bz-note">Still stuck? Contact DeenWallet support from the Support tab and quote the deposit id or paymentReference.</p>
 </div>
 
 <div class="card hide" id="v-dev">
@@ -700,7 +869,7 @@ function verify(rawBody, header, secret) {
   var photos = { front: '', back: '', selfie: '' }, pickFor = null, regEmail = '';
 
   function $(id) { return document.getElementById(id); }
-  var VIEWS = ['v-boot', 'v-login', 'v-reg', 'v-code', 'v-status', 'v-wallet', 'v-profile', 'v-biz', 'v-support', 'v-dev', 'v-docs', 'v-notif'];
+  var VIEWS = ['v-boot', 'v-login', 'v-reg', 'v-code', 'v-status', 'v-wallet', 'v-profile', 'v-biz', 'v-support', 'v-dev', 'v-docs', 'v-notif', 'v-gp', 'v-rcpt'];
   function show(id) {
     if (id === 'v-login') { loginStep(1); bz = null; }
     VIEWS.forEach(function (v) { $(v).classList.toggle('hide', v !== id); });
@@ -967,7 +1136,7 @@ function verify(rawBody, header, secret) {
       r.onclick = function () {
         if (n.read) return;
         n.read = true; r.classList.remove('un'); setBell(noteList.filter(function (x) { return !x.read; }).length);
-        api('/api/notifications/' + n.id + '/read', { auth: true, method: 'PUT' }).catch(function () { });
+        api('/api/agent/notifications/' + n.id + '/read', { auth: true, method: 'PUT' }).catch(function () { });
       };
       box.appendChild(r);
     });
@@ -977,7 +1146,7 @@ function verify(rawBody, header, secret) {
     var now = Date.now();
     if (!force && now - nLast < 8000) return;
     nLast = now;
-    api('/api/notifications', { auth: true }).then(function (list) {
+    api('/api/agent/notifications', { auth: true }).then(function (list) {
       var unread = 0, fresh = [];
       (list || []).forEach(function (n) { if (!n.read) { unread++; if (!nFirst && !nSeen[n.id]) fresh.push(n); } nSeen[n.id] = 1; });
       nFirst = false; noteList = list || []; setBell(unread);
@@ -994,7 +1163,7 @@ function verify(rawBody, header, secret) {
   $('nt-back').onclick = function () { openPanel(''); show('v-wallet'); loadWallet().catch(handled); };
   $('nt-all').onclick = function () {
     noteList.forEach(function (n) { n.read = true; }); setBell(0); renderNotes();
-    api('/api/notifications/read-all', { auth: true, method: 'PUT' }).catch(function () { });
+    api('/api/agent/notifications/read-all', { auth: true, method: 'PUT' }).catch(function () { });
   };
   setInterval(function () { pollNotes(false); }, 20000);
 
@@ -1242,20 +1411,113 @@ function verify(rawBody, header, secret) {
       .catch(function (e) { if (!handled(e)) say('dv-hmsg', e.message || 'Could not send the test.'); })
       .then(function () { busy($('dv-htest'), false, 'Send a test message'); });
   };
-  function loadDeposits() {
-    api('/api/agent/business/deposits', { auth: true }).then(function (r) {
-      var rows = (r.data || []).map(function (d) {
-        var st = { completed: 'Paid', pending: 'Waiting', expired: 'Expired' }[d.status] || d.status;
-        return [d.reference + (d.customerName ? ' - ' + d.customerName : ''), money(Math.round(Number(d.net) * 100)) + ' (' + st + ')'];
+  // ---------- business wallet: receipts and "Get paid" links
+  var ST_DEP = { completed: 'Paid', pending: 'Waiting', expired: 'Expired' };
+  var WD_WORD = { completed: 'Paid', pending: 'Sending', review: 'Being checked', failed: 'Failed - money returned' };
+  function cents(x) { return Math.round(Number(x) * 100); }
+  function rowEl(t, sub, a, fn) {
+    var r = document.createElement('div'); r.className = 'gr';
+    var l = document.createElement('div'), x = document.createElement('div'), s = document.createElement('small');
+    x.className = 't'; x.textContent = t; s.textContent = sub; l.appendChild(x); l.appendChild(s);
+    var y = document.createElement('div'); y.className = 'a'; y.textContent = a;
+    r.appendChild(l); r.appendChild(y); r.onclick = fn; return r;
+  }
+  function showRcpt(amountText, st, cls, rows) {
+    $('rc-amt').textContent = amountText;
+    var b = $('rc-badge'); b.textContent = st; b.className = 'badge ' + cls;
+    fillRows($('rc-rows'), rows.filter(function (x) { return x[1] !== null && x[1] !== undefined && x[1] !== ''; }));
+    show('v-rcpt');
+  }
+  function openDepRcpt(id) {
+    api('/api/agent/business/deposits/' + encodeURIComponent(id), { auth: true }).then(function (d) {
+      var paid = d.status === 'completed';
+      showRcpt(money(cents(d.net)), ST_DEP[d.status] || d.status, paid ? 'b-a' : (d.status === 'pending' ? 'b-p' : 'b-r'), [
+        ['Customer', d.customerName], ['For', d.description], ['Reference', d.reference], ['Payment ID', d.paymentReference],
+        ['Payment amount', money(cents(d.amount))], ['Service fee', Number(d.fee) > 0 ? money(cents(d.fee)) : ''],
+        [paid ? 'You received' : 'You will receive', money(cents(d.net))],
+        [paid ? 'Paid on' : (d.status === 'pending' ? 'Expires' : 'Expired'), when(paid ? d.completedAt : d.expiresAt)], ['Created', when(d.createdAt)]
+      ]);
+    }).catch(function (e) { handled(e); });
+  }
+  function openWdRcpt(w) {
+    showRcpt(money(cents(w.amount)), WD_WORD[w.status] || w.status, w.status === 'completed' ? 'b-a' : (w.status === 'failed' ? 'b-r' : 'b-p'), [
+      ['Reference', w.reference], ['To', (w.method === 'bank' ? 'Bank ' : 'Mobile money ') + (w.destination || '')], ['Account name', w.holderName],
+      ['Amount', money(cents(w.amount))], ['Fee', Number(w.fee) > 0 ? money(cents(w.fee)) : 'Free'], ['Reason', w.failureReason], ['Date', when(w.createdAt)]
+    ]);
+  }
+  $('rc-back').onclick = function () { show('v-biz'); };
+  var gpCur = null, gpFixed = true;
+  function copyText(t) {
+    return (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).catch(function () {
+      var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) { } document.body.removeChild(ta);
+    });
+  }
+  function gpMode(fixed) { gpFixed = fixed; $('gp-m-fix').classList.toggle('on', fixed); $('gp-m-any').classList.toggle('on', !fixed); $('gp-amt-f').classList.toggle('hide', !fixed); }
+  $('gp-m-fix').onclick = function () { gpMode(true); };
+  $('gp-m-any').onclick = function () { gpMode(false); };
+  function gpShow(l) {
+    gpCur = l; say('gp-msg2', '');
+    $('gp-form').classList.add('hide'); $('gp-res').classList.remove('hide');
+    $('gp-link').textContent = l.link;
+    $('gp-what').textContent = (l.title || 'Payment') + ' - ' + (l.amountMinor == null ? 'the customer chooses the amount' : money(l.amountMinor));
+    $('gp-close').classList.toggle('hide', l.status !== 'ACTIVE');
+    show('v-gp');
+  }
+  $('bz-gp').onclick = function () {
+    $('gp-title').value = ''; $('gp-amt').value = ''; say('gp-msg', ''); gpMode(true);
+    $('gp-form').classList.remove('hide'); $('gp-res').classList.add('hide'); show('v-gp');
+  };
+  $('gp-back').onclick = function () { show('v-biz'); refreshBiz(); };
+  $('gp-go').onclick = function () {
+    var b = $('gp-go'), body = { title: $('gp-title').value.trim() };
+    if (gpFixed) {
+      var a = String($('gp-amt').value || '').replace(/,/g, '').trim();
+      if (!/^\d+(\.\d{1,2})?$/.test(a) || Number(a) < 1) { say('gp-msg', 'Enter an amount of at least 1.00.'); return; }
+      body.amount = a;
+    }
+    busy(b, true, 'Create link'); say('gp-msg', '');
+    api('/api/agent/business/links', { auth: true, body: body }).then(gpShow)
+      .catch(function (e) { if (!handled(e)) say('gp-msg', e.message || 'Could not create the link.'); })
+      .then(function () { busy(b, false, 'Create link'); });
+  };
+  $('gp-copy').onclick = function () { copyText(gpCur.link).then(function () { say('gp-msg2', 'Link copied.', true); }); };
+  $('gp-share').onclick = function () {
+    var t = 'Pay ' + (gpCur.businessName || 'me') + ' with DeenWallet Transfer: ' + gpCur.link;
+    if (navigator.share) navigator.share({ title: 'Payment link', text: t }).catch(function () { });
+    else copyText(t).then(function () { say('gp-msg2', 'Link copied.', true); });
+  };
+  $('gp-close').onclick = function () {
+    var b = $('gp-close'); busy(b, true, 'Close this link');
+    api('/api/agent/business/links/' + gpCur.id + '/close', { auth: true, body: {} })
+      .then(function () { show('v-biz'); refreshBiz(); })
+      .catch(function (e) { if (!handled(e)) say('gp-msg2', e.message || 'Could not close the link.'); })
+      .then(function () { busy(b, false, 'Close this link'); });
+  };
+  function loadLinks() {
+    api('/api/agent/business/links', { auth: true }).then(function (r) {
+      var list = r.data || [], box = $('bz-links'); box.textContent = '';
+      $('bz-lk-box').classList.toggle('hide', !list.length);
+      list.forEach(function (l) {
+        box.appendChild(rowEl(l.title || 'Payment', (l.amountMinor == null ? 'Customer chooses' : money(l.amountMinor)) + ' - ' + l.paidCount + ' paid', money(l.receivedMinor), function () { gpShow(l); }));
       });
-      $('bz-depnote').classList.toggle('hide', rows.length > 0);
-      fillRows($('bz-dep'), rows);
+    }).catch(handled);
+  }
+  function loadDeposits() {
+    loadLinks();
+    api('/api/agent/business/deposits', { auth: true }).then(function (r) {
+      var list = r.data || [];
+      $('bz-depnote').classList.toggle('hide', list.length > 0);
+      var box = $('bz-dep'); box.textContent = '';
+      list.forEach(function (d) {
+        box.appendChild(rowEl(d.customerName || d.description || d.reference, (ST_DEP[d.status] || d.status) + ' - ' + d.reference + ' - ' + when(d.completedAt || d.createdAt), money(cents(d.net)), function () { openDepRcpt(d.id); }));
+      });
     }).catch(handled);
     api('/api/agent/business/withdrawals', { auth: true }).then(function (r) {
-      var word = { completed: 'Paid', pending: 'Sending', review: 'Being checked', failed: 'Failed - money returned' };
-      fillRows($('bz-wdl'), (r.data || []).map(function (w) {
-        return [w.reference + ' - ' + w.destination, money(Math.round(Number(w.amount) * 100)) + ' (' + (word[w.status] || w.status) + ')'];
-      }));
+      var wbox = $('bz-wdl'); wbox.textContent = '';
+      (r.data || []).forEach(function (w) {
+        wbox.appendChild(rowEl(w.reference + ' - ' + w.destination, (WD_WORD[w.status] || w.status) + ' - ' + when(w.createdAt), money(cents(w.amount)), function () { openWdRcpt(w); }));
+      });
     }).catch(handled);
   }
   function loadKeys() {

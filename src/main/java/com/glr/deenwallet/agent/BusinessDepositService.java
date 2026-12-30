@@ -46,11 +46,11 @@ public class BusinessDepositService {
     private static final Pattern REFERENCE = Pattern.compile("^[A-Za-z0-9._:\\-]{1,64}$");
     private static final long MAX_MINOR = 1_000_000_000L;   // SLE 10,000,000 in one deposit
 
-    private static final String VIEW_SQL = "SELECT d.id, d.reference, d.description, d.customer_name, d.amount_minor, d.fee_minor, d.net_minor, "
+    private static final String VIEW_SQL = "SELECT d.id, d.reference, d.description, COALESCE(d.customer_name, t.payer_name), d.amount_minor, d.fee_minor, d.net_minor, "
             + "CASE WHEN d.status = 'PENDING' AND d.expires_at < now() THEN 'EXPIRED' ELSE d.status END, "
             + "CAST(EXTRACT(EPOCH FROM d.expires_at) * 1000 AS bigint), CAST(EXTRACT(EPOCH FROM d.completed_at) * 1000 AS bigint), "
-            + "CAST(EXTRACT(EPOCH FROM d.created_at) * 1000 AS bigint), p.slug, d.test, d.customer_fee_minor "
-            + "FROM business_deposits d LEFT JOIN payment_requests p ON p.id = d.payment_request_id ";
+            + "CAST(EXTRACT(EPOCH FROM d.created_at) * 1000 AS bigint), p.slug, d.test, d.customer_fee_minor, t.transaction_code "
+            + "FROM business_deposits d LEFT JOIN payment_requests p ON p.id = d.payment_request_id LEFT JOIN transactions t ON t.id = d.transaction_id ";
 
     @PersistenceContext
     private EntityManager em;
@@ -77,6 +77,17 @@ public class BusinessDepositService {
 
     @SuppressWarnings("unchecked")
     public Result create(UUID userId, BigDecimal amount, String reference, String description, String customerName, Integer expiresInMinutes, boolean live) {
+        return createInternal(userId, amount, reference, description, customerName, expiresInMinutes, live, null);
+    }
+
+    /** One payment made on a business "Get paid" link: its own one-time deposit and payment page, linked to the link. Returns the deposit view. */
+    public Map<String, Object> createForLink(UUID userId, UUID parentId, BigDecimal amount, String description, String customerName) {
+        String ref = "GP-" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase(java.util.Locale.ROOT);
+        return createInternal(userId, amount, ref, description, customerName, 15, true, parentId).deposit();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Result createInternal(UUID userId, BigDecimal amount, String reference, String description, String customerName, Integer expiresInMinutes, boolean live, UUID parentId) {
         if (amount == null || amount.compareTo(BigDecimal.ONE) < 0 || amount.scale() > 2 && amount.stripTrailingZeros().scale() > 2) {
             throw new ApiException(400, "invalid_amount", "amount must be at least 1.00 and have at most 2 decimal places.");
         }
@@ -143,6 +154,9 @@ public class BusinessDepositService {
 
             String title = desc.isEmpty() ? "Payment to " + business : desc;
             PaymentRequestService.BusinessLink link = links.createBusinessRequest(userId, business, title, amountMinor, minutes);
+            if (parentId != null) {
+                em.createNativeQuery("UPDATE payment_requests SET parent_id = :p WHERE id = :i").setParameter("p", parentId).setParameter("i", link.id()).executeUpdate();
+            }
             UUID id = UUID.randomUUID();
             em.createNativeQuery("INSERT INTO business_deposits (id, user_id, reference, description, customer_name, amount_minor, fee_bps, fee_minor, net_minor, "
                     + "payment_request_id, expires_at, customer_fee_bps, customer_fee_minor, reserve_minor) VALUES (:id, :u, :ref, :d, :c, :a, :b, :f, :n, :pr, "
@@ -257,6 +271,7 @@ public class BusinessDepositService {
         m.put("completedAt", r[9] == null ? null : java.time.Instant.ofEpochMilli(((Number) r[9]).longValue()).toString());
         m.put("createdAt", java.time.Instant.ofEpochMilli(((Number) r[10]).longValue()).toString());
         m.put("livemode", !Boolean.TRUE.equals(r[12]));
+        m.put("paymentReference", r.length > 14 ? r[14] : null);
         return m;
     }
 }

@@ -3446,6 +3446,15 @@
                     <div class="search-bar"><input id="txh-q" placeholder="Any transaction ID, customer, phone or account" autocomplete="off" /></div>
                     <button class="btn-sm refresh" id="txh-refresh">Refresh</button>
                 </div>
+                <div class="kc-chips" id="txh-scope">
+                    <button type="button" class="kc-chip on" data-txh-scope="CUSTOMERS">Customers</button>
+                    <button type="button" class="kc-chip" data-txh-scope="AGENTS">Agents</button>
+                </div>
+                <div class="kc-chips hidden" id="txh-agk">
+                    <button type="button" class="kc-chip on" data-txh-agk="wallet">Wallet activity</button>
+                    <button type="button" class="kc-chip" data-txh-agk="deposits">Business deposits</button>
+                    <button type="button" class="kc-chip" data-txh-agk="withdrawals">Business withdrawals</button>
+                </div>
                 <div class="kc-chips" id="txh-status">
                     <button type="button" class="kc-chip on" data-txh-status="ALL">All</button>
                     <button type="button" class="kc-chip" data-txh-status="COMPLETED">Completed</button>
@@ -6929,7 +6938,52 @@
                 return window.dwFundSource(t.destProvider, t.destPhone);
             }
             function txhAmt(t, v) { return (t.currency && t.currency !== 'SLE' ? t.currency + ' ' + Number(v).toFixed(2) : fpMoney(v)); }
+            // Agents: what every agent did (read only)
+            var txhScope = 'CUSTOMERS', txhAgk = 'wallet';
+            var TXH_AG_KIND = { CASHOUT_PAID: 'Cash out paid', CASHOUT_COMMISSION: 'Commission', WITHDRAWAL: 'Withdrawal', WITHDRAWAL_REVERSAL: 'Withdrawal returned', CASHIN: 'Cash in', CASHIN_COMMISSION: 'Commission', CASHIN_REVERSAL: 'Cash in returned', TRANSFER_IN: 'Float added', WAEC_SALE: 'WAEC pins sold', WAEC_COMMISSION: 'Commission', ABROAD_SEND: 'Sent abroad', ABROAD_COMMISSION: 'Commission', ABROAD_REFUND: 'Sent abroad returned' };
+            function txhAgM(n) { return 'SLE ' + (Number(n || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+            function txhAgCard(it) {
+                var top, amt, line, sub, cls = '';
+                var who = (it.agentName || 'Agent') + (it.agentCode ? ' · ' + it.agentCode : '') + (it.shop ? ' · ' + it.shop : '');
+                if (txhAgk === 'deposits') {
+                    top = it.reference + (it.test ? ' (test)' : ''); amt = txhAgM(it.netMinor);
+                    line = it.status + (it.customer ? ' · ' + it.customer : '') + (it.description ? ' · ' + it.description : '');
+                    sub = (it.paymentReference ? it.paymentReference + ' · ' : '') + 'amount ' + txhAgM(it.amountMinor) + ' · fee ' + txhAgM(it.feeMinor);
+                    cls = it.status === 'completed' ? 'done' : (it.status === 'expired' ? 'muted' : '');
+                } else if (txhAgk === 'withdrawals') {
+                    top = it.reference; amt = txhAgM(it.amountMinor);
+                    line = it.status + ' · ' + (it.method === 'bank' ? 'Bank ' : 'Mobile money ') + (it.destination || '') + (it.holder ? ' (' + it.holder + ')' : '');
+                    sub = 'fee ' + txhAgM(it.feeMinor) + (it.reason ? ' · ' + it.reason : '');
+                    cls = it.status === 'completed' ? 'done' : (it.status === 'failed' ? 'refund' : '');
+                } else {
+                    top = TXH_AG_KIND[it.kind] || it.kind; amt = txhAgM(it.amountMinor);
+                    line = (it.counterparty ? it.counterparty + ' · ' : '') + it.receiptNo;
+                    sub = (it.note ? it.note + ' · ' : '') + (it.balanceAfterMinor != null ? 'balance after ' + txhAgM(it.balanceAfterMinor) : '');
+                }
+                var card = document.createElement('div');
+                card.className = 'fp-card' + (cls ? ' ' + cls : '');
+                card.innerHTML = '<div class="fp-card-top"><span class="fp-code">' + escapeHtml(top) + '</span><span class="fp-amount">' + escapeHtml(amt) + '</span></div>'
+                    + '<div class="fp-sub" style="margin-top:6px;font-weight:700;">' + escapeHtml(who) + '</div>'
+                    + '<div class="fp-sub">' + escapeHtml(line) + '</div>' + (sub ? '<div class="fp-sub">' + escapeHtml(sub) + '</div>' : '')
+                    + '<div class="fp-sub">' + escapeHtml(fpTime(it.at)) + '</div>';
+                return card;
+            }
+            function loadTxAgents(more) {
+                var loading = document.getElementById('txh-loading'), error = document.getElementById('txh-error'), list = document.getElementById('txh-list'), moreBtn = document.getElementById('txh-more');
+                var req = ++txhReq;
+                if (!more) { txhPage = 0; txhRows = []; list.innerHTML = ''; } else txhPage++;
+                hide(error); show(loading); hide(moreBtn);
+                var qs = '?kind=' + txhAgk + '&q=' + encodeURIComponent(document.getElementById('txh-q').value.trim()) + '&days=' + document.getElementById('txh-days').value + '&page=' + txhPage;
+                adminApiRequest('/api/admin/transactions/agents' + qs).then(function (d) {
+                    if (req !== txhReq) return;
+                    hide(loading);
+                    (d.items || []).forEach(function (it) { txhRows.push(it); list.appendChild(txhAgCard(it)); });
+                    if (!txhRows.length) list.innerHTML = '<div class="wallet-note" style="margin:10px 0;">Nothing found.</div>';
+                    if (d.hasMore) show(moreBtn);
+                }).catch(function (e) { if (req !== txhReq) return; hide(loading); error.textContent = e.message || 'Could not load.'; show(error); });
+            }
             function loadTxHistory(more) {
+                if (txhScope === 'AGENTS') { loadTxAgents(more); return; }
                 var loading = document.getElementById('txh-loading'), error = document.getElementById('txh-error'), list = document.getElementById('txh-list'), moreBtn = document.getElementById('txh-more');
                 var req = ++txhReq;
                 if (!more) { txhPage = 0; txhRows = []; list.innerHTML = ''; } else txhPage++;
@@ -6992,6 +7046,23 @@
             document.getElementById('txh-refresh').addEventListener('click', function () { loadTxHistory(false); });
             document.getElementById('txh-days').addEventListener('change', function () { loadTxHistory(false); });
             document.getElementById('txh-more').addEventListener('click', function () { loadTxHistory(true); });
+            document.getElementById('txh-scope').addEventListener('click', function (e) {
+                var b = e.target.closest('[data-txh-scope]'); if (!b) return;
+                txhScope = b.getAttribute('data-txh-scope');
+                document.querySelectorAll('#txh-scope .kc-chip').forEach(function (x) { x.classList.toggle('on', x === b); });
+                var ag = txhScope === 'AGENTS';
+                document.getElementById('txh-agk').classList.toggle('hidden', !ag);
+                document.getElementById('txh-status').classList.toggle('hidden', ag);
+                document.getElementById('txh-type').classList.toggle('hidden', ag);
+                document.getElementById('txh-q').placeholder = ag ? 'Agent name, code, shop, customer or reference' : 'Any transaction ID, customer, phone or account';
+                loadTxHistory(false);
+            });
+            document.getElementById('txh-agk').addEventListener('click', function (e) {
+                var b = e.target.closest('[data-txh-agk]'); if (!b) return;
+                txhAgk = b.getAttribute('data-txh-agk');
+                document.querySelectorAll('#txh-agk .kc-chip').forEach(function (x) { x.classList.toggle('on', x === b); });
+                loadTxHistory(false);
+            });
             document.getElementById('txh-status').addEventListener('click', function (e) {
                 var b = e.target.closest('[data-txh-status]'); if (!b) return;
                 txhStatus = b.getAttribute('data-txh-status');

@@ -56,7 +56,7 @@ public class BusinessDepositSettlement {
                 .setParameter("b", after).setParameter("d", depositId).setParameter("note", "Deposit").executeUpdate();
 
         // Tell the partner (queued in this same transaction, sent by a background job).
-        List<Object[]> info = em.createNativeQuery("SELECT reference, description, customer_name FROM business_deposits WHERE id = :i").setParameter("i", depositId).getResultList();
+        List<Object[]> info = em.createNativeQuery("SELECT reference, description, COALESCE(customer_name, (SELECT payer_name FROM transactions WHERE id = :t)) FROM business_deposits WHERE id = :i").setParameter("i", depositId).setParameter("t", transactionId).getResultList();
         String who = info.get(0)[2] == null || String.valueOf(info.get(0)[2]).isBlank() ? "A customer" : String.valueOf(info.get(0)[2]);
         String money = "SLE " + String.format(java.util.Locale.US, "%,.2f", net / 100.0);
         em.createNativeQuery("INSERT INTO notifications (id, user_id, type, title, message, is_read, created_at) VALUES (:id, :u, 'AGENT', 'Business deposit received', :m, false, now())")

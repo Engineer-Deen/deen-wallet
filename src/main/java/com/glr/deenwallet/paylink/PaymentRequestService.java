@@ -77,6 +77,7 @@ public class PaymentRequestService {
     private final com.glr.deenwallet.kyc.KycLimitService kyc;
     private final com.glr.deenwallet.userwallet.UserWalletService userWallet;
     private final BusinessWalletPayService walletPay;
+    private final com.glr.deenwallet.agent.BusinessDepositService businessDeposits;
 
     @PersistenceContext
     private EntityManager em;
@@ -95,7 +96,9 @@ public class PaymentRequestService {
                                  MoneySafetyService safety, TransactionTemplate tx,
                                  com.glr.deenwallet.kyc.KycLimitService kyc,
                                  com.glr.deenwallet.userwallet.UserWalletService userWallet,
-                                 BusinessWalletPayService walletPay) {
+                                 BusinessWalletPayService walletPay,
+                                 @org.springframework.context.annotation.Lazy com.glr.deenwallet.agent.BusinessDepositService businessDeposits) {
+        this.businessDeposits = businessDeposits;
         this.walletPay = walletPay;
         this.kyc = kyc;
         this.userWallet = userWallet;
@@ -265,7 +268,8 @@ public class PaymentRequestService {
         } else {
             m.put("amountMinor", null);
         }
-        m.put("maxMinor", "BUSINESS".equals(row[7]) && row[5] != null ? ((Number) row[5]).longValue() : ownerDailyLimit(UUID.fromString(String.valueOf(row[1])), "BANK".equals(row[7])));
+        m.put("maxMinor", "BUSINESS".equals(row[7]) ? (row[5] != null ? ((Number) row[5]).longValue() : businessDailyLimit(row[1])) : ownerDailyLimit(UUID.fromString(String.valueOf(row[1])), "BANK".equals(row[7])));
+        m.put("customerName", "BUSINESS".equals(row[7]) ? depositCustomerName(row[0]) : null);   // already given by the business: the page does not ask for it again
         m.put("reusable", row[6]);
         m.put("providers", List.of(
                 Map.of("id", "m17", "name", "Orange Money"),
@@ -285,6 +289,23 @@ public class PaymentRequestService {
         final boolean business = "BUSINESS".equals(row[7]);
         if (owner == null || !owner.isActive() || owner.isLocked() || (!business && !owner.isEmailVerified())) {
             throw new IllegalStateException("This payment link cannot take payments right now.");
+        }
+
+        if (business && Boolean.TRUE.equals(row[6])) {
+            // A "Get paid" link of a business: this payment gets its own one-time page and deposit, then goes on as a normal partner deposit.
+            BigDecimal pa = row[5] != null ? BigDecimal.valueOf(((Number) row[5]).longValue(), 2) : b.getAmount();
+            if (pa == null || pa.compareTo(BigDecimal.ONE) < 0 || pa.scale() > 2) {
+                throw new IllegalArgumentException("Enter an amount of at least 1.00 (up to 2 decimal places).");
+            }
+            Map<String, Object> dep;
+            try {
+                dep = businessDeposits.createForLink(ownerId, requestId, pa, row[3] == null ? "" : String.valueOf(row[3]), clean(b.getPayerName(), 40));
+            } catch (com.glr.deenwallet.agent.BusinessDepositService.ApiException e) {
+                throw new IllegalStateException(e.getMessage());
+            }
+            String childUrl = String.valueOf(dep.get("payUrl"));
+            b.setAmount(null);
+            return startPayment(childUrl.substring(childUrl.lastIndexOf('/') + 1), ip, b);
         }
 
         long minor;
@@ -326,6 +347,10 @@ public class PaymentRequestService {
             if (!PAY_METHOD.matcher(providerId).matches()) throw new IllegalArgumentException("Choose mobile money or card.");
         }
         String payerName = clean(b.getPayerName(), 40);
+        if (business) {
+            String given = depositCustomerName(requestId);
+            if (given != null && !given.isBlank()) payerName = clean(given, 40);   // the name sent with the deposit is the identity of this payment
+        }
 
         // No separate per-payer cap: the owner's KYC daily limit applies, checked when the payment starts.
         if (!Boolean.TRUE.equals(row[6])) {
@@ -391,7 +416,7 @@ public class PaymentRequestService {
                 "SELECT t.status, t.transaction_code, t.amount_value, t.total_charged_value, CAST(EXTRACT(EPOCH FROM t.created_at) * 1000 AS bigint), "
                         + "CAST(EXTRACT(EPOCH FROM t.updated_at) * 1000 AS bigint), r.dest_holder_name, r.dest_type, t.source_phone "
                         + "FROM transactions t JOIN payment_requests r ON r.id = t.payment_request_id "
-                        + "WHERE t.id = :id AND r.slug = :s").setParameter("id", paymentId).setParameter("s", slug == null ? "" : slug).getResultList();
+                        + "WHERE t.id = :id AND (r.slug = :s OR r.parent_id = (SELECT p0.id FROM payment_requests p0 WHERE p0.slug = :s))").setParameter("id", paymentId).setParameter("s", slug == null ? "" : slug).getResultList();
         if (rows.isEmpty()) throw new IllegalArgumentException("Payment not found.");
         Object[] x = rows.get(0);
         transactions.nudgeLinkPayment(paymentId);
@@ -503,6 +528,77 @@ public class PaymentRequestService {
         }
     }
 
+    private static final String LINK_SQL = "SELECT r.id, r.slug, r.title, r.amount_value, r.status, CAST(EXTRACT(EPOCH FROM r.created_at) * 1000 AS bigint), "
+            + "(SELECT COUNT(*) FROM business_deposits d JOIN payment_requests c ON c.id = d.payment_request_id WHERE c.parent_id = r.id AND d.status = 'COMPLETED'), "
+            + "(SELECT COALESCE(SUM(d.amount_minor), 0) FROM business_deposits d JOIN payment_requests c ON c.id = d.payment_request_id WHERE c.parent_id = r.id AND d.status = 'COMPLETED'), "
+            + "r.dest_holder_name FROM payment_requests r WHERE r.owner_user_id = :o AND r.dest_type = 'BUSINESS' AND r.reusable AND r.parent_id IS NULL ";
+
+    private Map<String, Object> linkRow(Object[] r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", String.valueOf(r[0]));
+        m.put("link", payUrl(String.valueOf(r[1])));
+        m.put("title", r[2]);
+        m.put("amountMinor", r[3] == null ? null : ((Number) r[3]).longValue());
+        m.put("status", r[4]);
+        m.put("createdAt", ((Number) r[5]).longValue());
+        m.put("paidCount", ((Number) r[6]).longValue());
+        m.put("receivedMinor", ((Number) r[7]).longValue());
+        m.put("businessName", r[8]);
+        return m;
+    }
+
+    /** The business's active "Get paid" links. */
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> businessLinks(UUID ownerId) {
+        List<Object[]> rows = em.createNativeQuery(LINK_SQL + "AND r.status = 'ACTIVE' ORDER BY r.created_at DESC LIMIT 30").setParameter("o", ownerId).getResultList();
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Object[] r : rows) out.add(linkRow(r));
+        return out;
+    }
+
+    /** Makes a "Get paid" link: one reusable payment page, with a fixed amount or the customer's own. */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> createBusinessLink(UUID ownerId, String title, BigDecimal amount) {
+        List<Object[]> acct = em.createNativeQuery("SELECT status, business_name, daily_limit_minor FROM business_accounts WHERE user_id = :u").setParameter("u", ownerId).getResultList();
+        if (acct.isEmpty() || !"APPROVED".equals(String.valueOf(acct.get(0)[0]))) throw new IllegalStateException("Your business account is not active.");
+        final String business = String.valueOf(acct.get(0)[1]);
+        long limit = ((Number) acct.get(0)[2]).longValue();
+        if (limit <= 0) throw new IllegalStateException("Your daily limit is not set yet. Please contact support.");
+        Long amountMinor = null;
+        if (amount != null) {
+            if (amount.compareTo(BigDecimal.ONE) < 0 || amount.stripTrailingZeros().scale() > 2) throw new IllegalArgumentException("The amount must be at least 1.00 and have at most 2 decimal places.");
+            amountMinor = amount.movePointRight(2).setScale(0, java.math.RoundingMode.UNNECESSARY).longValueExact();
+            if (amountMinor > limit) throw new IllegalArgumentException("The amount is above your daily limit of SLE " + money(limit) + ".");
+        }
+        long active = count("SELECT COUNT(*) FROM payment_requests r WHERE r.owner_user_id = :o AND r.dest_type = 'BUSINESS' AND r.reusable AND r.parent_id IS NULL AND r.status = 'ACTIVE'", "o", ownerId);
+        if (active >= MAX_ACTIVE_LINKS) throw new IllegalStateException("You have " + MAX_ACTIVE_LINKS + " active payment links. Close one you no longer need first.");
+        String t = clean(title, 80);
+        final String fTitle = t.isEmpty() ? "Payment to " + business : t;
+        final UUID id = UUID.randomUUID();
+        final String slug = newSlug();
+        final String shortCode = newShortCode();
+        final Long fAmount = amountMinor;
+        final String amountSql = fAmount == null ? "NULL" : ":a";
+        tx.executeWithoutResult(st -> {
+            jakarta.persistence.Query q = em.createNativeQuery("INSERT INTO payment_requests (id, owner_user_id, slug, title, note, amount_value, reusable, dest_type, dest_provider_id, "
+                    + "dest_account, dest_holder_name, status, expires_at, short_code) VALUES (:id, :o, :s, :t, NULL, " + amountSql + ", true, 'BUSINESS', 'BUSINESS', 'BUSINESS', :dh, 'ACTIVE', NULL, :sc)");
+            q.setParameter("id", id).setParameter("o", ownerId).setParameter("s", slug).setParameter("sc", shortCode).setParameter("t", fTitle).setParameter("dh", clean(business, 200));
+            if (fAmount != null) q.setParameter("a", fAmount);
+            q.executeUpdate();
+        });
+        List<Object[]> made = em.createNativeQuery(LINK_SQL + "AND r.id = :i").setParameter("o", ownerId).setParameter("i", id).getResultList();
+        return linkRow(made.get(0));
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> closeBusinessLink(UUID ownerId, UUID id) {
+        tx.executeWithoutResult(st -> em.createNativeQuery("UPDATE payment_requests SET status = 'CLOSED', closed_at = now(), updated_at = now() WHERE id = :i AND owner_user_id = :o "
+                + "AND dest_type = 'BUSINESS' AND reusable AND parent_id IS NULL AND status = 'ACTIVE'").setParameter("i", id).setParameter("o", ownerId).executeUpdate());
+        List<Object[]> rows = em.createNativeQuery(LINK_SQL + "AND r.id = :i").setParameter("o", ownerId).setParameter("i", id).getResultList();
+        if (rows.isEmpty()) throw new IllegalArgumentException("Payment link not found.");
+        return linkRow(rows.get(0));
+    }
+
     /** A payment page made for a partner deposit. */
     public record BusinessLink(UUID id, String slug) { }
 
@@ -555,10 +651,31 @@ public class PaymentRequestService {
     private long[] businessCustomerFee(Object requestId) {
         List<Object[]> r = em.createNativeQuery("SELECT d.customer_fee_bps, d.customer_fee_minor, b.card_fee_bps, d.amount_minor FROM business_deposits d JOIN business_accounts b ON b.user_id = d.user_id "
                 + "WHERE d.payment_request_id = :r").setParameter("r", UUID.fromString(String.valueOf(requestId))).getResultList();
-        if (r.isEmpty()) return new long[] {0L, 0L, 0L, 0L};
+        if (r.isEmpty()) {
+            // A "Get paid" link has no deposit yet: use the business's own percentages (and the link's amount when it has one).
+            List<Object[]> g = em.createNativeQuery("SELECT b.customer_fee_bps, b.card_fee_bps, p.amount_value FROM payment_requests p JOIN business_accounts b ON b.user_id = p.owner_user_id WHERE p.id = :r")
+                    .setParameter("r", UUID.fromString(String.valueOf(requestId))).getResultList();
+            if (g.isEmpty()) return new long[] {0L, 0L, 0L, 0L};
+            long gb = ((Number) g.get(0)[0]).longValue(), gc = ((Number) g.get(0)[1]).longValue();
+            long ga = g.get(0)[2] == null ? 0L : ((Number) g.get(0)[2]).longValue();
+            return new long[] {gb, com.glr.deenwallet.agent.BusinessDepositService.feeOf(ga, (int) gb), gc, com.glr.deenwallet.agent.BusinessDepositService.feeOf(ga, (int) gc)};
+        }
         long cardBps = ((Number) r.get(0)[2]).longValue();
         return new long[] {((Number) r.get(0)[0]).longValue(), ((Number) r.get(0)[1]).longValue(), cardBps,
                 com.glr.deenwallet.agent.BusinessDepositService.feeOf(((Number) r.get(0)[3]).longValue(), (int) cardBps)};
+    }
+
+    /** The customer name the business sent with this deposit, or null. */
+    private String depositCustomerName(Object requestId) {
+        @SuppressWarnings("unchecked")
+        List<Object> r = em.createNativeQuery("SELECT customer_name FROM business_deposits WHERE payment_request_id = :r").setParameter("r", UUID.fromString(String.valueOf(requestId))).getResultList();
+        return r.isEmpty() || r.get(0) == null ? null : String.valueOf(r.get(0));
+    }
+
+    private long businessDailyLimit(Object ownerId) {
+        @SuppressWarnings("unchecked")
+        List<Object> r = em.createNativeQuery("SELECT daily_limit_minor FROM business_accounts WHERE user_id = :u").setParameter("u", UUID.fromString(String.valueOf(ownerId))).getResultList();
+        return r.isEmpty() || r.get(0) == null ? 0L : ((Number) r.get(0)).longValue();
     }
 
     private Object[] loadBySlug(String slug) {

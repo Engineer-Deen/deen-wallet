@@ -27,6 +27,8 @@ public class BusinessController {
 
     public record KeyIn(String pin, String label, boolean test) { }
 
+    public record LinkIn(String title, java.math.BigDecimal amount) { }
+
     public record IpIn(String pin, String ip, String note) { }
 
     public record WithdrawIn(String method, String providerId, String destination, java.math.BigDecimal amount, String pin) { }
@@ -41,10 +43,12 @@ public class BusinessController {
     private final AgentWalletService agentWallet;
     private final UserRepository users;
     private final BusinessIpBlockService ipBlocks;
+    private final com.glr.deenwallet.paylink.PaymentRequestService links;
 
     public BusinessController(BusinessService service, BusinessApiKeyService keys, BusinessDepositService deposits, BusinessWebhookService webhooks,
                               BusinessWithdrawalService businessWithdrawals, AgentWalletService agentWallet, UserRepository users,
-                              BusinessIpBlockService ipBlocks) {
+                              BusinessIpBlockService ipBlocks, com.glr.deenwallet.paylink.PaymentRequestService links) {
+        this.links = links;
         this.ipBlocks = ipBlocks;
         this.businessWithdrawals = businessWithdrawals;
         this.service = service;
@@ -170,6 +174,33 @@ public class BusinessController {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("data", deposits.recent(me().getId(), null, 30, true));
         return ResponseEntity.ok(m);
+    }
+
+    @GetMapping("/deposits/{id}")
+    public ResponseEntity<Map<String, Object>> deposit(@PathVariable String id) {
+        try {
+            return ResponseEntity.ok(deposits.get(me().getId(), id, true));
+        } catch (BusinessDepositService.ApiException e) {
+            throw new IllegalArgumentException(e.getMessage());
+        }
+    }
+
+    /** "Get paid" links: reusable payment pages of this business. */
+    @GetMapping("/links")
+    public ResponseEntity<Map<String, Object>> links() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("data", links.businessLinks(me().getId()));
+        return ResponseEntity.ok(m);
+    }
+
+    @PostMapping("/links")
+    public ResponseEntity<Map<String, Object>> createLink(@RequestBody LinkIn r) {
+        return ResponseEntity.ok(links.createBusinessLink(me().getId(), r.title(), r.amount()));
+    }
+
+    @PostMapping("/links/{id}/close")
+    public ResponseEntity<Map<String, Object>> closeLink(@PathVariable UUID id) {
+        return ResponseEntity.ok(links.closeBusinessLink(me().getId(), id));
     }
 
     private User me() {

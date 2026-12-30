@@ -161,10 +161,9 @@ public class SecurityConfig {
                                 "/api/my-wallet/**",
                                 "/api/abroad/**",
                                 "/api/tickets/**",
-                                "/api/cards/**"
+                                "/api/cards/**",
+                                "/api/notifications/**"
                         ).hasRole("USER")
-                        // Customers and agents both read their own in-app notifications
-                        .requestMatchers("/api/notifications/**").hasAnyRole("USER", "AGENT")
 
                         // Agent-protected endpoints (DeenWallet Agents)
                         .requestMatchers("/api/agent/**").hasRole("AGENT")

@@ -181,7 +181,7 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
         <button type="button" class="prov wide hidden" id="deen-btn" data-p="deen" aria-pressed="false"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16.5 14.5h1.5"/></svg></span><span class="pt"><b>DeenWallet account</b><small>Confirm with your PIN in the app</small></span></button></div>
         <p class="soonmsg hidden" id="card-soon">Card payments are coming soon. For now, please pay with Orange Money or Africell Money.</p></div>
       <div class="field hidden" id="deen-field"><label class="l" for="deen-acct">Your DeenWallet account number or phone number</label><input class="inp" id="deen-acct" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="e.g. 123456789 or 076123456" /><p class="fine hidden" id="deen-name" style="margin-top:8px;font-weight:700"></p></div>
-      <div class="field"><label class="l" for="pname">Your name <small style="font-weight:600;color:#7a8e95">(optional, so they know it was you)</small></label><input class="inp" id="pname" maxlength="40" autocomplete="name" placeholder="e.g. Aminata" /></div>
+      <div class="field" id="pname-f"><label class="l" for="pname">Your name <small style="font-weight:600;color:#7a8e95">(optional, so they know it was you)</small></label><input class="inp" id="pname" maxlength="40" autocomplete="name" placeholder="e.g. Aminata" /></div>
       <div class="sum" id="sum"><div><span>Amount</span><b id="s-amt">—</b></div><div><span id="s-fee-l">Service fee</span><b id="s-fee">—</b></div><div class="t"><span>You pay</span><b id="s-total">—</b></div></div>
       <button class="btn" id="pay" type="button">Continue</button>
       <p class="fine">You will get a one-time code to dial from any Orange Money or Africell Money number. Your mobile money PIN is only ever typed on your own phone.</p>
@@ -315,6 +315,7 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin:0 
       if (v.amountMinor != null) { $('amt-big').innerHTML = '<i>SLE</i>' + (v.amountMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
       else { $('amt-label').textContent = 'You choose the amount'; $('amt-big').innerHTML = '<i>SLE</i>Any'; $('amt-field').classList.remove('hidden'); }
       if (v.shortCode && v.ussdDial && !v.deenEnabled) { if (v.ussdDialFull) { $('ussdhint').innerHTML = '<b>No internet?</b> Dial <strong id="uh-full"></strong>'; $('uh-full').textContent = v.ussdDialFull; } else { $('uh-dial').textContent = v.ussdDial; $('uh-num').textContent = v.shortCode; } $('ussdhint').classList.remove('hidden'); }
+      if (v.customerName) $('pname-f').classList.add('hidden');   // the business already gave the name for this payment
       document.title = 'Pay ' + name + ' · DeenWallet Transfer';
       $('main').classList.remove('hidden');
       enableCard(v); if (cardReturn()) return;
