@@ -43,6 +43,11 @@ textarea:focus{border-color:var(--ac)}
 .gr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid var(--bd);cursor:pointer}.gr .t{font-weight:700;font-size:14.5px}.gr small{display:block;color:var(--mu);font-size:12px;margin-top:2px}.gr .a{font-weight:700;white-space:nowrap}
 .seg{display:flex;gap:8px;margin-top:6px}.seg button{flex:1;padding:12px 8px;border:1px solid var(--bd);border-radius:14px;background:var(--bg);color:var(--tx);font:inherit;font-size:14px;font-weight:700;cursor:pointer}.seg button.on{background:rgba(31,169,122,.13);border-color:var(--g2);color:var(--g2)}
 .gplink{word-break:break-all;background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:12px;font-weight:600;font-size:14px;margin:10px 0}
+.acts{display:flex;gap:10px}.acts .btn{flex:1;margin-top:4px}
+.bz-tabs{margin:16px 0 4px}
+.dh{margin:18px 4px 2px;font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--mu)}
+.gr .a.pos{color:var(--ok)}.gr .a.mut{color:var(--mu);font-weight:600}
+.st{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;margin-right:6px}.st.ok{background:rgba(30,142,90,.16);color:var(--ok)}.st.wt{background:rgba(183,121,31,.18);color:var(--wa)}.st.bad{background:rgba(192,57,43,.14);color:var(--er)}.st.mu{background:rgba(120,140,130,.18);color:var(--mu)}
 .hide{display:none!important}.center{text-align:center}
 .note{font-size:12px;color:var(--mu);margin-top:12px;line-height:1.5;text-align:center}
 .bal{background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;border-radius:16px;padding:18px 16px;margin-bottom:14px}
@@ -533,14 +538,11 @@ input,select{border-radius:16px;padding:14px 16px}
     <button class="btn" id="bz-open">Open Developer</button>
   </div>
   <div id="bz-on" class="hide">
-    <button class="btn" id="bz-gp" type="button">Get paid</button>
-    <div id="bz-lk-box" class="hide"><div class="sec-h"><h2>Payment links</h2></div><div id="bz-links"></div></div>
-    <div class="sec-h"><h2>Incoming deposits</h2></div>
-    <button class="btn" id="bz-wd" type="button">Withdraw</button>
-    <p class="bz-note" id="bz-depnote">Deposits from your customers will appear here.</p>
+    <div class="acts"><button class="btn" id="bz-gp" type="button">Get paid</button><button class="btn ghost" id="bz-wd" type="button">Withdraw</button></div>
+    <div class="seg bz-tabs"><button type="button" id="bz-t-dep" class="on">Deposits</button><button type="button" id="bz-t-wd">Withdrawals</button><button type="button" id="bz-t-lk">Links</button></div>
     <div id="bz-dep"></div>
-    <div class="sec-h"><h2>Withdrawals</h2></div>
-    <div id="bz-wdl"></div>
+    <div id="bz-wdl" class="hide"></div>
+    <div id="bz-links" class="hide"></div>
   </div>
 </div>
 
@@ -1415,13 +1417,44 @@ def webhook():
   var ST_DEP = { completed: 'Paid', pending: 'Waiting', expired: 'Expired' };
   var WD_WORD = { completed: 'Paid', pending: 'Sending', review: 'Being checked', failed: 'Failed - money returned' };
   function cents(x) { return Math.round(Number(x) * 100); }
-  function rowEl(t, sub, a, fn) {
+  function rowEl(t, sub, a, fn, tag, acls) {
     var r = document.createElement('div'); r.className = 'gr';
     var l = document.createElement('div'), x = document.createElement('div'), s = document.createElement('small');
-    x.className = 't'; x.textContent = t; s.textContent = sub; l.appendChild(x); l.appendChild(s);
-    var y = document.createElement('div'); y.className = 'a'; y.textContent = a;
+    x.className = 't'; x.textContent = t;
+    if (tag) { var c = document.createElement('span'); c.className = 'st ' + tag[0]; c.textContent = tag[1]; s.appendChild(c); }
+    s.appendChild(document.createTextNode(sub)); l.appendChild(x); l.appendChild(s);
+    var y = document.createElement('div'); y.className = 'a' + (acls ? ' ' + acls : ''); y.textContent = a;
     r.appendChild(l); r.appendChild(y); r.onclick = fn; return r;
   }
+  function emptyNote(box, text) { var p = document.createElement('p'); p.className = 'bz-note center'; p.style.margin = '22px 0'; p.textContent = text; box.appendChild(p); }
+  function dayKey(ts) { var d = new Date(ts); return isNaN(d) ? '' : d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
+  function dayName(ts) {
+    var d = new Date(ts), n = new Date(), y = new Date(); y.setDate(n.getDate() - 1);
+    if (dayKey(d) === dayKey(n)) return 'Today';
+    if (dayKey(d) === dayKey(y)) return 'Yesterday';
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function hm(ts) { var d = new Date(ts); return isNaN(d) ? '' : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
+  function fillGrouped(box, items, emptyText, tsOf, mk) {
+    box.textContent = '';
+    if (!items.length) { emptyNote(box, emptyText); return; }
+    var last = '';
+    items.forEach(function (it) {
+      var ts = tsOf(it), k = dayKey(ts);
+      if (k !== last) { last = k; var h = document.createElement('div'); h.className = 'dh'; h.textContent = dayName(ts); box.appendChild(h); }
+      box.appendChild(mk(it));
+    });
+  }
+  var bzTab = 'dep';
+  function bzTabSet(t) {
+    bzTab = t;
+    [['dep', 'bz-t-dep', 'bz-dep'], ['wd', 'bz-t-wd', 'bz-wdl'], ['lk', 'bz-t-lk', 'bz-links']].forEach(function (x) {
+      $(x[1]).classList.toggle('on', x[0] === t); $(x[2]).classList.toggle('hide', x[0] !== t);
+    });
+  }
+  $('bz-t-dep').onclick = function () { bzTabSet('dep'); };
+  $('bz-t-wd').onclick = function () { bzTabSet('wd'); };
+  $('bz-t-lk').onclick = function () { bzTabSet('lk'); };
   function showRcpt(amountText, st, cls, rows) {
     $('rc-amt').textContent = amountText;
     var b = $('rc-badge'); b.textContent = st; b.className = 'badge ' + cls;
@@ -1497,26 +1530,25 @@ def webhook():
   function loadLinks() {
     api('/api/agent/business/links', { auth: true }).then(function (r) {
       var list = r.data || [], box = $('bz-links'); box.textContent = '';
-      $('bz-lk-box').classList.toggle('hide', !list.length);
+      if (!list.length) emptyNote(box, 'No payment links yet. Tap Get paid to make one.');
       list.forEach(function (l) {
-        box.appendChild(rowEl(l.title || 'Payment', (l.amountMinor == null ? 'Customer chooses' : money(l.amountMinor)) + ' - ' + l.paidCount + ' paid', money(l.receivedMinor), function () { gpShow(l); }));
+        box.appendChild(rowEl(l.title || 'Payment', (l.amountMinor == null ? 'Customer chooses the amount' : money(l.amountMinor)) + ' \u00b7 ' + l.paidCount + ' paid', money(l.receivedMinor), function () { gpShow(l); }, null, l.receivedMinor > 0 ? 'pos' : 'mut'));
       });
     }).catch(handled);
   }
   function loadDeposits() {
     loadLinks();
     api('/api/agent/business/deposits', { auth: true }).then(function (r) {
-      var list = r.data || [];
-      $('bz-depnote').classList.toggle('hide', list.length > 0);
-      var box = $('bz-dep'); box.textContent = '';
-      list.forEach(function (d) {
-        box.appendChild(rowEl(d.customerName || d.description || d.reference, (ST_DEP[d.status] || d.status) + ' - ' + d.reference + ' - ' + when(d.completedAt || d.createdAt), money(cents(d.net)), function () { openDepRcpt(d.id); }));
+      var box = $('bz-dep');
+      fillGrouped(box, r.data || [], 'Deposits from your customers will appear here.', function (d) { return d.completedAt || d.createdAt; }, function (d) {
+        var paid = d.status === 'completed', tag = paid ? ['ok', 'Paid'] : (d.status === 'pending' ? ['wt', 'Waiting'] : ['mu', 'Expired']);
+        return rowEl(d.customerName || d.description || d.reference, d.reference + ' \u00b7 ' + hm(d.completedAt || d.createdAt), (paid ? '+ ' : '') + money(cents(d.net)), function () { openDepRcpt(d.id); }, tag, paid ? 'pos' : 'mut');
       });
     }).catch(handled);
     api('/api/agent/business/withdrawals', { auth: true }).then(function (r) {
-      var wbox = $('bz-wdl'); wbox.textContent = '';
-      (r.data || []).forEach(function (w) {
-        wbox.appendChild(rowEl(w.reference + ' - ' + w.destination, (WD_WORD[w.status] || w.status) + ' - ' + when(w.createdAt), money(cents(w.amount)), function () { openWdRcpt(w); }));
+      fillGrouped($('bz-wdl'), r.data || [], 'Your withdrawals will appear here.', function (w) { return w.createdAt; }, function (w) {
+        var tag = w.status === 'completed' ? ['ok', 'Paid'] : (w.status === 'failed' ? ['bad', 'Failed - returned'] : (w.status === 'review' ? ['wt', 'Being checked'] : ['wt', 'Sending']));
+        return rowEl((w.method === 'bank' ? 'Bank' : 'Mobile money') + ' \u00b7 ' + (w.destination || ''), w.reference + ' \u00b7 ' + hm(w.createdAt), (w.status === 'failed' ? '' : '- ') + money(cents(w.amount)), function () { openWdRcpt(w); }, tag, w.status === 'failed' ? 'mut' : '');
       });
     }).catch(handled);
   }
