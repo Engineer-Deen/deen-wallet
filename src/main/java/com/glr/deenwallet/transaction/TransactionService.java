@@ -236,7 +236,7 @@ public class TransactionService {
         final PaymentCodeResult paymentCode;
         try {
             paymentCode = monimeClient.createPaymentCode(CreatePaymentCodeRequest.oneTime(
-                    "DeenWallet Transfer conversion",
+                    "Money transfer",
                     collectAmount,
                     null,
                     transactionId.toString()), "paycode-" + transactionId);
@@ -356,7 +356,7 @@ public class TransactionService {
         try {
             // No paying number and no provider is set, so the code can be dialled from any Orange Money or Africell Money number.
             paymentCode = monimeClient.createPaymentCode(CreatePaymentCodeRequest.oneTime(
-                    "DeenWallet Transfer bank transfer",
+                    "Bank transfer",
                     collectAmount,
                     null,
                     transactionId.toString()), "paycode-" + transactionId);
@@ -465,7 +465,7 @@ public class TransactionService {
         try {
             // WAEC pin money is collected into its own Monime account (when one is configured).
             paymentCode = monimeClient.createPaymentCode(CreatePaymentCodeRequest.oneTime(
-                    "DeenWallet Transfer WAEC result pin",
+                    "WAEC result pin",
                     collectAmount,
                     null,
                     transactionId.toString()).withFinancialAccount(monimeProperties.waecFinancialAccountId()),
@@ -667,7 +667,7 @@ public class TransactionService {
         final PaymentCodeResult paymentCode;
         try {
             paymentCode = monimeClient.createPaymentCode(CreatePaymentCodeRequest.oneTime(
-                    "DeenWallet Transfer payment link",
+                    "Payment link",
                     collectAmount,
                     null,   // p.payerPhone() is only this guest's key, never a number to restrict the code to
                     transactionId.toString()).withFinancialAccount(toWallet ? userWallet.walletAccountId() : null),   // a balance link settles into the wallet account
@@ -1022,7 +1022,7 @@ public class TransactionService {
         final com.glr.deenwallet.monime.CheckoutSessionResult session;
         try {
             session = monimeClient.createCheckoutSession(withdrawalCheckout(card,
-                    card ? "DeenWallet Transfer - Withdraw from Card" : "DeenWallet Transfer - Withdraw from Bank", returnBase + "?paid=" + transactionId, returnBase + "?cancel=1",
+                    card ? "Withdraw from Card" : "Withdraw from Bank", returnBase + "?paid=" + transactionId, returnBase + "?cancel=1",
                     transactionId.toString(), minorUnits, fee.totalChargedValue() - minorUnits), "checkout-" + transactionId);
         } catch (org.springframework.web.client.RestClientResponseException | org.springframework.web.client.ResourceAccessException e) {
             log.warn("Bank checkout could not be created for {}: {}", transactionCode, e.getMessage());

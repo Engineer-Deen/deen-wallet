@@ -201,6 +201,16 @@ public class BusinessDepositService {
         return out;
     }
 
+    /** One page of live deposits for the app, newest first. Returns up to limit + 1 rows so the caller can tell whether there are more. */
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> page(UUID userId, int limit, int offset) {
+        int n = Math.max(1, Math.min(100, limit)), o = Math.max(0, offset);
+        List<Object[]> rows = em.createNativeQuery(VIEW_SQL + "WHERE d.user_id = :u AND d.test = false ORDER BY d.created_at DESC LIMIT " + (n + 1) + " OFFSET " + o).setParameter("u", userId).getResultList();
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Object[] r : rows) out.add(view(r));
+        return out;
+    }
+
     /** The business wallet: balance and the amount collected today. */
     public Map<String, Object> balance(UUID userId, boolean live) {
         if (!live) {

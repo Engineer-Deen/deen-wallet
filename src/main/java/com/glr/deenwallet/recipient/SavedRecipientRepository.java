@@ -34,11 +34,4 @@ public interface SavedRecipientRepository extends JpaRepository<SavedRecipient, 
 
     boolean existsByUserIdAndBankProviderIdAndBankAccountNumberAndPurpose(
             UUID userId, String bankProviderId, String bankAccountNumber, String purpose);
-
-    /**
-     * True if any transaction refers to this recipient.
-     * Used to block deleting a recipient that has transaction history.
-     */
-    @Query("SELECT COUNT(t) > 0 FROM Transaction t WHERE t.recipientId = :recipientId")
-    boolean hasTransactions(@Param("recipientId") UUID recipientId);
 }

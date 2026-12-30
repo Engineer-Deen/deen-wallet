@@ -17,6 +17,8 @@ import java.util.UUID;
 public class SavedRecipientService {
 
     private final SavedRecipientRepository savedRecipientRepository;
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
 
     /** Recipients of one service. No purpose means Send Money (and saved bank accounts). */
     public List<SavedRecipient> listForUser(UUID userId, String purpose) {
@@ -132,8 +134,7 @@ public class SavedRecipientService {
     }
 
     /**
-     * Deletes a recipient. A recipient that already has transactions cannot be deleted,
-     * so that transaction history keeps pointing to a real record.
+     * Deletes a recipient, also when it was used in transactions (they are kept, without the link).
      */
     @Transactional
     public void delete(UUID userId, UUID recipientId) {
@@ -144,15 +145,8 @@ public class SavedRecipientService {
             throw new IllegalArgumentException("You do not have access to this recipient");
         }
 
-        boolean hasTransactions = savedRecipientRepository.hasTransactions(recipientId);
-
-        if (hasTransactions) {
-            throw new IllegalStateException(
-                    "Cannot delete this recipient because it has transaction history. " +
-                            "You can hide it from the list instead, or contact support for assistance."
-            );
-        }
-
+        // The person decides what is saved. Past transactions stay in the history exactly as they were; they just stop pointing at the saved entry.
+        em.createNativeQuery("UPDATE transactions SET recipient_id = NULL WHERE recipient_id = :r").setParameter("r", recipientId).executeUpdate();
         savedRecipientRepository.delete(recipient);
     }
 }

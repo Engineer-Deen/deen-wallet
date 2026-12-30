@@ -259,7 +259,7 @@ public class UserWalletService {
         final CheckoutSessionResult session;
         try {
             session = monime.createCheckoutSession(CreateCheckoutSessionRequest.walletTopup(
-                    "CARD".equals(m), "DeenWallet Transfer - Add money", returnBase + "?topup=1", returnBase + "?cancel=1",
+                    "CARD".equals(m), "Add money", returnBase + "?topup=1", returnBase + "?cancel=1",
                     reference, minor, fee, walletAccount()), "wtopup-" + id);
         } catch (org.springframework.web.client.RestClientResponseException | org.springframework.web.client.ResourceAccessException e) {
             throw providerError(e, id, reference);
@@ -282,7 +282,7 @@ public class UserWalletService {
         final PaymentCodeResult code;
         try {
             code = monime.createPaymentCode(CreatePaymentCodeRequest.oneTime(
-                    "DeenWallet Transfer - Add money", new Money("SLE", minor + fee), null, reference)
+                    "Add money", new Money("SLE", minor + fee), null, reference)
                     .withFinancialAccount(walletAccount()), "wtopup-" + id);
         } catch (org.springframework.web.client.RestClientResponseException | org.springframework.web.client.ResourceAccessException e) {
             throw providerError(e, id, reference);

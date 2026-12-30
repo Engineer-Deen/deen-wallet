@@ -284,8 +284,16 @@ public class BusinessWithdrawalService {
 
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> recent(UUID userId) {
+        List<Map<String, Object>> r = page(userId, 20, 0);
+        return r.size() > 20 ? r.subList(0, 20) : r;
+    }
+
+    /** One page, newest first. Returns up to limit + 1 rows so the caller can tell whether there are more. */
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> page(UUID userId, int limit, int offset) {
+        int n = Math.max(1, Math.min(100, limit)), o = Math.max(0, offset);
         List<Object[]> rows = em.createNativeQuery("SELECT id, amount_minor, fee_minor, method, destination, holder_name, status, failure_reason, CAST(EXTRACT(EPOCH FROM created_at) * 1000 AS bigint) "
-                + "FROM business_withdrawals WHERE user_id = :u ORDER BY created_at DESC LIMIT 20").setParameter("u", userId).getResultList();
+                + "FROM business_withdrawals WHERE user_id = :u ORDER BY created_at DESC LIMIT " + (n + 1) + " OFFSET " + o).setParameter("u", userId).getResultList();
         List<Map<String, Object>> out = new ArrayList<>();
         for (Object[] r : rows) {
             Map<String, Object> m = new LinkedHashMap<>();

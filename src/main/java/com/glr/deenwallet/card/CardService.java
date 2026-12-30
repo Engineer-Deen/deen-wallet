@@ -157,7 +157,7 @@ public class CardService {
                 id, userId, purpose, order, usdMinor, sleMinor, cardId, note);
 
         String amount = usd.setScale(2, RoundingMode.HALF_UP).toPlainString();
-        String desc = "DeenWallet Transfer - " + ("LINK".equals(purpose) ? "Link card" : "PAY".equals(purpose) ? "Payment" : "Add money");
+        String desc = ("LINK".equals(purpose) ? "Link card" : "PAY".equals(purpose) ? "Payment" : "Add money");
         String base = returnBase == null ? "" : returnBase;
         Map<String, Object> orderNode = new LinkedHashMap<>();
         orderNode.put("number", order);

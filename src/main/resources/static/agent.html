@@ -524,6 +524,12 @@ input,select{border-radius:16px;padding:14px 16px}
   </div>
 </div>
 
+<div class="card hide" id="v-bzall">
+  <div class="panel-head"><button type="button" id="ba-back" aria-label="Back">&#8592;</button><h2 id="ba-title">All deposits</h2></div>
+  <div id="ba-list"></div>
+  <button class="btn ghost hide" id="ba-more" type="button">Load more</button>
+</div>
+
 <div class="card hide" id="v-rcpt">
   <div class="panel-head"><button type="button" id="rc-back" aria-label="Back">&#8592;</button><h2>Receipt</h2></div>
   <div class="center" id="rc-amt" style="font-size:30px;font-weight:800;margin:10px 0 6px"></div>
@@ -871,7 +877,7 @@ def webhook():
   var photos = { front: '', back: '', selfie: '' }, pickFor = null, regEmail = '';
 
   function $(id) { return document.getElementById(id); }
-  var VIEWS = ['v-boot', 'v-login', 'v-reg', 'v-code', 'v-status', 'v-wallet', 'v-profile', 'v-biz', 'v-support', 'v-dev', 'v-docs', 'v-notif', 'v-gp', 'v-rcpt'];
+  var VIEWS = ['v-boot', 'v-login', 'v-reg', 'v-code', 'v-status', 'v-wallet', 'v-profile', 'v-biz', 'v-support', 'v-dev', 'v-docs', 'v-notif', 'v-gp', 'v-rcpt', 'v-bzall'];
   function show(id) {
     if (id === 'v-login') { loginStep(1); bz = null; }
     VIEWS.forEach(function (v) { $(v).classList.toggle('hide', v !== id); });
@@ -1445,6 +1451,35 @@ def webhook():
       box.appendChild(mk(it));
     });
   }
+  function depTs(d) { return d.completedAt || d.createdAt; }
+  function wdTs(w) { return w.createdAt; }
+  function depRow(d) {
+    var paid = d.status === 'completed', tag = paid ? ['ok', 'Paid'] : (d.status === 'pending' ? ['wt', 'Waiting'] : ['mu', 'Expired']);
+    return rowEl(d.customerName || d.description || d.reference, d.reference + ' \u00b7 ' + hm(depTs(d)), (paid ? '+ ' : '') + money(cents(d.net)), function () { openDepRcpt(d.id); }, tag, paid ? 'pos' : 'mut');
+  }
+  function wdRow(w) {
+    var tag = w.status === 'completed' ? ['ok', 'Paid'] : (w.status === 'failed' ? ['bad', 'Failed - returned'] : (w.status === 'review' ? ['wt', 'Being checked'] : ['wt', 'Sending']));
+    return rowEl((w.method === 'bank' ? 'Bank' : 'Mobile money') + ' \u00b7 ' + (w.destination || ''), w.reference + ' \u00b7 ' + hm(wdTs(w)), (w.status === 'failed' ? '' : '- ') + money(cents(w.amount)), function () { openWdRcpt(w); }, tag, w.status === 'failed' ? 'mut' : '');
+  }
+  function moreBtn(box, label, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost'; b.textContent = label; b.onclick = fn; box.appendChild(b); }
+  // the full history (30 at a time)
+  var bzAll = { kind: 'dep', items: [], more: false };
+  function bzAllOpen(kind) {
+    bzAll = { kind: kind, items: [], more: false };
+    $('ba-title').textContent = kind === 'dep' ? 'All deposits' : 'All withdrawals';
+    $('ba-list').textContent = ''; $('ba-more').classList.add('hide');
+    show('v-bzall'); bzAllLoad();
+  }
+  function bzAllLoad() {
+    var dep = bzAll.kind === 'dep', b = $('ba-more'); b.disabled = true;
+    api('/api/agent/business/' + (dep ? 'deposits' : 'withdrawals') + '?limit=30&offset=' + bzAll.items.length, { auth: true }).then(function (r) {
+      bzAll.items = bzAll.items.concat(r.data || []); bzAll.more = !!r.hasMore;
+      fillGrouped($('ba-list'), bzAll.items, dep ? 'No deposits yet.' : 'No withdrawals yet.', dep ? depTs : wdTs, dep ? depRow : wdRow);
+      b.classList.toggle('hide', !bzAll.more);
+    }).catch(function (e) { if (!handled(e)) emptyNote($('ba-list'), e.message || 'Could not load.'); }).then(function () { b.disabled = false; });
+  }
+  $('ba-more').onclick = bzAllLoad;
+  $('ba-back').onclick = function () { show('v-biz'); };
   var bzTab = 'dep';
   function bzTabSet(t) {
     bzTab = t;
@@ -1538,18 +1573,15 @@ def webhook():
   }
   function loadDeposits() {
     loadLinks();
-    api('/api/agent/business/deposits', { auth: true }).then(function (r) {
+    api('/api/agent/business/deposits?limit=4', { auth: true }).then(function (r) {
       var box = $('bz-dep');
-      fillGrouped(box, r.data || [], 'Deposits from your customers will appear here.', function (d) { return d.completedAt || d.createdAt; }, function (d) {
-        var paid = d.status === 'completed', tag = paid ? ['ok', 'Paid'] : (d.status === 'pending' ? ['wt', 'Waiting'] : ['mu', 'Expired']);
-        return rowEl(d.customerName || d.description || d.reference, d.reference + ' \u00b7 ' + hm(d.completedAt || d.createdAt), (paid ? '+ ' : '') + money(cents(d.net)), function () { openDepRcpt(d.id); }, tag, paid ? 'pos' : 'mut');
-      });
+      fillGrouped(box, r.data || [], 'Deposits from your customers will appear here.', depTs, depRow);
+      if (r.hasMore) moreBtn(box, 'View all deposits', function () { bzAllOpen('dep'); });
     }).catch(handled);
-    api('/api/agent/business/withdrawals', { auth: true }).then(function (r) {
-      fillGrouped($('bz-wdl'), r.data || [], 'Your withdrawals will appear here.', function (w) { return w.createdAt; }, function (w) {
-        var tag = w.status === 'completed' ? ['ok', 'Paid'] : (w.status === 'failed' ? ['bad', 'Failed - returned'] : (w.status === 'review' ? ['wt', 'Being checked'] : ['wt', 'Sending']));
-        return rowEl((w.method === 'bank' ? 'Bank' : 'Mobile money') + ' \u00b7 ' + (w.destination || ''), w.reference + ' \u00b7 ' + hm(w.createdAt), (w.status === 'failed' ? '' : '- ') + money(cents(w.amount)), function () { openWdRcpt(w); }, tag, w.status === 'failed' ? 'mut' : '');
-      });
+    api('/api/agent/business/withdrawals?limit=4', { auth: true }).then(function (r) {
+      var wbox = $('bz-wdl');
+      fillGrouped(wbox, r.data || [], 'Your withdrawals will appear here.', wdTs, wdRow);
+      if (r.hasMore) moreBtn(wbox, 'View all withdrawals', function () { bzAllOpen('wd'); });
     }).catch(handled);
   }
   function loadKeys() {

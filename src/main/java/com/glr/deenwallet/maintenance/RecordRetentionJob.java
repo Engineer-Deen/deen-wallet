@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Nightly wipe of customer activity records older than app.data-retention.days (default 30):
+ * Nightly wipe of customer activity records older than app.data-retention.days (default 90):
  *
  *   - transactions (finished ones only) and their recovery-action rows
  *   - transactions_archive
@@ -28,7 +28,7 @@ import java.util.UUID;
  * REFUND_PENDING, NEEDS_REVIEW) - those hold customer money and stay until they are resolved.
  *
  * Settings (application.yml / environment):
- *   app.data-retention.days     DATA_RETENTION_DAYS     default 30
+ *   app.data-retention.days     DATA_RETENTION_DAYS     default 90
  *   app.data-retention.enabled  DATA_RETENTION_ENABLED  default true
  */
 @Component
@@ -47,7 +47,7 @@ public class RecordRetentionJob {
 
     private final TransactionTemplate tx;
 
-    @Value("${app.data-retention.days:30}")
+    @Value("${app.data-retention.days:90}")
     private int days;
 
     @Value("${app.data-retention.enabled:true}")

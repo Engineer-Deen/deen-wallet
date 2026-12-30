@@ -11,9 +11,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -162,18 +164,24 @@ public class BusinessController {
         return ResponseEntity.ok(businessWithdrawals.withdraw(me(), r.method(), r.providerId(), r.destination(), r.amount(), r.pin()));
     }
 
-    @GetMapping("/withdrawals")
-    public ResponseEntity<Map<String, Object>> withdrawals() {
+    private static Map<String, Object> pageOf(List<Map<String, Object>> rows, int limit) {
+        int n = Math.max(1, Math.min(100, limit));
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("data", businessWithdrawals.recent(me().getId()));
-        return ResponseEntity.ok(m);
+        m.put("data", rows.size() > n ? rows.subList(0, n) : rows);
+        m.put("hasMore", rows.size() > n);
+        return m;
+    }
+
+    @GetMapping("/withdrawals")
+    public ResponseEntity<Map<String, Object>> withdrawals(@RequestParam(name = "limit", defaultValue = "20") int limit,
+                                                           @RequestParam(name = "offset", defaultValue = "0") int offset) {
+        return ResponseEntity.ok(pageOf(businessWithdrawals.page(me().getId(), limit, offset), limit));
     }
 
     @GetMapping("/deposits")
-    public ResponseEntity<Map<String, Object>> deposits() {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("data", deposits.recent(me().getId(), null, 30, true));
-        return ResponseEntity.ok(m);
+    public ResponseEntity<Map<String, Object>> deposits(@RequestParam(name = "limit", defaultValue = "30") int limit,
+                                                        @RequestParam(name = "offset", defaultValue = "0") int offset) {
+        return ResponseEntity.ok(pageOf(deposits.page(me().getId(), limit, offset), limit));
     }
 
     @GetMapping("/deposits/{id}")
