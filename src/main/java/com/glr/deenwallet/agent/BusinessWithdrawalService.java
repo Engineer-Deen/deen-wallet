@@ -119,7 +119,7 @@ public class BusinessWithdrawalService {
                     .setParameter("p", provider).setParameter("d", dest).setParameter("h", holder).setParameter("rs", c.fromReserve()).executeUpdate();
         });
         log.info("Business withdrawal {} of {} started by {}", id, money(minor), agent.getEmail());
-        notifyOwner(id, "Withdrawal started", "Your business wallet withdrawal was received and is being sent.");
+        notifyOwner(id, "Withdrawal started", "Your business wallet withdrawal was received and is being sent.", false);
         submit(id);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
@@ -207,7 +207,7 @@ public class BusinessWithdrawalService {
         if ("completed".equalsIgnoreCase(s)) {
             Integer changed = tx.execute(st -> em.createNativeQuery("UPDATE business_withdrawals SET status = 'COMPLETED', completed_at = now(), updated_at = now(), failure_reason = NULL "
                     + "WHERE id = :i AND status IN ('PENDING', 'REVIEW')").setParameter("i", id).executeUpdate());
-            if (changed != null && changed > 0) notifyOwner(id, "Withdrawal completed", "Your business wallet withdrawal was paid.");
+            if (changed != null && changed > 0) notifyOwner(id, "Withdrawal completed", "Your business wallet withdrawal was paid.", true);
         } else if ("failed".equalsIgnoreCase(s) || "rejected".equalsIgnoreCase(s) || "canceled".equalsIgnoreCase(s)) {
             String reason = p.failureDetail() != null && p.failureDetail().message() != null ? p.failureDetail().message() : "The payment provider could not complete this withdrawal.";
             failAndReverse(id, reason.length() > 450 ? reason.substring(0, 450) : reason);
@@ -231,18 +231,21 @@ public class BusinessWithdrawalService {
             entry(userId, "WITHDRAWAL_REVERSAL", back, 0, id, "Withdrawal " + ref(id) + " failed - money returned");
             changed.set(true);
         });
-        if (changed.get()) notifyOwner(id, "Withdrawal failed", "Your business wallet withdrawal could not be completed. The money was returned to your business wallet.");
+        if (changed.get()) notifyOwner(id, "Withdrawal failed", "Your business wallet withdrawal could not be completed. The money was returned to your business wallet.", true);
     }
 
     @SuppressWarnings("unchecked")
-    private void notifyOwner(UUID id, String title, String intro) {
+    private void notifyOwner(UUID id, String title, String intro, boolean email) {
         try {
             List<Object[]> rows = em.createNativeQuery("SELECT user_id, amount_minor, fee_minor, method, destination, holder_name FROM business_withdrawals WHERE id = :i").setParameter("i", id).getResultList();
             if (rows.isEmpty()) return;
             Object[] r = rows.get(0);
-            walletService.notifyAgent(UUID.fromString(String.valueOf(r[0])), title, intro, new String[][]{
+            String[][] lines = new String[][]{
                     {"Reference", ref(id)}, {"Amount", money(((Number) r[1]).longValue())}, {"Fee", ((Number) r[2]).longValue() == 0 ? "Free" : money(((Number) r[2]).longValue())},
-                    {"To", ("bank".equals(String.valueOf(r[3])) ? "Bank " : "Mobile money ") + r[4] + (r[5] == null ? "" : " (" + r[5] + ")")}});
+                    {"To", ("bank".equals(String.valueOf(r[3])) ? "Bank " : "Mobile money ") + r[4] + (r[5] == null ? "" : " (" + r[5] + ")")}};
+            UUID owner = UUID.fromString(String.valueOf(r[0]));
+            if (email) walletService.notifyAgent(owner, title, intro, lines);
+            else walletService.notifyAgentInApp(owner, title, intro, lines);
         } catch (RuntimeException e) {
             log.warn("Could not queue the withdrawal email for {}: {}", id, e.toString());
         }

@@ -145,6 +145,7 @@ public class SecurityConfig {
                                 "/dw-agent.py",
                                 "/.well-known/assetlinks.json",
                                 "/api/monitor/agent/report",
+                                "/mcp",    // public documentation MCP server (read-only)
                                 "/v1/**"   // the Partner API: checked by ApiKeyFilter
                         ).permitAll()
 

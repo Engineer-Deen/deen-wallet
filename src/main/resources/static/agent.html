@@ -793,6 +793,16 @@ def webhook():
         <div class="row"><span>API address</span><span style="user-select:all">https://api.deenwallapp.com/v1</span></div>
         <button class="btn ghost" id="dv-acopy" type="button">Copy Account ID</button>
       </div>
+    <div class="bz-box" id="dv-mcp">
+      <div class="row"><span>Use with AI (MCP)</span></div>
+      <p class="bz-note" style="margin:6px 0 8px">Let your AI coding tool read the DeenWallet API documentation while it helps you build. Add this address as an MCP server (it needs no key and cannot move money).</p>
+      <div class="row"><span>MCP address</span><span style="user-select:all">https://api.deenwallapp.com/mcp</span></div>
+      <button class="btn ghost" id="dv-mcopy" type="button">Copy MCP address</button>
+      <p class="bz-note" style="margin:10px 0 4px">Claude Code:</p>
+      <pre style="user-select:all">claude mcp add --transport http deenwallet https://api.deenwallapp.com/mcp</pre>
+      <p class="bz-note" style="margin:10px 0 4px">Cursor, VS Code and others (mcp.json):</p>
+      <pre style="user-select:all">{"mcpServers": {"deenwallet": {"url": "https://api.deenwallapp.com/mcp"}}}</pre>
+    </div>
       <div class="seg"><button type="button" class="on" id="dv-tk">API keys</button><button type="button" id="dv-th">Webhook</button><button type="button" id="dv-ti">Allowed IPs</button><button type="button" id="dv-td">Docs</button></div>
     </div>
     <div id="dv-keys" class="hide">
@@ -1259,6 +1269,10 @@ def webhook():
   $('dv-acopy').onclick = function () {
     var b = this, t = $('dv-acct').textContent, done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy Account ID'; }, 1500); };
     try { navigator.clipboard.writeText(t).then(done, function () { }); } catch (e) { }
+  };
+  $('dv-mcopy').onclick = function () {
+    var b = this, done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy MCP address'; }, 1500); };
+    try { navigator.clipboard.writeText('https://api.deenwallapp.com/mcp').then(done, function () { }); } catch (e) { }
   };
   function loadIps() {
     api('/api/agent/business/ip-blocks', { auth: true }).then(function (r) {

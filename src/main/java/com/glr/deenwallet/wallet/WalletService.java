@@ -1236,6 +1236,11 @@ public class WalletService {
         agentNotice(agentId, title, intro, rows);
     }
 
+    /** Only the in-app notice (no email), for events the owner only needs to see in the app. */
+    public void notifyAgentInApp(UUID agentId, String title, String intro, String[][] rows) {
+        inAppNotice(agentId, title, intro, rows);
+    }
+
     /** Email alert to an agent about one of their transactions. Never breaks the transaction. */
     void agentNotice(UUID agentId, String title, String intro, String[][] rows) {
         try {
@@ -2023,10 +2028,10 @@ public class WalletService {
             if (owner == null) return;
             String dest = ("momo".equals(r[3]) ? MOMO_PROVIDERS.getOrDefault((String) r[4], "Mobile money") : "Bank")
                     + " " + r[5] + (r[6] == null ? "" : " (" + r[6] + ")");
-            if ("AGENT".equals(owner.getRole())) {
-                inAppNotice(owner.getId(), "Withdrawal " + stage, "Your withdrawal of " + money(((Number) r[1]).longValue()) + " to " + dest + (r[7] != null && "failed".equals(stage) ? ". " + r[7] : "."),
-                        new String[][] {{"Reference", refOf(id)}});
-            }
+            String ttl = "completed".equals(stage) ? "Withdrawal completed" : ("failed".equals(stage) ? "Withdrawal failed" : "Withdrawal requested");
+            inAppNotice(owner.getId(), ttl, "Your withdrawal of " + money(((Number) r[1]).longValue()) + " to " + dest + (r[7] != null && "failed".equals(stage) ? ". " + r[7] : "."),
+                    new String[][] {{"Reference", refOf(id)}});
+            if ("started".equals(stage)) return;   // the request is an in-app notice only; the email comes when it is completed or fails
             emails.sendWalletWithdrawalEmail(owner, stage, money(((Number) r[1]).longValue()),
                     ((Number) r[2]).longValue() == 0 ? "Free" : money(((Number) r[2]).longValue()), dest, (String) r[7], refOf(id));
         } catch (RuntimeException e) {

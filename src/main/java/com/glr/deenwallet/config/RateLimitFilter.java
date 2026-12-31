@@ -57,6 +57,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("agentcilook", "GET", "/api/agent/cashin/lookup", 30, 60, true),
             new Rule("agentciquote", "GET", "/api/agent/cashin/quote", 60, 60, true),
             new Rule("agentcipay", "POST", "/api/agent/cashin", 20, 60, true),
+            new Rule("mcp", "POST", "/mcp", 120, 60, false),
             new Rule("agentreg", "POST", "/api/agent/auth/register", 5, 3600, false),
             new Rule("agentlogin", "POST", "/api/agent/auth/login", 10, 300, false),
             new Rule("agentemailcode", "POST", "/api/agent/auth/email-code", 5, 900, false),

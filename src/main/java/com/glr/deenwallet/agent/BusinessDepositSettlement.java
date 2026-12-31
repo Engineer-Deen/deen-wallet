@@ -2,6 +2,11 @@ package com.glr.deenwallet.agent;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import com.glr.deenwallet.user.User;
+import com.glr.deenwallet.user.UserRepository;
+import com.glr.deenwallet.wallet.WalletMailer;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
@@ -21,9 +26,42 @@ public class BusinessDepositSettlement {
     private EntityManager em;
 
     private final BusinessWebhookService webhooks;
+    private final UserRepository users;
+    private final WalletMailer mailer;
 
-    public BusinessDepositSettlement(BusinessWebhookService webhooks) {
+    public BusinessDepositSettlement(BusinessWebhookService webhooks, UserRepository users, WalletMailer mailer) {
         this.webhooks = webhooks;
+        this.users = users;
+        this.mailer = mailer;
+    }
+
+    /** The "Payment received" email to the business owner, sent only after the payment is safely saved. Never breaks the payment. */
+    private void emailOwner(UUID userId, String who, String reference, UUID depositId, long amount, long fee, long net) {
+        Runnable send = () -> {
+            try {
+                User owner = users.findById(userId).orElse(null);
+                if (owner == null || owner.getEmail() == null) return;
+                mailer.sendAgentNoticeEmail(owner, "Payment received", who + " paid you. The money has been added to your business wallet.", new String[][]{
+                        {"Customer", who}, {"Reference", reference}, {"Amount", sle(amount)},
+                        {"Fee", fee == 0 ? "Free" : sle(fee)}, {"Added to your wallet", sle(net)}, {"Payment ID", String.valueOf(depositId)}});
+            } catch (RuntimeException ignored) {
+                // an email problem must never undo a payment
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    send.run();
+                }
+            });
+        } else {
+            send.run();
+        }
+    }
+
+    private static String sle(long minor) {
+        return "SLE " + String.format(java.util.Locale.US, "%,.2f", minor / 100.0);
     }
 
     /**
@@ -62,6 +100,7 @@ public class BusinessDepositSettlement {
         em.createNativeQuery("INSERT INTO notifications (id, user_id, type, title, message, is_read, created_at) VALUES (:id, :u, 'AGENT', 'Business deposit received', :m, false, now())")
                 .setParameter("id", UUID.randomUUID()).setParameter("u", userId)
                 .setParameter("m", who + " paid you. " + money + " was added to your business wallet.\nReference: " + info.get(0)[0]).executeUpdate();
+        emailOwner(userId, who, String.valueOf(info.get(0)[0]), depositId, amount, fee, net);
         webhooks.queueDepositCompleted(userId, depositId, true, String.valueOf(info.get(0)[0]), (String) info.get(0)[1], (String) info.get(0)[2], amount, fee, net);
         return true;
     }

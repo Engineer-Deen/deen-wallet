@@ -173,31 +173,7 @@ public class EmailService {
         return null;
     }
 
-    @Async("emailTaskExecutor")
-    public void sendTransactionFailedEmail(
-            String toEmail,
-            Transaction transaction
-    ) {
-        String transactionCode = transaction.getTransactionCode() != null
-                ? transaction.getTransactionCode()
-                : transaction.getId().toString();
 
-        send(
-                toEmail,
-                "Transfer Status Update " + transactionCode,
-                EmailTemplates.transactionFailedEmail(
-                        transactionCode,
-                        toDisplayAmount(transaction.getAmountValue()),
-                        transaction.getDestinationPhone(),
-                        transaction.getFailureReason(),
-                        transaction.getServiceType() == com.glr.deenwallet.transaction.TransactionServiceType.BANK_TRANSFER,
-                        transaction.getDestinationBankName(),
-                        transaction.getDestinationBankAccountNumber(),
-                        transaction.getDestinationBankHolderName(),
-                        paidWithLabel(transaction)
-                )
-        );
-    }
 
     /**
      * Emails the pins of a WAEC purchase. Unlike the other receipts this reports success, so the

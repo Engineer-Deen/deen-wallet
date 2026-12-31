@@ -1524,8 +1524,7 @@ public class TransactionService {
                     reason, t.getId(), t.getTransactionCode());
             pushNotificationService.sendToUser(t.getUserId(), "Transfer canceled", reason,
                     Map.of("type", "TRANSACTION_CANCELED", "transactionId", t.getId().toString()));
-            userRepository.findById(t.getUserId())
-                    .ifPresent(u -> emailService.sendTransactionFailedEmail(u.getEmail(), t));
+
             log.info("Canceled unpaid transaction {}", t.getTransactionCode());
         });
     }
@@ -2122,9 +2121,6 @@ public class TransactionService {
                         "transactionId", transaction.getId().toString()
                 )
         );
-
-        userRepository.findById(transaction.getUserId())
-                .ifPresent(user -> emailService.sendTransactionFailedEmail(user.getEmail(), transaction));
     }
 
     @Transactional
