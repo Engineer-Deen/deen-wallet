@@ -83,6 +83,18 @@ public class BusinessService {
         m.put("businessName", rows.isEmpty() ? null : rows.get(0)[1]);
         m.put("rejectReason", rows.isEmpty() ? null : rows.get(0)[2]);
         m.put("balanceMinor", rows.isEmpty() || !"APPROVED".equals(status) ? 0L : ((Number) rows.get(0)[3]).longValue());
+        if ("APPROVED".equals(status)) {
+            // The same count the deposit check uses: money received today plus payment pages still open. Test mode never counts.
+            long limit = ((Number) rows.get(0)[5]).longValue();
+            long used = ((Number) em.createNativeQuery("SELECT COALESCE(SUM(amount_minor), 0) FROM business_deposits WHERE user_id = :u AND NOT test "
+                    + "AND created_at >= date_trunc('day', now()) AND (status = 'COMPLETED' OR (status = 'PENDING' AND expires_at > now()))")
+                    .setParameter("u", userId).getSingleResult()).longValue();
+            Map<String, Object> lim = new LinkedHashMap<>();
+            lim.put("receiveDailyMinor", limit);
+            lim.put("receivedTodayMinor", used);
+            lim.put("receiveLeftMinor", Math.max(0L, limit - used));
+            m.put("limits", lim);
+        }
         if ("NONE".equals(status) || "REJECTED".equals(status)) {
             m.put("agreementVersion", AGREEMENT_VERSION);
             m.put("agreementText", AGREEMENT_TEXT);

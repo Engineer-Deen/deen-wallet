@@ -217,6 +217,9 @@ input,select{border-radius:16px;padding:14px 16px}
     <button type="button" id="dr-notif"><i class="dg-ic ic-b"><svg viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2.2V10a4.5 4.5 0 0 0-9 0v4.8z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></i><span>Notifications</span><svg class="dg-ar" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
     <button type="button" id="dr-dev"><i class="dg-ic ic-g"><svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m14 4-4 16"/></svg></i><span>Developer</span><svg class="dg-ar" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
   </div>
+  <div class="dg" style="margin-top:0">
+    <button type="button" id="dr-lim"><i class="dg-ic ic-b"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2.2 2.2L15 10"/></svg></i><span>Limits</span><svg class="dg-ar" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+  </div>
   <button type="button" class="dr-danger" id="dr-out"><svg viewBox="0 0 24 24"><path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H9"/><path d="M15 8l4 4-4 4M19 12H9"/></svg>Sign out</button>
 </div></div>
 <div class="ov pm hide" id="pm"><div class="pmbox">
@@ -888,12 +891,34 @@ def webhook():
     <label for="bz-vol">How much do you expect to collect each month?</label>
     <select id="bz-vol"><option value="">Choose...</option><option value="LT_10K">Less than SLE 10,000</option><option value="10K_100K">SLE 10,000 to 100,000</option><option value="100K_1M">SLE 100,000 to 1,000,000</option><option value="GT_1M">More than SLE 1,000,000</option></select>
     <p class="bz-note">We check that you are the owner with the ID and selfie you gave when you became an agent, so you do not need to upload them again.</p>
+    <label>Business certificate or other business papers (optional)</label>
+    <p class="bz-note" style="margin-top:6px">Add your business certificate or other papers about your business. PDF or photo, up to 5 files, 2 MB each. Our team opens them when they review your application.</p>
+    <div id="bd-list"></div>
+    <input type="file" id="bd-file" accept="application/pdf,image/*" class="hide">
+    <button type="button" class="btn ghost" id="bd-add">Add a file</button>
+    <div class="msg" id="bd-msg"></div>
     <label>Partner agreement</label>
     <div class="agr" id="bz-agr"></div>
     <label class="chk"><input type="checkbox" id="bz-ok"><span>I have read and accept the partner agreement.</span></label>
     <label for="bz-sign">Type your full name to sign</label><input id="bz-sign" maxlength="120" autocomplete="name">
     <div class="msg" id="dv-msg"></div>
     <button class="btn" id="dv-go">Submit application</button>
+  </div>
+</div>
+
+<div class="card hide" id="v-limits">
+  <div class="panel-head"><button type="button" id="lm-back" aria-label="Back">&#8592;</button><h2>Limits</h2></div>
+  <div id="lm-load"><div class="spin"></div></div>
+  <div id="lm-body" class="hide">
+    <h3 style="margin:4px 0 2px">Business limit</h3>
+    <p class="sub" id="lm-sub"></p>
+    <div id="lm-rows" class="hide">
+      <div class="row"><span>You can receive each day</span><span id="lm-day"></span></div>
+      <div class="row"><span>Received today</span><span id="lm-used"></span></div>
+      <div class="row"><span>Left today</span><span id="lm-left"></span></div>
+      <div class="row"><span>Your business wallet can hold</span><span>No limit</span></div>
+      <p class="bz-note">Your daily limit starts again at midnight. Payment pages that are still open count towards it until they are paid or expire. Need a higher limit? Contact support and tell us about your business.</p>
+    </div>
   </div>
 </div>
 
@@ -924,7 +949,7 @@ def webhook():
   var photos = { front: '', back: '', selfie: '' }, pickFor = null, regEmail = '';
 
   function $(id) { return document.getElementById(id); }
-  var VIEWS = ['v-boot', 'v-login', 'v-reg', 'v-code', 'v-status', 'v-wallet', 'v-profile', 'v-biz', 'v-support', 'v-dev', 'v-docs', 'v-notif', 'v-gp', 'v-rcpt', 'v-bzall'];
+  var VIEWS = ['v-boot', 'v-login', 'v-reg', 'v-code', 'v-status', 'v-wallet', 'v-profile', 'v-biz', 'v-support', 'v-dev', 'v-limits', 'v-docs', 'v-notif', 'v-gp', 'v-rcpt', 'v-bzall'];
   function show(id) {
     if (id === 'v-login') { loginStep(1); bz = null; }
     VIEWS.forEach(function (v) { $(v).classList.toggle('hide', v !== id); });
@@ -1259,6 +1284,83 @@ def webhook():
   $('bn-sup').onclick = function () { show('v-support'); renderSupport(); loadBiz(); };
   $('bz-open').onclick = function () { openDev(); };
   $('dr-dev').onclick = function () { drawer(false); openDev(); };
+  // ---------- Limits (menu)
+  $('dr-lim').onclick = function () {
+    drawer(false); show('v-limits');
+    $('lm-load').classList.remove('hide'); $('lm-body').classList.add('hide');
+    loadBiz().then(renderLimits);
+  };
+  $('lm-back').onclick = function () { openPanel(''); show('v-wallet'); loadWallet().catch(handled); };
+  function renderLimits() {
+    var s = bz || { status: 'NONE' }, l = s.limits;
+    $('lm-load').classList.add('hide'); $('lm-body').classList.remove('hide');
+    $('lm-rows').classList.toggle('hide', !l);
+    $('lm-sub').textContent = l ? 'What your business wallet can receive and hold.'
+      : (s.status === 'PENDING' ? 'Your limit is set when your Developer application is approved.' : 'You get a business limit when your Developer account is active. Open Developer to apply.');
+    if (l) { $('lm-day').textContent = money(l.receiveDailyMinor); $('lm-used').textContent = money(l.receivedTodayMinor); $('lm-left').textContent = money(l.receiveLeftMinor); }
+  }
+  // ---------- Business papers for the Developer application
+  function fileSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function saveB64(name, type, b64) {
+    var bin = atob(b64), u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([u], { type: type })), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+  var bdItems = [];
+  function bdRender() {
+    var box = $('bd-list'); box.innerHTML = '';
+    var locked = bz && (bz.status === 'APPROVED' || bz.status === 'SUSPENDED');
+    bdItems.forEach(function (d) {
+      var r = document.createElement('div'); r.className = 'row';
+      var n = document.createElement('span'); n.textContent = d.name + ' (' + fileSize(d.sizeBytes) + ')';
+      var w = document.createElement('span');
+      var dl = document.createElement('button'); dl.type = 'button'; dl.className = 'link'; dl.textContent = 'Download';
+      dl.onclick = function () {
+        dl.disabled = true;
+        api('/api/agent/business/documents/' + d.id, { auth: true }).then(function (f) { saveB64(f.name, f.contentType, f.data); })
+          .catch(function (e) { if (!handled(e)) say('bd-msg', e.message || 'Could not download the file.'); })
+          .then(function () { dl.disabled = false; });
+      };
+      w.appendChild(dl);
+      if (!locked) {
+        var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'link'; rm.style.marginLeft = '12px'; rm.textContent = 'Remove';
+        rm.onclick = function () {
+          rm.disabled = true;
+          api('/api/agent/business/documents/' + d.id + '/remove', { auth: true, body: {} }).then(function (l) { bdItems = l; bdRender(); })
+            .catch(function (e) { rm.disabled = false; if (!handled(e)) say('bd-msg', e.message || 'Could not remove the file.'); });
+        };
+        w.appendChild(rm);
+      }
+      r.appendChild(n); r.appendChild(w); box.appendChild(r);
+    });
+    $('bd-add').classList.toggle('hide', locked || bdItems.length >= 5);
+  }
+  function bdLoad() {
+    api('/api/agent/business/documents', { auth: true }).then(function (l) { bdItems = l; bdRender(); }).catch(function (e) { handled(e); });
+  }
+  $('bd-add').onclick = function () { $('bd-file').value = ''; $('bd-file').click(); };
+  $('bd-file').onchange = function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    say('bd-msg', '');
+    function send(name, url) {
+      busy($('bd-add'), true, 'Add a file');
+      api('/api/agent/business/documents', { auth: true, body: { name: name, data: url } }).then(function (l) { bdItems = l; bdRender(); })
+        .catch(function (e) { if (!handled(e)) say('bd-msg', e.message || 'Could not add the file.'); })
+        .then(function () { busy($('bd-add'), false, 'Add a file'); });
+    }
+    if (/^image\//.test(f.type)) {
+      shrink(f, function (err, url) { if (err) return say('bd-msg', err); send(f.name, url); });
+      return;
+    }
+    if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) return say('bd-msg', 'Only PDF files and photos are allowed.');
+    if (f.size > 2000000) return say('bd-msg', 'That file is too large. Each file can be at most 2 MB.');
+    var rd = new FileReader();
+    rd.onerror = function () { say('bd-msg', 'That file could not be read. Try another.'); };
+    rd.onload = function () { send(f.name, rd.result); };
+    rd.readAsDataURL(f);
+  };
   $('dv-back').onclick = function () { openPanel(''); show('v-wallet'); loadWallet().catch(handled); };
   function openDev() {
     show('v-dev');
@@ -1274,7 +1376,8 @@ def webhook():
       $('bz-agr').textContent = s.agreementText || '';
       $('dv-rej').classList.toggle('hide', !(s.status === 'REJECTED'));
       $('dv-rej').textContent = s.status === 'REJECTED' ? 'Your last application was not approved' + (s.rejectReason ? ': ' + s.rejectReason : '.') + ' You can apply again.' : '';
-      say('dv-msg', '');
+      say('dv-msg', ''); say('bd-msg', '');
+      bdLoad();
       return;
     }
     var map = {

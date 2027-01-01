@@ -5660,6 +5660,15 @@
                         + agRow('Agreement', 'Version ' + bz.agreementVersion + ', signed as ' + bz.signedName + ' on ' + fpTime(bz.acceptedAt)) + agRow('Applied', fpTime(bz.requestedAt))
                         + (bz.status === 'APPROVED' || bz.status === 'SUSPENDED' ? agRow('Customer pays on top', (bz.customerFeeBps / 100).toFixed(2) + '%') + agRow('Customer pays on card', (bz.cardFeeBps / 100).toFixed(2) + '%') + agRow('Business pays on deposit', (bz.feeBps / 100).toFixed(2) + '%') + agRow('Business pays on withdrawal', (bz.withdrawFeeBps / 100).toFixed(2) + '%') + agRow('Hidden payout reserve', bzm(bz.reserveMinor)) + agRow('Daily limit', bzm(bz.dailyLimitMinor)) + agRow('Business wallet', bzm(bz.balanceMinor)) : '')
                         + (bz.reviewedAt ? agRow('Decided by', (bz.reviewedBy || '') + ' - ' + fpTime(bz.reviewedAt)) : '') + (bz.rejectReason ? agRow('Reason', bz.rejectReason) : '');
+                    h += '<div class="fp-section-title">Business documents</div>';
+                    if (bz.documents && bz.documents.length) {
+                        h += bz.documents.map(function (bd) {
+                            return '<div class="fp-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;"><span style="word-break:break-word;">' + escapeHtml(bd.name) + ' <small style="color:var(--muted);">(' + (bd.sizeBytes >= 1048576 ? (bd.sizeBytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bd.sizeBytes / 1024)) + ' KB') + ')</small></span>'
+                                + '<span style="display:flex;gap:6px;flex-shrink:0;"><button class="btn-sm refresh" type="button" data-bdoc="' + escapeHtml(bd.id) + '" data-mode="view">View</button><button class="btn-sm refresh" type="button" data-bdoc="' + escapeHtml(bd.id) + '" data-mode="dl">Download</button></span></div>';
+                        }).join('') + '<div id="ag-bdoc-view" style="margin-top:10px;"></div><div class="fp-sub">Each time a document is opened or downloaded it is recorded.</div>';
+                    } else {
+                        h += '<div class="fp-sub">The agent did not add any business documents.</div>';
+                    }
                     var bacts = { PENDING: [['APPROVE', 'Approve', 'btn-primary'], ['REJECT', 'Reject', 'btn-danger']], APPROVED: [['UPDATE', 'Save fee and limit', 'btn-primary'], ['SUSPEND', 'Suspend', 'btn-danger']], SUSPENDED: [['REINSTATE', 'Reinstate', 'btn-primary']], REJECTED: [] }[bz.status] || [];
                     if (bacts.length) {
                         var bterms = bz.status === 'PENDING' || bz.status === 'APPROVED';
@@ -5686,7 +5695,31 @@
                 document.getElementById('ag-modal').innerHTML = h;
                 document.getElementById('ag-close').addEventListener('click', closeAgent);
             }
+            function dwBlobUrl(type, b64) {
+                var bin = atob(b64), u = new Uint8Array(bin.length);
+                for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+                return URL.createObjectURL(new Blob([u], { type: type }));
+            }
             document.getElementById('ag-modal').addEventListener('click', function (ev) {
+                var bdb = ev.target.closest('[data-bdoc]');
+                if (bdb && agCur) {
+                    var isDl = bdb.getAttribute('data-mode') === 'dl', bview = document.getElementById('ag-bdoc-view');
+                    bdb.disabled = true;
+                    if (!isDl) bview.innerHTML = '<div class="loading-state"><div class="spinner"></div>Loading&hellip;</div>';
+                    adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/business-document/' + encodeURIComponent(bdb.getAttribute('data-bdoc'))).then(function (f) {
+                        var url = dwBlobUrl(f.contentType, f.data);
+                        if (isDl) {
+                            var a = document.createElement('a'); a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+                            setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+                        } else if (f.contentType === 'application/pdf') {
+                            bview.innerHTML = '<iframe title="Document" style="width:100%;height:440px;border:1px solid var(--border);border-radius:12px;" src="' + url + '"></iframe>';
+                        } else {
+                            bview.innerHTML = '<img alt="" style="width:100%;border-radius:12px;border:1px solid var(--border);" src="' + url + '" />';
+                        }
+                    }).catch(function (e) { if (!isDl) bview.innerHTML = '<div class="error-state">' + escapeHtml(e.message || 'Could not open the file.') + '</div>'; else showToast(e.message || 'Could not download the file.'); })
+                      .then(function () { bdb.disabled = false; });
+                    return;
+                }
                 var pb = ev.target.closest('[data-agp]');
                 if (pb && agCur) {
                     var view = document.getElementById('ag-photo-view');

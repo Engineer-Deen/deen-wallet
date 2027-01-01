@@ -29,6 +29,8 @@ public class BusinessController {
 
     public record KeyIn(String pin, String label, boolean test) { }
 
+    public record DocIn(String name, String data) { }
+
     public record LinkIn(String title, java.math.BigDecimal amount) { }
 
     public record IpIn(String pin, String ip, String note) { }
@@ -38,6 +40,7 @@ public class BusinessController {
     public record WebhookIn(String pin, String url, boolean rotate) { }
 
     private final BusinessService service;
+    private final BusinessDocumentService docs;
     private final BusinessApiKeyService keys;
     private final BusinessDepositService deposits;
     private final BusinessWebhookService webhooks;
@@ -49,7 +52,8 @@ public class BusinessController {
 
     public BusinessController(BusinessService service, BusinessApiKeyService keys, BusinessDepositService deposits, BusinessWebhookService webhooks,
                               BusinessWithdrawalService businessWithdrawals, AgentWalletService agentWallet, UserRepository users,
-                              BusinessIpBlockService ipBlocks, com.glr.deenwallet.paylink.PaymentRequestService links) {
+                              BusinessIpBlockService ipBlocks, com.glr.deenwallet.paylink.PaymentRequestService links, BusinessDocumentService docs) {
+        this.docs = docs;
         this.links = links;
         this.ipBlocks = ipBlocks;
         this.businessWithdrawals = businessWithdrawals;
@@ -70,6 +74,27 @@ public class BusinessController {
     public ResponseEntity<Map<String, Object>> apply(@RequestBody ApplyIn r, HttpServletRequest req) {
         return ResponseEntity.ok(service.apply(me().getId(), r.businessName(), r.businessType(), r.website(), r.description(), r.purpose(),
                 r.expectedVolume(), r.signedName(), r.accepted(), r.agreementVersion(), req.getRemoteAddr()));
+    }
+
+    /** The business papers (certificate and so on) this agent added to the application. */
+    @GetMapping("/documents")
+    public ResponseEntity<List<Map<String, Object>>> documents() {
+        return ResponseEntity.ok(docs.list(me().getId()));
+    }
+
+    @PostMapping("/documents")
+    public ResponseEntity<List<Map<String, Object>>> addDocument(@RequestBody DocIn r) {
+        return ResponseEntity.ok(docs.add(me().getId(), r.name(), r.data()));
+    }
+
+    @GetMapping("/documents/{id}")
+    public ResponseEntity<Map<String, String>> document(@PathVariable("id") UUID id) {
+        return ResponseEntity.ok(docs.file(me().getId(), id));
+    }
+
+    @PostMapping("/documents/{id}/remove")
+    public ResponseEntity<List<Map<String, Object>>> removeDocument(@PathVariable("id") UUID id) {
+        return ResponseEntity.ok(docs.remove(me().getId(), id));
     }
 
     /** The IP addresses this business has blocked from using its keys. */

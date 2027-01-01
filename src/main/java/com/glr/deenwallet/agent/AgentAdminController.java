@@ -64,6 +64,11 @@ public class AgentAdminController {
         return ResponseEntity.ok(service.photo(admin(), id, kind));
     }
 
+    @GetMapping("/{id}/business-document/{docId}")
+    public ResponseEntity<Map<String, String>> businessDocument(@PathVariable("id") UUID id, @PathVariable("docId") UUID docId) {
+        return ResponseEntity.ok(service.businessDocument(admin(), id, docId));
+    }
+
     @PostMapping("/{id}/decision")
     public ResponseEntity<Map<String, Object>> decide(@PathVariable("id") UUID id, @RequestBody DecisionIn r) {
         return ResponseEntity.ok(service.decide(admin(), id, r.action(), r.reason(), r.pin()));

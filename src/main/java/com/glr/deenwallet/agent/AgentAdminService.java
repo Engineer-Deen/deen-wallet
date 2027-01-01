@@ -262,6 +262,8 @@ public class AgentAdminService {
             bm.put("withdrawFeeBps", ((Number) b[18]).intValue());
             bm.put("reserveMinor", ((Number) b[19]).longValue());
             bm.put("cardFeeBps", ((Number) b[20]).intValue());
+            bm.put("documents", BusinessDocumentService.meta(em.createNativeQuery("SELECT id, name, content_type, size_bytes, created_at FROM business_documents WHERE user_id = :u ORDER BY created_at, name")
+                    .setParameter("u", id).getResultList()));
             m.put("business", bm);
         }
         return m;
@@ -279,6 +281,21 @@ public class AgentAdminService {
         Map<String, String> out = new LinkedHashMap<>();
         out.put("kind", k);
         out.put("contentType", String.valueOf(rows.get(0)[0]));
+        out.put("data", Base64.getEncoder().encodeToString(plain));
+        return out;
+    }
+
+    /** One business paper of an agent, decrypted. Every time an admin opens or downloads one it is recorded in the audit log. */
+    @SuppressWarnings("unchecked")
+    public Map<String, String> businessDocument(User me, UUID id, UUID docId) {
+        List<Object[]> rows = em.createNativeQuery("SELECT name, content_type, data FROM business_documents WHERE id = :d AND user_id = :u")
+                .setParameter("d", docId).setParameter("u", id).getResultList();
+        if (rows.isEmpty()) throw new IllegalArgumentException("That file was not found.");
+        byte[] plain = crypto.decrypt((byte[]) rows.get(0)[2], "business-doc:" + id + ":" + docId);
+        audit.record(me, "AGENTS", "BUSINESS_DOC_VIEWED", "Opened a business document of an agent", id, null, null, null);
+        Map<String, String> out = new LinkedHashMap<>();
+        out.put("name", String.valueOf(rows.get(0)[0]));
+        out.put("contentType", String.valueOf(rows.get(0)[1]));
         out.put("data", Base64.getEncoder().encodeToString(plain));
         return out;
     }
