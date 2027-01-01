@@ -1727,6 +1727,8 @@
         .tk-img { display: block; max-width: 100%; max-height: 190px; min-width: 90px; min-height: 60px; margin-top: 8px; border-radius: 10px; background: rgba(127,127,127,.18); cursor: pointer; }
         .tk-viewer { position: fixed; inset: 0; z-index: 99999; background: rgba(0,0,0,.9); display: flex; align-items: center; justify-content: center; padding: 14px; }
         .tk-viewer img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+        .tk-viewer .tk-dl { position: absolute; top: 14px; right: 14px; background: #fff; color: #111; border: 0; border-radius: 999px; padding: 9px 16px; font-size: 14px; font-weight: 700; cursor: pointer; }
+        .kc-photo .top .kc-btns { display: flex; gap: 6px; }
         .mail-msg { width: 92%; padding: 12px 14px; margin-top: 10px; border-radius: 14px; background: #F3F6F8; }
         .mail-msg.in { margin-right: auto; border-top-left-radius: 4px; }
         .mail-msg.out { margin-left: auto; background: #E3F3F6; border-top-right-radius: 4px; }
@@ -7516,7 +7518,8 @@
                     html += '<div class="fp-section-title">Photos</div><div class="kc-photos">';
                     d.photos.forEach(function (k) {
                         html += '<div class="kc-photo" data-kind="' + escapeHtml(k) + '"><div class="top"><span>' + escapeHtml(KC_PHOTO_LABEL[k] || k) +
-                            '</span><button class="btn-sm refresh" data-kc-photo="' + escapeHtml(k) + '" type="button">View</button></div></div>';
+                            '</span><span class="kc-btns"><button class="btn-sm refresh" data-kc-photo="' + escapeHtml(k) + '" type="button">View</button>' +
+                            '<button class="btn-sm refresh" data-kc-dl="' + escapeHtml(k) + '" type="button">Download</button></span></div></div>';
                     });
                     html += '</div><div class="fp-sub">Photos are decrypted only when you tap View. Each view is recorded.</div>';
                 } else if (d.status !== 'PENDING') {
@@ -7556,6 +7559,9 @@
                 box.querySelectorAll('[data-kc-photo]').forEach(function (btn) {
                     btn.addEventListener('click', function () { kcShowPhoto(d.id, btn); });
                 });
+                box.querySelectorAll('[data-kc-dl]').forEach(function (btn) {
+                    btn.addEventListener('click', function () { kcDownloadPhoto(d.id, btn); });
+                });
                 box.querySelectorAll('[data-kc-reason]').forEach(function (btn) {
                     btn.addEventListener('click', function () { document.getElementById('kc-reason').value = btn.getAttribute('data-kc-reason'); });
                 });
@@ -7575,6 +7581,28 @@
                     if (r.length < 5) { showToast('Write the reason (at least 5 characters).'); return; }
                     showModal('Remove verification', 'Remove verification? The customer returns to the basic daily limits immediately.', function () { kcDecide('revoke', r); });
                 });
+            }
+
+            // Save a picture (given as a data: address) to the admin's device.
+            function dwSaveFile(dataUrl, name) {
+                var a = document.createElement('a');
+                a.href = dataUrl; a.download = name;
+                document.body.appendChild(a); a.click(); a.remove();
+            }
+            function dwExt(contentType) {
+                var t = String(contentType || '').toLowerCase();
+                return t.indexOf('png') >= 0 ? 'png' : t.indexOf('webp') >= 0 ? 'webp' : t.indexOf('pdf') >= 0 ? 'pdf' : 'jpg';
+            }
+            function kcDownloadPhoto(id, btn) {
+                var label = btn.textContent;
+                btn.disabled = true; btn.textContent = 'Preparing…';
+                var kind = btn.getAttribute('data-kc-dl');
+                adminApiRequest('/api/admin/kyc/' + encodeURIComponent(id) + '/documents/' + encodeURIComponent(kind))
+                    .then(function (p) {
+                        dwSaveFile('data:' + p.contentType + ';base64,' + p.data, 'kyc-' + String(kind).toLowerCase() + '-' + String(id).slice(0, 8) + '.' + dwExt(p.contentType));
+                    })
+                    .catch(function (e) { showToast(e.message || 'Could not download the photo.'); })
+                    .then(function () { btn.disabled = false; btn.textContent = label; });
             }
 
             function kcShowPhoto(id, btn) {
@@ -9575,6 +9603,9 @@
             function tkLoadPhoto(img, fid) {
                 function show(url) { img.src = url; img.addEventListener('click', function () {
                     var v = document.createElement('div'); v.className = 'tk-viewer'; var big = document.createElement('img'); big.src = url; big.alt = 'Photo'; v.appendChild(big);
+                    var dl = document.createElement('button'); dl.type = 'button'; dl.className = 'tk-dl'; dl.textContent = 'Download';
+                    dl.addEventListener('click', function (e) { e.stopPropagation(); dwSaveFile(url, 'ticket-photo-' + String(fid).slice(0, 8) + '.' + dwExt((/^data:([^;]+)/.exec(url) || [])[1])); });
+                    v.appendChild(dl);
                     v.addEventListener('click', function () { v.remove(); }); document.body.appendChild(v); }); }
                 if (tkFiles[fid]) { show(tkFiles[fid]); return; }
                 adminApiRequest('/api/admin/tickets/files/' + encodeURIComponent(fid), { timeoutMs: 30000 }).then(function (r) {
@@ -9625,7 +9656,7 @@
                         + (!m.canDelete ? '' : '<button type="button" class="mail-more" data-mid="' + escapeHtml(String(m.id)) + '" data-all="' + (m.canDeleteAll ? '1' : '0') + '" aria-label="Message options">&#8942;</button>') + '</div>'
                         + (m.body ? '<div class="mail-body">' + escapeHtml(m.body) + '</div>' : '')
                         + (m.files || []).map(function (f) {
-                            if (window.DWVoice && DWVoice.isVoice(f)) return '<div class="tk-voice" data-vfid="' + escapeHtml(String(f.id)) + '" data-dur="' + escapeHtml(String(f.durationMs || 0)) + '"></div>';
+                            if (window.DWVoice && DWVoice.isVoice(f)) return '<div class="tk-voice" data-vfid="' + escapeHtml(String(f.id)) + '" data-dur="' + escapeHtml(String(f.durationMs || 0)) + '" data-wave="' + escapeHtml(String(f.waveform || "")) + '"></div>';
                             return '<img class="tk-img" alt="' + escapeHtml(f.name || 'Photo') + '" data-fid="' + escapeHtml(String(f.id)) + '">';
                         }).join('')
                         + '</div>';
@@ -9637,7 +9668,7 @@
                     b.addEventListener('click', function () { tkMsgMenu(b.getAttribute('data-mid'), b.getAttribute('data-all') === '1'); });
                 });
                 box.querySelectorAll('.tk-voice').forEach(function (v) {
-                    v.parentNode.replaceChild(DWVoice.player({ id: v.getAttribute('data-vfid'), durationMs: Number(v.getAttribute('data-dur')) || 0 }, tkLoadVoice), v);
+                    v.parentNode.replaceChild(DWVoice.player({ id: v.getAttribute('data-vfid'), durationMs: Number(v.getAttribute('data-dur')) || 0, waveform: v.getAttribute('data-wave') || '' }, tkLoadVoice), v);
                 });
                 box.scrollTop = box.scrollHeight;
                 var closed = t.status === 'CLOSED';

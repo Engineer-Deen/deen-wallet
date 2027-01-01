@@ -41,6 +41,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
     @Query("SELECT t FROM Transaction t WHERE t.status = :status AND t.sourcePhone = 'WALLET' AND t.paymentRequestId IS NULL ORDER BY t.createdAt")
     List<Transaction> findWalletFundedByStatus(@Param("status") TransactionStatus status, Pageable pageable);
 
+    /** Failed payouts marked (at the moment they failed) for an automatic refund into the DeenWallet balance. */
+    @Query("SELECT t FROM Transaction t WHERE t.status = :status AND t.refundDestination = 'WALLET' AND t.paymentRequestId IS NULL ORDER BY t.createdAt")
+    List<Transaction> findMarkedForWalletRefund(@Param("status") TransactionStatus status, Pageable pageable);
+
     @Query("SELECT t FROM Transaction t WHERE t.transactionCode = UPPER(:transactionCode)")
     Optional<Transaction> findByTransactionCodeIgnoreCase(@Param("transactionCode") String transactionCode);
 

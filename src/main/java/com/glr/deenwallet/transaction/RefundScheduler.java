@@ -33,6 +33,19 @@ public class RefundScheduler {
                 });
     }
 
+    /** A mobile-money transfer whose payout failed goes back to the customer's DeenWallet balance by itself (Monime is asked first, so a payout that really went through is never refunded). */
+    @Scheduled(fixedDelay = 60_000, initialDelay = 50_000)
+    public void refundFailedTransfersToWallet() {
+        transactionRepository.findMarkedForWalletRefund(TransactionStatus.PAYOUT_FAILED, PageRequest.of(0, 50))
+                .forEach(t -> {
+                    try {
+                        transactionService.autoRefundWalletPayout(t.getId(), true);
+                    } catch (Exception e) {
+                        log.warn("Automatic refund of {} to the DeenWallet balance will be retried: {}", t.getTransactionCode(), e.toString());
+                    }
+                });
+    }
+
     @Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
     public void processPendingRefunds() {
         transactionRepository.findByStatusAndCreatedAtBefore(

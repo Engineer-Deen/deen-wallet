@@ -49,15 +49,17 @@ public class BusinessWithdrawalService {
     private final WalletService walletService;
     private final MoneySafetyService safety;
     private final AgentWalletService agentWallet;
+    private final BusinessWebhookService webhooks;
 
     public BusinessWithdrawalService(TransactionTemplate tx, MonimeClient monimeClient, UserWalletService userWallet, WalletService walletService,
-                                     MoneySafetyService safety, AgentWalletService agentWallet) {
+                                     MoneySafetyService safety, AgentWalletService agentWallet, BusinessWebhookService webhooks) {
         this.tx = tx;
         this.monimeClient = monimeClient;
         this.userWallet = userWallet;
         this.walletService = walletService;
         this.safety = safety;
         this.agentWallet = agentWallet;
+        this.webhooks = webhooks;
     }
 
     private static String money(long minor) {
@@ -119,6 +121,7 @@ public class BusinessWithdrawalService {
                     .setParameter("p", provider).setParameter("d", dest).setParameter("h", holder).setParameter("rs", c.fromReserve()).executeUpdate();
         });
         log.info("Business withdrawal {} of {} started by {}", id, money(minor), agent.getEmail());
+        webhooks.queueWithdrawal(id, "withdrawal.created");
         notifyOwner(id, "Withdrawal started", "Your business wallet withdrawal was received and is being sent.", false);
         submit(id);
         Map<String, Object> out = new LinkedHashMap<>();
@@ -207,7 +210,10 @@ public class BusinessWithdrawalService {
         if ("completed".equalsIgnoreCase(s)) {
             Integer changed = tx.execute(st -> em.createNativeQuery("UPDATE business_withdrawals SET status = 'COMPLETED', completed_at = now(), updated_at = now(), failure_reason = NULL "
                     + "WHERE id = :i AND status IN ('PENDING', 'REVIEW')").setParameter("i", id).executeUpdate());
-            if (changed != null && changed > 0) notifyOwner(id, "Withdrawal completed", "Your business wallet withdrawal was paid.", true);
+            if (changed != null && changed > 0) {
+                webhooks.queueWithdrawal(id, "withdrawal.completed");
+                notifyOwner(id, "Withdrawal completed", "Your business wallet withdrawal was paid.", true);
+            }
         } else if ("failed".equalsIgnoreCase(s) || "rejected".equalsIgnoreCase(s) || "canceled".equalsIgnoreCase(s)) {
             String reason = p.failureDetail() != null && p.failureDetail().message() != null ? p.failureDetail().message() : "The payment provider could not complete this withdrawal.";
             failAndReverse(id, reason.length() > 450 ? reason.substring(0, 450) : reason);
@@ -231,6 +237,7 @@ public class BusinessWithdrawalService {
             entry(userId, "WITHDRAWAL_REVERSAL", back, 0, id, "Withdrawal " + ref(id) + " failed - money returned");
             changed.set(true);
         });
+        if (changed.get()) webhooks.queueWithdrawal(id, "withdrawal.failed");
         if (changed.get()) notifyOwner(id, "Withdrawal failed", "Your business wallet withdrawal could not be completed. The money was returned to your business wallet.", true);
     }
 

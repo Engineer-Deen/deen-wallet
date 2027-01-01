@@ -187,6 +187,18 @@ input,select{border-radius:16px;padding:14px 16px}
 .bal.off{background:linear-gradient(135deg,#5f6f68,#46544e)}
 .bz-note{margin:12px 0 0;padding:12px;border-radius:14px;background:var(--bg);border:1px solid var(--bd);font-size:13px;line-height:1.45;color:var(--mu)}
 .bz-box{border:1px solid var(--bd);border-radius:16px;padding:4px 14px 12px;margin:10px 0 14px}
+.cp{width:auto;margin:0 0 0 8px;padding:5px 11px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit;font-size:12px;font-weight:700;cursor:pointer}.cp:disabled{opacity:.5;cursor:default}.cp.on{border-color:var(--ac)}
+.dv-tabs{margin-top:14px}.dv-tabs button{font-size:13px;padding:10px 2px}
+.dv-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}.dv-bar .cp{margin:0}.dv-bar select{width:auto;margin:0}
+.dv-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.dv-card{border:1px solid var(--bd);border-radius:16px;padding:12px;min-width:0}.dv-card h4{margin:0 0 10px;font-size:13px}
+.dv-big{font-size:32px;font-weight:700;text-align:center;padding:18px 0}
+.dv-leg{font-size:11px;line-height:1.7;color:var(--mu);word-break:break-all;text-align:center}.dv-leg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.dv-box{border:1px solid var(--bd);border-radius:16px;padding:4px 12px 12px;margin:10px 0}
+.dv-ev{border:1px solid var(--bd);border-radius:14px;overflow:hidden}.dv-evw+.dv-evw{border-top:1px solid var(--bd)}
+.dv-evr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;cursor:pointer}.dv-evr b{display:block;font:600 13px ui-monospace,Menlo,Consolas,monospace;word-break:break-all}.dv-evr small{display:block;margin-top:3px;font-size:12px;color:var(--mu)}
+.dv-evd{padding:0 12px 12px;border-top:1px dashed var(--bd);background:var(--bg)}
+.dv-code{flex:none;padding:3px 9px;border-radius:9px;font:700 12px ui-monospace,Menlo,Consolas,monospace}.dv-ok{color:var(--ok);background:rgba(30,142,90,.14)}.dv-bad{color:var(--er);background:rgba(192,57,43,.14)}.dv-wait{color:var(--wa);background:rgba(183,121,31,.14)}
+.dv-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mu);margin-right:6px}.cp.on .dv-dot{background:var(--ok)}
 .doc h3{margin:20px 0 6px;font-size:15px}.doc pre{background:#10231a;color:#e6f2ec;border-radius:12px;padding:12px;overflow-x:auto;font-size:12px;line-height:1.5;margin:6px 0}
 .agr{max-height:210px;overflow-y:auto;white-space:pre-wrap;font-size:12.5px;line-height:1.5;padding:12px;border:1px solid var(--bd);border-radius:14px;background:var(--bg);margin-top:6px}
 .chk{display:flex;align-items:flex-start;gap:10px;margin:12px 0 0;font-size:13px;font-weight:500;color:var(--tx)}
@@ -789,21 +801,10 @@ def webhook():
     <div id="dv-rows"></div>
     <div id="dv-live" class="hide">
       <div class="bz-box">
-        <div class="row"><span>Account ID</span><span id="dv-acct" style="user-select:all"></span></div>
-        <div class="row"><span>API address</span><span style="user-select:all">https://api.deenwallapp.com/v1</span></div>
-        <button class="btn ghost" id="dv-acopy" type="button">Copy Account ID</button>
+        <div class="row"><span>Account ID</span><span><strong id="dv-acct" style="user-select:all;word-break:break-all"></strong><button class="cp" id="dv-acopy" type="button">Copy</button></span></div>
+        <div class="row"><span style="white-space:nowrap">API address</span><span><strong style="user-select:all;word-break:break-all;font-size:12px">https://api.deenwallapp.com/v1</strong><button class="cp" id="dv-apcopy" type="button">Copy</button></span></div>
       </div>
-    <div class="bz-box" id="dv-mcp">
-      <div class="row"><span>Use with AI (MCP)</span></div>
-      <p class="bz-note" style="margin:6px 0 8px">Let your AI coding tool read the DeenWallet API documentation while it helps you build. Add this address as an MCP server (it needs no key and cannot move money).</p>
-      <div class="row"><span>MCP address</span><span style="user-select:all">https://api.deenwallapp.com/mcp</span></div>
-      <button class="btn ghost" id="dv-mcopy" type="button">Copy MCP address</button>
-      <p class="bz-note" style="margin:10px 0 4px">Claude Code:</p>
-      <pre style="user-select:all">claude mcp add --transport http deenwallet https://api.deenwallapp.com/mcp</pre>
-      <p class="bz-note" style="margin:10px 0 4px">Cursor, VS Code and others (mcp.json):</p>
-      <pre style="user-select:all">{"mcpServers": {"deenwallet": {"url": "https://api.deenwallapp.com/mcp"}}}</pre>
-    </div>
-      <div class="seg"><button type="button" class="on" id="dv-tk">API keys</button><button type="button" id="dv-th">Webhook</button><button type="button" id="dv-ti">Allowed IPs</button><button type="button" id="dv-td">Docs</button></div>
+      <div class="seg dv-tabs"><button type="button" class="on" id="dv-tk">Keys</button><button type="button" id="dv-th">Webhooks</button><button type="button" id="dv-ti">IP access</button><button type="button" id="dv-td">Docs</button></div>
     </div>
     <div id="dv-keys" class="hide">
       <p class="bz-note">Keep keys on your own server only, never in a website or app. Every call needs the key and your Account ID. Test keys use fake money.</p>
@@ -826,17 +827,53 @@ def webhook():
       <div class="msg" id="dv-imsg"></div>
       <button class="btn" id="dv-iadd" type="button">Allow this address</button>
     </div>
+    <div id="dv-docs" class="hide">
+      <div class="bz-box">
+        <div class="row"><span>API documentation</span></div>
+        <p class="bz-note" style="margin:6px 0 10px">A step-by-step guide with examples for Node.js and Python: create a deposit, receive webhooks, go live.</p>
+        <button class="btn" id="dv-opendocs" type="button">Open documentation</button>
+      </div>
+      <div class="bz-box" id="dv-mcp">
+        <div class="row"><span>Use with AI (MCP)</span></div>
+        <p class="bz-note" style="margin:6px 0 8px">Let your AI coding tool read the DeenWallet API documentation while it helps you build. Add this address as an MCP server (it needs no key and cannot move money).</p>
+        <div class="row"><span>MCP address</span><span><strong style="user-select:all;word-break:break-all">https://api.deenwallapp.com/mcp</strong><button class="cp" id="dv-mcopy" type="button">Copy</button></span></div>
+        <p class="bz-note" style="margin:10px 0 4px">Claude Code:</p>
+        <pre style="user-select:all">claude mcp add --transport http deenwallet https://api.deenwallapp.com/mcp</pre>
+        <p class="bz-note" style="margin:10px 0 4px">Cursor, VS Code and others (mcp.json):</p>
+        <pre style="user-select:all">{"mcpServers": {"deenwallet": {"url": "https://api.deenwallapp.com/mcp"}}}</pre>
+      </div>
+    </div>
     <div id="dv-hook" class="hide">
-
-      <p class="bz-note">When a customer pays a deposit, we send a signed message to this address. Your server should answer with status 200.</p>
-      <label for="dv-hurl">Webhook address</label><input id="dv-hurl" inputmode="url" autocapitalize="none" maxlength="300" placeholder="https://example.com/deenwallet-webhook">
-      <button class="btn" id="dv-hsave" type="button">Save address</button>
-      <div class="hide" id="dv-hsec"><label>Signing secret</label><div class="agr" id="dv-hsec-v" style="word-break:break-all;user-select:all"></div></div>
-      <button class="btn ghost" id="dv-hshow" type="button">Show signing secret</button>
-      <button class="btn ghost" id="dv-htest" type="button">Send a test message</button>
-      <div class="msg" id="dv-hmsg"></div>
-      <div class="sec-h"><h2>Delivery log</h2></div>
-      <div id="dv-hlog"></div>
+      <div class="seg" style="margin-top:12px"><button type="button" class="on" id="dv-hs-ev">Events</button><button type="button" id="dv-hs-set">Setup</button></div>
+      <div id="dv-hev">
+        <div class="dv-bar" style="margin-top:12px"><select id="dv-hdays"><option value="1">Last 24 hours</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select></div>
+        <div class="dv-grid">
+          <div class="dv-card"><h4>By event</h4><div id="dv-c-ev"></div></div>
+          <div class="dv-card"><h4>By HTTP status</h4><div id="dv-c-st"></div></div>
+          <div class="dv-card"><h4>Not delivered</h4><div class="dv-big" id="dv-c-nd">0</div></div>
+        </div>
+        <div class="sec-h"><h2>Event deliveries</h2></div>
+        <div class="dv-box">
+          <div class="dv-bar"><button type="button" class="cp" id="dv-fbtn">Filter</button><button type="button" class="cp on" id="dv-livebtn"><i class="dv-dot"></i>Live</button></div>
+          <div id="dv-fpanel" class="hide">
+            <label for="dv-ftype">Event</label>
+            <select id="dv-ftype"><option value="">All events</option><option value="deposit.created">deposit.created</option><option value="deposit.completed">deposit.completed</option><option value="withdrawal.created">withdrawal.created</option><option value="withdrawal.completed">withdrawal.completed</option><option value="withdrawal.failed">withdrawal.failed</option><option value="webhook.test">webhook.test</option></select>
+            <label for="dv-fstat">Delivery</label>
+            <select id="dv-fstat"><option value="">All</option><option value="delivered">Delivered</option><option value="failed">Failed</option><option value="retrying">Sending or retrying</option></select>
+          </div>
+          <div id="dv-evlist"></div>
+          <div class="dv-bar"><button type="button" class="cp" id="dv-reload">Reload</button><span><button type="button" class="cp" id="dv-prev">Previous</button><button type="button" class="cp" id="dv-next">Next</button></span></div>
+        </div>
+      </div>
+      <div id="dv-hset" class="hide">
+        <p class="bz-note">We send a signed message to this address for every event: deposit created, deposit completed and withdrawal updates. Your server should answer with status 200.</p>
+        <label for="dv-hurl">Webhook address</label><input id="dv-hurl" inputmode="url" autocapitalize="none" maxlength="300" placeholder="https://example.com/deenwallet-webhook">
+        <button class="btn" id="dv-hsave" type="button">Save address</button>
+        <div class="hide" id="dv-hsec"><label>Signing secret</label><div class="agr" id="dv-hsec-v" style="word-break:break-all;user-select:all"></div></div>
+        <button class="btn ghost" id="dv-hshow" type="button">Show signing secret</button>
+        <button class="btn ghost" id="dv-htest" type="button">Send a test message</button>
+        <div class="msg" id="dv-hmsg"></div>
+      </div>
     </div>
   </div>
   <div id="dv-form" class="hide">
@@ -1251,29 +1288,34 @@ def webhook():
     fillRows($('dv-rows'), [['Business', s.businessName || '']]);
     var on = s.status === 'APPROVED';
     $('dv-newkey').classList.add('hide');
+    $('dv-title').classList.toggle('hide', on); $('dv-text').classList.toggle('hide', on);
     $('dv-live').classList.toggle('hide', !on);
     $('dv-hsec').classList.add('hide');
     devTab(on ? 'keys' : '');
     if (on) { loadCreds(); loadKeys(); loadHook(); }
   }
   function devTab(t) {
-    $('dv-keys').classList.toggle('hide', t !== 'keys'); $('dv-hook').classList.toggle('hide', t !== 'hook'); $('dv-ips').classList.toggle('hide', t !== 'ips');
-    $('dv-tk').classList.toggle('on', t === 'keys'); $('dv-th').classList.toggle('on', t === 'hook'); $('dv-ti').classList.toggle('on', t === 'ips');
+    var map = { keys: 'dv-tk', hook: 'dv-th', ips: 'dv-ti', docs: 'dv-td' };
+    Object.keys(map).forEach(function (k) {
+      $('dv-' + k).classList.toggle('hide', t !== k);
+      $(map[k]).classList.toggle('on', t === k);
+    });
+    if (t === 'hook') hookSub(dvSub || 'ev'); else dvStop();
   }
   function loadCreds() {
     api('/api/agent/business/credentials', { auth: true }).then(function (c) { $('dv-acct').textContent = c.accountId; }).catch(handled);
   }
+  function copyBtn(btn, text) {
+    var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1500); };
+    try { navigator.clipboard.writeText(text).then(done, function () { }); } catch (e) { }
+  }
   $('dv-tk').onclick = function () { devTab('keys'); };
   $('dv-th').onclick = function () { devTab('hook'); };
-  $('dv-td').onclick = function () { show('v-docs'); };
-  $('dv-acopy').onclick = function () {
-    var b = this, t = $('dv-acct').textContent, done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy Account ID'; }, 1500); };
-    try { navigator.clipboard.writeText(t).then(done, function () { }); } catch (e) { }
-  };
-  $('dv-mcopy').onclick = function () {
-    var b = this, done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy MCP address'; }, 1500); };
-    try { navigator.clipboard.writeText('https://api.deenwallapp.com/mcp').then(done, function () { }); } catch (e) { }
-  };
+  $('dv-td').onclick = function () { devTab('docs'); };
+  $('dv-opendocs').onclick = function () { show('v-docs'); };
+  $('dv-acopy').onclick = function () { copyBtn(this, $('dv-acct').textContent); };
+  $('dv-apcopy').onclick = function () { copyBtn(this, 'https://api.deenwallapp.com/v1'); };
+  $('dv-mcopy').onclick = function () { copyBtn(this, 'https://api.deenwallapp.com/mcp'); };
   function loadIps() {
     api('/api/agent/business/ip-blocks', { auth: true }).then(function (r) {
       var box = $('dv-ilist'), list = r.data || [];
@@ -1396,17 +1438,116 @@ def webhook():
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
   $('dk-pdf').onclick = function () { try { docsPdf(); } catch (e) { alert('Could not make the PDF. Please try again.'); } };
+  // ---------- Developer: webhook events (totals, deliveries, details, send again)
+  var DV_COL = ['#0a84ff', '#e84a9a', '#f5610a', '#9b51e0', '#0e9f7e', '#8c9eff', '#f5b800', '#7d8b85'];
+  var dvSub = '', dvPage = 0, dvMore = false, dvLive = true, dvTimer = null, dvOpenId = '';
+  function dvEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function dvStop() { if (dvTimer) { clearInterval(dvTimer); dvTimer = null; } }
+  function dvStart() {
+    if (dvTimer || !dvLive) return;
+    dvTimer = setInterval(function () {
+      if ($('v-dev').classList.contains('hide') || $('dv-hook').classList.contains('hide') || $('dv-hev').classList.contains('hide')) { dvStop(); return; }
+      dvSummary();
+      if (!dvOpenId) dvList();
+    }, 10000);
+  }
+  function hookSub(s) {
+    dvSub = s;
+    $('dv-hev').classList.toggle('hide', s !== 'ev'); $('dv-hset').classList.toggle('hide', s !== 'set');
+    $('dv-hs-ev').classList.toggle('on', s === 'ev'); $('dv-hs-set').classList.toggle('on', s === 'set');
+    if (s === 'ev') { dvRefresh(); dvStart(); } else dvStop();
+  }
+  function dvDonut(box, items) {
+    var tot = items.reduce(function (a, i) { return a + i.n; }, 0), off = 25, leg = '';
+    var svg = '<svg viewBox="0 0 42 42" width="110" height="110" style="display:block;margin:0 auto 8px"><circle cx="21" cy="21" r="15.9155" fill="none" stroke="var(--bd)" stroke-width="5"/>';
+    items.forEach(function (it, i) {
+      var p = tot ? it.n * 100 / tot : 0, c = DV_COL[i % DV_COL.length];
+      if (p > 0) svg += '<circle cx="21" cy="21" r="15.9155" fill="none" stroke="' + c + '" stroke-width="5" stroke-dasharray="' + p + ' ' + (100 - p) + '" stroke-dashoffset="' + off + '"/>';
+      off -= p;
+      leg += '<div class="dv-leg"><i style="background:' + c + '"></i>' + dvEsc(it.label) + ' (' + it.n + ')</div>';
+    });
+    box.innerHTML = svg + '</svg>' + (leg || '<div class="dv-leg">No messages yet</div>');
+  }
+  function dvSummary() {
+    return api('/api/agent/business/webhook/summary?days=' + encodeURIComponent($('dv-hdays').value), { auth: true }).then(function (r) {
+      dvDonut($('dv-c-ev'), (r.byEvent || []).map(function (x) { return { label: x.type, n: x.count }; }));
+      dvDonut($('dv-c-st'), (r.byStatus || []).map(function (x) { return { label: x.code === 'none' ? 'No answer' : x.code, n: x.count }; }));
+      $('dv-c-nd').textContent = r.notDelivered || 0;
+      $('dv-c-nd').style.color = r.notDelivered ? 'var(--er)' : '';
+    }).catch(handled);
+  }
+  function dvPretty(p) { try { return JSON.stringify(JSON.parse(p), null, 2); } catch (e) { return String(p || ''); } }
+  function dvStamp(ms) { return new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+  function dvDetail(host, id) {
+    host.innerHTML = '<div class="spin"></div>';
+    api('/api/agent/business/webhook/events/' + encodeURIComponent(id), { auth: true }).then(function (e) {
+      var word = e.status === 'DELIVERED' ? 'Delivered' : (e.status === 'FAILED' ? 'Failed' : (e.attempts > 0 ? 'Retrying' : 'Sending'));
+      var rows = [['Event ID', e.id], ['Status', word], ['Answer from your server', e.httpStatus ? String(e.httpStatus) : 'None'], ['Tries', String(e.attempts)], ['Created', dvStamp(e.createdAt)]];
+      if (e.deliveredAt) rows.push(['Delivered', dvStamp(e.deliveredAt)]);
+      if (e.nextAttemptAt) rows.push(['Next try', dvStamp(e.nextAttemptAt)]);
+      if (e.error) rows.push(['Problem', e.error]);
+      host.innerHTML = '';
+      var top = document.createElement('div'); fillRows(top, rows); host.appendChild(top);
+      var lab = document.createElement('p'); lab.className = 'bz-note'; lab.textContent = 'Message we sent:'; host.appendChild(lab);
+      var pre = document.createElement('pre'); pre.style.userSelect = 'all'; pre.textContent = dvPretty(e.payload); host.appendChild(pre);
+      if (e.status !== 'PENDING') {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost'; b.textContent = 'Send again';
+        b.onclick = function () {
+          b.disabled = true;
+          api('/api/agent/business/webhook/events/' + encodeURIComponent(e.id) + '/resend', { auth: true, body: {} })
+            .then(function () { b.textContent = 'Queued. It is sent within seconds.'; dvOpenId = ''; setTimeout(dvRefresh, 12000); })
+            .catch(function (x) { b.disabled = false; if (!handled(x)) b.textContent = x.message || 'Could not send again.'; });
+        };
+        host.appendChild(b);
+      }
+    }).catch(function (x) { if (!handled(x)) host.textContent = 'Could not load this message.'; });
+  }
+  function dvList() {
+    var q = '?limit=10&offset=' + (dvPage * 10) + '&type=' + encodeURIComponent($('dv-ftype').value) + '&status=' + encodeURIComponent($('dv-fstat').value);
+    return api('/api/agent/business/webhook/events' + q, { auth: true }).then(function (r) {
+      var box = $('dv-evlist'), list = r.data || [];
+      dvMore = !!r.hasMore; dvOpenId = '';
+      $('dv-prev').disabled = dvPage === 0; $('dv-next').disabled = !dvMore;
+      box.innerHTML = '';
+      if (!list.length) { box.innerHTML = '<p class="bz-note">' + (dvPage === 0 ? 'No messages yet. Save your webhook address under Setup, then send a test message.' : 'No more messages.') + '</p>'; return; }
+      var wrap = document.createElement('div'); wrap.className = 'dv-ev';
+      list.forEach(function (e) {
+        var w = document.createElement('div'), h = document.createElement('div'), d = document.createElement('div'), code, cls;
+        if (e.status === 'DELIVERED') { code = String(e.httpStatus || 200); cls = 'dv-ok'; }
+        else if (e.status === 'FAILED') { code = e.httpStatus ? String(e.httpStatus) : 'Failed'; cls = 'dv-bad'; }
+        else { code = e.attempts > 0 ? 'Retrying' : 'Sending'; cls = 'dv-wait'; }
+        w.className = 'dv-evw'; h.className = 'dv-evr'; d.className = 'dv-evd hide';
+        h.innerHTML = '<div><b>' + dvEsc(e.type) + '</b><small>' + dvEsc(dvStamp(e.createdAt)) + '</small></div><span class="dv-code ' + cls + '">' + dvEsc(code) + '</span>';
+        h.onclick = function () {
+          var opening = d.classList.contains('hide');
+          Array.prototype.forEach.call(wrap.querySelectorAll('.dv-evd'), function (x) { x.classList.add('hide'); });
+          dvOpenId = '';
+          if (opening) { d.classList.remove('hide'); dvOpenId = e.id; dvDetail(d, e.id); }
+        };
+        w.appendChild(h); w.appendChild(d); wrap.appendChild(w);
+      });
+      box.appendChild(wrap);
+    }).catch(handled);
+  }
+  function dvRefresh() { return Promise.all([dvSummary(), dvList()]); }
   function loadHook() {
     return api('/api/agent/business/webhook', { auth: true }).then(function (r) {
       $('dv-hurl').value = r.url || '';
-      var word = { DELIVERED: 'Delivered', FAILED: 'Failed', PENDING: 'Sending' };
-      var rows = (r.events || []).map(function (e) {
-        var st = e.status === 'PENDING' && e.attempts > 0 ? 'Retrying' : (word[e.status] || e.status);
-        return [(e.type === 'webhook.test' ? 'Test' : 'Deposit paid') + ' - ' + new Date(e.createdAt).toLocaleString(), st + (e.attempts > 1 ? ' (' + e.attempts + ' tries)' : '')];
-      });
-      if (!rows.length) { $('dv-hlog').innerHTML = '<p class="bz-note">No messages yet.</p>'; } else { fillRows($('dv-hlog'), rows); }
+      if (!dvSub) dvSub = r.url ? 'ev' : 'set';
     }).catch(handled);
   }
+  $('dv-hs-ev').onclick = function () { hookSub('ev'); };
+  $('dv-hs-set').onclick = function () { hookSub('set'); };
+  $('dv-hdays').onchange = function () { dvSummary(); };
+  $('dv-fbtn').onclick = function () { $('dv-fpanel').classList.toggle('hide'); this.classList.toggle('on'); };
+  $('dv-ftype').onchange = $('dv-fstat').onchange = function () { dvPage = 0; dvList(); };
+  $('dv-reload').onclick = function () { dvRefresh(); };
+  $('dv-prev').onclick = function () { if (dvPage > 0) { dvPage--; dvList(); } };
+  $('dv-next').onclick = function () { if (dvMore) { dvPage++; dvList(); } };
+  $('dv-livebtn').onclick = function () {
+    dvLive = !dvLive; this.classList.toggle('on', dvLive);
+    if (dvLive) { dvStart(); dvRefresh(); } else dvStop();
+  };
   $('dv-hsave').onclick = function () {
     askPin('Enter your PIN to save the webhook address').then(function (pin) {
       if (!pin) return;
@@ -1429,7 +1570,7 @@ def webhook():
   $('dv-htest').onclick = function () {
     busy($('dv-htest'), true, 'Send a test message'); say('dv-hmsg', '');
     api('/api/agent/business/webhook/test', { auth: true, body: {} })
-      .then(function () { say('dv-hmsg', 'Test message queued. It is sent within seconds.', true); setTimeout(loadHook, 15000); })
+      .then(function () { say('dv-hmsg', 'Test message queued. It is sent within seconds.', true); setTimeout(function () { if (dvSub === 'ev') dvRefresh(); }, 12000); })
       .catch(function (e) { if (!handled(e)) say('dv-hmsg', e.message || 'Could not send the test.'); })
       .then(function () { busy($('dv-htest'), false, 'Send a test message'); });
   };

@@ -44,9 +44,9 @@ public class SupportTicketService {
     private static final int MAX_AUDIO_MS = 185_000;
 
     /** One photo or voice note sent by an app: its name and the file as base64 (a data: address is accepted too); a voice note also says how long it is. */
-    public record FileIn(String name, String data, Integer durationMs) { }
+    public record FileIn(String name, String data, Integer durationMs, String waveform) { }
 
-    private record Stored(String name, String type, byte[] bytes, Integer durationMs) { }
+    private record Stored(String name, String type, byte[] bytes, Integer durationMs, String waveform) { }
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
@@ -405,7 +405,7 @@ public class SupportTicketService {
 
     private List<Map<String, Object>> messages(UUID ticketId, UUID viewerId, String viewerRole, boolean superAdmin) {
         Map<UUID, List<Map<String, Object>>> pics = new HashMap<>();
-        jdbc.query("SELECT id, message_id, name, content_type, size_bytes, duration_ms FROM support_ticket_files WHERE ticket_id = ? ORDER BY created_at, name",
+        jdbc.query("SELECT id, message_id, name, content_type, size_bytes, duration_ms, waveform FROM support_ticket_files WHERE ticket_id = ? ORDER BY created_at, name",
                 (RowCallbackHandler) rs -> {
                     Map<String, Object> f = new LinkedHashMap<>();
                     f.put("id", rs.getObject("id", UUID.class));
@@ -414,6 +414,8 @@ public class SupportTicketService {
                     f.put("size", rs.getInt("size_bytes"));
                     int ms = rs.getInt("duration_ms");
                     if (!rs.wasNull()) f.put("durationMs", ms);
+                    String wf = rs.getString("waveform");
+                    if (wf != null) f.put("waveform", wf);
                     pics.computeIfAbsent(rs.getObject("message_id", UUID.class), k -> new ArrayList<>()).add(f);
                 }, ticketId);
         final UUID viewer = viewerId == null ? new UUID(0L, 0L) : viewerId;
@@ -440,8 +442,8 @@ public class SupportTicketService {
         UUID mid = UUID.randomUUID();
         jdbc.update("INSERT INTO support_ticket_messages (id, ticket_id, sender_role, sender_id, body) VALUES (?, ?, ?, ?, ?)", mid, ticketId, role, senderId, body);
         for (Stored f : pics) {
-            jdbc.update("INSERT INTO support_ticket_files (id, message_id, ticket_id, name, content_type, size_bytes, data, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    UUID.randomUUID(), mid, ticketId, f.name(), f.type(), f.bytes().length, f.bytes(), f.durationMs());
+            jdbc.update("INSERT INTO support_ticket_files (id, message_id, ticket_id, name, content_type, size_bytes, data, duration_ms, waveform) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    UUID.randomUUID(), mid, ticketId, f.name(), f.type(), f.bytes().length, f.bytes(), f.durationMs(), f.waveform());
         }
     }
 
@@ -486,9 +488,15 @@ public class SupportTicketService {
             } else if (b.length > MAX_FILE_BYTES) {
                 throw new IllegalArgumentException("A photo is too large. Please choose a smaller one.");
             }
-            out.add(new Stored(fileName(f.name(), type), type, b, ms));
+            out.add(new Stored(fileName(f.name(), type), type, b, ms, ms == null ? null : cleanWaveform(f.waveform())));
         }
         return out;
+    }
+
+    /** The loudness bars from the recorder: 4 to 64 whole numbers 0-99 separated by commas. Anything else is dropped (the chat then draws a default shape). */
+    private static String cleanWaveform(String w) {
+        if (w == null || w.length() > 200 || !w.matches("[0-9]{1,2}(,[0-9]{1,2}){3,63}")) return null;
+        return w;
     }
 
     private static String imageType(byte[] b) {

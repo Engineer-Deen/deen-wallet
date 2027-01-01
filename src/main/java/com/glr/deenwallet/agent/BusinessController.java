@@ -152,6 +152,29 @@ public class BusinessController {
         return ResponseEntity.ok(Map.of("secret", webhooks.secret(u.getId(), r.rotate())));
     }
 
+    /** Totals for the Developer events dashboard (days: 1, 7 or 30). */
+    @GetMapping("/webhook/summary")
+    public ResponseEntity<Map<String, Object>> webhookSummary(@RequestParam(defaultValue = "7") int days) {
+        return ResponseEntity.ok(webhooks.summary(me().getId(), days));
+    }
+
+    @GetMapping("/webhook/events")
+    public ResponseEntity<Map<String, Object>> webhookEvents(@RequestParam(defaultValue = "10") int limit, @RequestParam(defaultValue = "0") int offset,
+                                                             @RequestParam(defaultValue = "") String type, @RequestParam(defaultValue = "") String status) {
+        return ResponseEntity.ok(webhooks.events(me().getId(), limit, offset, type, status));
+    }
+
+    @GetMapping("/webhook/events/{id}")
+    public ResponseEntity<Map<String, Object>> webhookEvent(@PathVariable String id) {
+        return ResponseEntity.ok(webhooks.event(me().getId(), id));
+    }
+
+    @PostMapping("/webhook/events/{id}/resend")
+    public ResponseEntity<Map<String, Object>> webhookResend(@PathVariable String id) {
+        webhooks.resend(me().getId(), id);
+        return ResponseEntity.ok(Map.of("queued", true));
+    }
+
     @PostMapping("/webhook/test")
     public ResponseEntity<Map<String, Object>> webhookTest() {
         webhooks.sendTest(me().getId());

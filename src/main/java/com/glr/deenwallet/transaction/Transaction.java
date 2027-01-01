@@ -115,6 +115,10 @@ public class Transaction {
     @Column(name = "refund_attempt", nullable = false)
     private int refundAttempt;
 
+    /** WALLET when the refund of a failed payout goes into the customer's DeenWallet balance by itself (see TransactionService.REFUND_TO_WALLET). */
+    @Column(name = "refund_destination", length = 10)
+    private String refundDestination;
+
     @Column(name = "failure_reason", length = 1000)
     private String failureReason;
 

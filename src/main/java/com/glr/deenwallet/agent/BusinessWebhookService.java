@@ -57,21 +57,7 @@ public class BusinessWebhookService {
         List<Object[]> a = em.createNativeQuery("SELECT webhook_url FROM business_accounts WHERE user_id = :u").setParameter("u", userId).getResultList();
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("url", a.isEmpty() || a.get(0) == null ? null : String.valueOf(a.get(0)));
-        List<Object[]> rows = em.createNativeQuery("SELECT id, event_type, status, attempts, last_status, last_error, CAST(EXTRACT(EPOCH FROM created_at) * 1000 AS bigint) "
-                + "FROM business_webhook_events WHERE user_id = :u ORDER BY created_at DESC LIMIT 20").setParameter("u", userId).getResultList();
-        List<Map<String, Object>> events = new ArrayList<>();
-        for (Object[] r : rows) {
-            Map<String, Object> e = new LinkedHashMap<>();
-            e.put("id", String.valueOf(r[0]));
-            e.put("type", r[1]);
-            e.put("status", r[2]);
-            e.put("attempts", ((Number) r[3]).intValue());
-            e.put("httpStatus", r[4] == null ? null : ((Number) r[4]).intValue());
-            e.put("error", r[5]);
-            e.put("createdAt", ((Number) r[6]).longValue());
-            events.add(e);
-        }
-        m.put("events", events);
+
         return m;
     }
 
@@ -150,6 +136,153 @@ public class BusinessWebhookService {
             return queue(userId, "deposit.completed", depositId, new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(event));
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    // ---- the events dashboard in the Developer screen: totals, deliveries, one delivery in full, and resend
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> summary(UUID userId, int days) {
+        int d = days <= 1 ? 1 : (days <= 7 ? 7 : 30);
+        String since = " AND created_at >= now() - (CAST(:d AS integer) * interval '1 day')";
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("days", d);
+        List<Object[]> byType = em.createNativeQuery("SELECT event_type, count(*) FROM business_webhook_events WHERE user_id = :u" + since
+                + " GROUP BY event_type ORDER BY count(*) DESC").setParameter("u", userId).setParameter("d", d).getResultList();
+        List<Map<String, Object>> types = new ArrayList<>();
+        long total = 0;
+        for (Object[] r : byType) {
+            long n = ((Number) r[1]).longValue();
+            total += n;
+            Map<String, Object> e = new LinkedHashMap<>();
+            e.put("type", r[0]);
+            e.put("count", n);
+            types.add(e);
+        }
+        List<Object[]> byCode = em.createNativeQuery("SELECT COALESCE(CAST(last_status AS varchar), 'none'), count(*) FROM business_webhook_events WHERE user_id = :u" + since
+                + " AND (status <> 'PENDING' OR attempts > 0) GROUP BY 1 ORDER BY 2 DESC").setParameter("u", userId).setParameter("d", d).getResultList();
+        List<Map<String, Object>> codes = new ArrayList<>();
+        for (Object[] r : byCode) {
+            Map<String, Object> e = new LinkedHashMap<>();
+            e.put("code", r[0]);
+            e.put("count", ((Number) r[1]).longValue());
+            codes.add(e);
+        }
+        long notDelivered = ((Number) em.createNativeQuery("SELECT count(*) FROM business_webhook_events WHERE user_id = :u" + since
+                + " AND (status = 'FAILED' OR (status = 'PENDING' AND attempts > 0))").setParameter("u", userId).setParameter("d", d).getSingleResult()).longValue();
+        m.put("total", total);
+        m.put("byEvent", types);
+        m.put("byStatus", codes);
+        m.put("notDelivered", notDelivered);
+        return m;
+    }
+
+    /** One page of deliveries, newest first. status: delivered, failed, retrying or empty for all. */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> events(UUID userId, int limit, int offset, String type, String status) {
+        int n = Math.max(1, Math.min(50, limit));
+        StringBuilder w = new StringBuilder("user_id = :u");
+        boolean byType = type != null && !type.isBlank();
+        if (byType) w.append(" AND event_type = :t");
+        if ("delivered".equals(status)) w.append(" AND status = 'DELIVERED'");
+        else if ("failed".equals(status)) w.append(" AND status = 'FAILED'");
+        else if ("retrying".equals(status)) w.append(" AND status = 'PENDING'");
+        var q = em.createNativeQuery("SELECT id, event_type, status, attempts, last_status, last_error, CAST(EXTRACT(EPOCH FROM created_at) * 1000 AS bigint) "
+                + "FROM business_webhook_events WHERE " + w + " ORDER BY created_at DESC LIMIT :l OFFSET :o");
+        q.setParameter("u", userId).setParameter("l", n + 1).setParameter("o", Math.max(0, offset));
+        if (byType) q.setParameter("t", type.trim());
+        List<Object[]> rows = q.getResultList();
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Object[] r : rows.size() > n ? rows.subList(0, n) : rows) out.add(row(r));
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("data", out);
+        m.put("hasMore", rows.size() > n);
+        return m;
+    }
+
+    private static Map<String, Object> row(Object[] r) {
+        Map<String, Object> e = new LinkedHashMap<>();
+        e.put("id", String.valueOf(r[0]));
+        e.put("type", r[1]);
+        e.put("status", r[2]);
+        e.put("attempts", ((Number) r[3]).intValue());
+        e.put("httpStatus", r[4] == null ? null : ((Number) r[4]).intValue());
+        e.put("error", r[5]);
+        e.put("createdAt", ((Number) r[6]).longValue());
+        return e;
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> event(UUID userId, String id) {
+        List<Object[]> rows = em.createNativeQuery("SELECT id, event_type, status, attempts, last_status, last_error, CAST(EXTRACT(EPOCH FROM created_at) * 1000 AS bigint), "
+                + "CAST(EXTRACT(EPOCH FROM delivered_at) * 1000 AS bigint), CAST(EXTRACT(EPOCH FROM next_attempt_at) * 1000 AS bigint), payload "
+                + "FROM business_webhook_events WHERE id = :i AND user_id = :u").setParameter("i", UUID.fromString(id)).setParameter("u", userId).getResultList();
+        if (rows.isEmpty()) throw new IllegalArgumentException("Message not found.");
+        Object[] r = rows.get(0);
+        Map<String, Object> e = row(r);
+        e.put("deliveredAt", r[7] == null ? null : ((Number) r[7]).longValue());
+        e.put("nextAttemptAt", "PENDING".equals(String.valueOf(r[2])) && r[8] != null ? ((Number) r[8]).longValue() : null);
+        e.put("payload", r[9]);
+        return e;
+    }
+
+    /** Sends a message again (a failed or delivered one) from the start. The receiver gets the same event id, so it can recognise it. */
+    public void resend(UUID userId, String id) {
+        Integer n = tx.execute(st -> em.createNativeQuery("UPDATE business_webhook_events SET status = 'PENDING', attempts = 0, next_attempt_at = now(), last_error = NULL, delivered_at = NULL "
+                + "WHERE id = :i AND user_id = :u AND status <> 'PENDING'").setParameter("i", UUID.fromString(id)).setParameter("u", userId).executeUpdate());
+        if (n == null || n == 0) throw new IllegalStateException("This message is already being sent.");
+    }
+
+    // ---- more events for the partner: a deposit was created, a withdrawal was created, completed or failed
+
+    private boolean queueEvent(UUID userId, String type, UUID depositId, boolean live, Map<String, Object> data) {
+        Map<String, Object> event = new LinkedHashMap<>();
+        event.put("id", UUID.randomUUID().toString());
+        event.put("type", type);
+        event.put("createdAt", java.time.Instant.now().toString());
+        event.put("livemode", live);
+        event.put("data", data);
+        try {
+            return queue(userId, type, depositId, new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(event));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** "deposit.created": a deposit was made and is waiting for the customer. Joins the caller's transaction. */
+    public void queueDepositCreated(UUID userId, UUID depositId, boolean live, String reference, String description, String customerName, long amountMinor) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", depositId.toString());
+        data.put("reference", reference);
+        data.put("description", description);
+        data.put("customerName", customerName);
+        data.put("currency", "SLE");
+        data.put("amount", java.math.BigDecimal.valueOf(amountMinor, 2));
+        data.put("status", "pending");
+        queueEvent(userId, "deposit.created", depositId, live, data);
+    }
+
+    /** "withdrawal.created", "withdrawal.completed" or "withdrawal.failed". Never breaks the withdrawal. */
+    @SuppressWarnings("unchecked")
+    public void queueWithdrawal(UUID withdrawalId, String type) {
+        try {
+            tx.executeWithoutResult(st -> {
+                List<Object[]> rows = em.createNativeQuery("SELECT user_id, amount_minor, fee_minor, method, failure_reason FROM business_withdrawals WHERE id = :i")
+                        .setParameter("i", withdrawalId).getResultList();
+                if (rows.isEmpty()) return;
+                Object[] r = rows.get(0);
+                Map<String, Object> data = new LinkedHashMap<>();
+                data.put("id", withdrawalId.toString());
+                data.put("currency", "SLE");
+                data.put("amount", java.math.BigDecimal.valueOf(((Number) r[1]).longValue(), 2));
+                data.put("fee", java.math.BigDecimal.valueOf(((Number) r[2]).longValue(), 2));
+                data.put("method", "bank".equals(String.valueOf(r[3])) ? "bank" : "mobile_money");
+                data.put("status", type.substring(type.indexOf('.') + 1));
+                if ("withdrawal.failed".equals(type)) data.put("reason", r[4]);
+                queueEvent(UUID.fromString(String.valueOf(r[0])), type, null, true, data);
+            });
+        } catch (RuntimeException e) {
+            log.warn("Webhook {} for withdrawal {} could not be queued: {}", type, withdrawalId, e.toString());
         }
     }
 

@@ -1,7 +1,9 @@
 package com.glr.deenwallet.transaction;
 
 import com.glr.deenwallet.email.EmailService;
+import com.glr.deenwallet.monime.CreateInternalTransferRequest;
 import com.glr.deenwallet.monime.CreatePaymentCodeRequest;
+import com.glr.deenwallet.monime.InternalTransferResult;
 import com.glr.deenwallet.monime.CreatePayoutRequest;
 import com.glr.deenwallet.monime.Money;
 import com.glr.deenwallet.monime.MonimeClient;
@@ -786,6 +788,8 @@ public class TransactionService {
 
     /** Where a wallet-funded transfer's money came from: the customer's DeenWallet balance (no phone number, no provider payment). */
     public static final String WALLET_MARKER = "WALLET";
+    /** Saved in refund_destination when a failed payout is to be refunded into the customer's DeenWallet balance automatically. */
+    public static final String REFUND_TO_WALLET = "WALLET";
     private static final String WALLET_PROVIDER = "wallet";
     /** Saved before the transfer id in the payment code column of a wallet-funded transfer: the wallet ledger entry is the proof of payment. */
     public static final String WALLET_PREFIX = "wb:";
@@ -1840,10 +1844,12 @@ public class TransactionService {
         transaction.setStatus(TransactionStatus.PAYOUT_FAILED);
         transaction.setFailureReason(clean);
         transaction.setPayoutFailedAt(Instant.now());
+        final boolean auto = autoRefundable(transaction);
+        transaction.setRefundDestination(auto && !isWalletFunded(transaction) ? REFUND_TO_WALLET : null);
         transactionRepository.save(transaction);
         recordAction(transaction.getId(), firstFailure ? "PAYOUT_FAILED" : "RESEND_FAILED", null, null, clean);
-        if (autoRefundable(transaction)) {
-            log.warn("Payout failed for wallet-funded transaction {} ({}); the DeenWallet balance is refunded automatically: {}",
+        if (auto) {
+            log.warn("Payout failed for transaction {} ({}); the customer's DeenWallet balance is refunded automatically: {}",
                     transaction.getTransactionCode(), transaction.getId(), clean);
             scheduleAutoRefund(transaction.getId());
             return;
@@ -1876,13 +1882,49 @@ public class TransactionService {
     }
 
     /**
-     * A transfer paid from the customer's DeenWallet balance whose payout failed goes back to that balance by itself, with no admin step.
-     * Not for WAEC pins or payment-link payments, and never for a row whose amounts do not add up (an admin checks that one).
+     * A transfer whose payout failed goes back into the customer's DeenWallet balance by itself, with no admin step, when the customer
+     * paid it from that balance, with mobile money (a normal instant transfer), or by bank or card on the provider's page (Withdraw from
+     * Bank / Card). Never for WAEC pins or payment-link payments (the payer there is not the account holder), and never for a row whose
+     * amounts do not add up (an admin checks that one).
      */
     private static boolean autoRefundable(Transaction t) {
-        return isWalletFunded(t) && t.getPaymentRequestId() == null
-                && (t.getServiceType() == TransactionServiceType.MOBILE_MONEY || t.getServiceType() == TransactionServiceType.BANK_TRANSFER)
-                && payoutAmountsConsistent(t);
+        if (t.getPaymentRequestId() != null) return false;
+        if (t.getServiceType() != TransactionServiceType.MOBILE_MONEY && t.getServiceType() != TransactionServiceType.BANK_TRANSFER) return false;
+        if (!payoutAmountsConsistent(t)) return false;
+        if (isWalletFunded(t)) return true;
+        return collectedFromCustomer(t) && t.getRefundAttempt() < 3 && walletRefundAmount(t) > 0;
+    }
+
+    /**
+     * True when the account owner's own money arrived in the main account: by mobile money, or on the provider's bank / card page
+     * (Withdraw from Bank / Card). Not the balance (handled separately) and not a payment-link payer (CARD or DEEN marker), whose money is not the account holder's.
+     */
+    private static boolean collectedFromCustomer(Transaction t) {
+        String s = t.getSourcePhone(), code = t.getMonimePaymentCodeId();
+        if (s == null || s.isBlank() || code == null || code.isBlank()) return false;
+        return !(WALLET_MARKER.equals(s) || CARD_MARKER.equals(s) || DEEN_MARKER.equals(s));
+    }
+
+    /**
+     * What goes back into the DeenWallet balance when a payout failed: everything the customer paid, except the provider's collection fee
+     * that was already taken when the money arrived (nothing is kept from a payment made from the balance). Returns 0 when the saved
+     * amounts do not allow a safe answer (no fee saved, a fee larger than the payment, or less than the amount to be sent): such a row
+     * is never refunded automatically.
+     */
+    public static long walletRefundAmount(Transaction t) {
+        long total = t.getTotalChargedValue() == null ? 0L : t.getTotalChargedValue();
+        if (total <= 0) return 0L;
+        if (isWalletFunded(t)) return total;
+        Long fee = t.getMonimeDepositFeeValue();
+        if (fee == null || fee < 0 || fee > total) return 0L;
+        long back = total - fee;
+        long amount = t.getAmountValue() == null ? 0L : t.getAmountValue();
+        return amount > 0 && back >= amount ? back : 0L;
+    }
+
+    /** Only a refund that was decided when the payout failed (or a balance-paid transfer) is done automatically. */
+    private static boolean autoRefundFlagged(Transaction t) {
+        return isWalletFunded(t) || REFUND_TO_WALLET.equals(t.getRefundDestination());
     }
 
     /** Starts the automatic refund right after the failure is saved (on its own thread, so the saved row is visible). The scheduler repeats it if this is missed. */
@@ -1915,15 +1957,17 @@ public class TransactionService {
     public void autoRefundWalletPayout(UUID id, boolean verifyWithProvider) {
         if (safety.isFrozen()) return;
         Transaction cur = transactionRepository.findById(id).orElse(null);
-        if (cur == null || cur.getStatus() != TransactionStatus.PAYOUT_FAILED || !autoRefundable(cur)) return;
+        if (cur == null || cur.getStatus() != TransactionStatus.PAYOUT_FAILED || !autoRefundable(cur) || !autoRefundFlagged(cur)) return;
         if (verifyWithProvider) assertPreviousPayoutFailed(cur);
         Boolean claimed = transactionTemplate.execute(st -> {
             Transaction t = transactionRepository.findByIdForUpdate(id).orElse(null);
-            if (t == null || t.getStatus() != TransactionStatus.PAYOUT_FAILED) return false;
+            if (t == null || t.getStatus() != TransactionStatus.PAYOUT_FAILED || !autoRefundable(t) || !autoRefundFlagged(t)) return false;
             t.setStatus(TransactionStatus.REFUND_PENDING);
             transactionRepository.save(t);
-            recordAction(id, "REFUND", null, null, "Refund of SLE " + display(t.getTotalChargedValue())
-                    + " to the customer's DeenWallet balance (automatic: the payout failed)");
+            long fee = isWalletFunded(t) ? 0L : (t.getMonimeDepositFeeValue() == null ? 0L : t.getMonimeDepositFeeValue());
+            recordAction(id, "REFUND", null, null, "Refund of SLE " + display(walletRefundAmount(t))
+                    + " to the customer's DeenWallet balance (automatic: the payout failed"
+                    + (fee > 0 ? "; only the provider's collection fee of SLE " + display(fee) + " is kept" : "") + ")");
             return true;
         });
         if (Boolean.TRUE.equals(claimed)) processRefund(id);
@@ -2171,6 +2215,10 @@ public class TransactionService {
             refundToWallet(t.getId());
             return;
         }
+        if (REFUND_TO_WALLET.equals(t.getRefundDestination())) {   // paid by mobile money, payout failed: the refund goes into the DeenWallet balance
+            refundMainToWallet(t);
+            return;
+        }
 
         if (t.getRefundPayoutId() != null) {
             resolveRefundPayout(t);
@@ -2234,6 +2282,99 @@ public class TransactionService {
         }
     }
 
+    /**
+     * Refund of a mobile-money transfer into the customer's DeenWallet balance. The money was collected into the MAIN account, but every
+     * balance must be covered by the DeenWallet (customers) account, so it is moved there FIRST (a fixed idempotency key, so a retry never
+     * moves it twice). Only when Monime says the move is completed is the balance credited, once. If the move is rejected, the refund is rolled back,
+     * nothing is credited, and an admin is alerted.
+     */
+    private void refundMainToWallet(Transaction t) {
+        final UUID id = t.getId();
+        final long amount = walletRefundAmount(t);
+        if (amount <= 0) {
+            rollbackRefund(id, "The refund amount could not be worked out safely from the saved fees.");
+            return;
+        }
+        final String main = monimeProperties.defaultFinancialAccountId();
+        final String wallet = userWallet.walletAccountId();
+        if (main == null || main.isBlank() || wallet == null || wallet.isBlank()) {
+            log.warn("Refund of {} waits: the main or the DeenWallet account is not set up on the server", t.getTransactionCode());
+            return;
+        }
+        String transferId = t.getRefundPayoutId();   // for this kind of refund it holds the id of the move between our two accounts
+        InternalTransferResult made = null;
+        if (transferId == null) {
+            try {
+                made = monimeClient.createInternalTransfer(
+                        CreateInternalTransferRequest.of(new Money(t.getAmountCurrency(), amount), main.trim(), wallet.trim(),
+                                "Refund to DeenWallet balance " + t.getTransactionCode()),
+                        "refundfund-" + id + (t.getRefundAttempt() > 0 ? "-" + t.getRefundAttempt() : ""));
+            } catch (org.springframework.web.client.ResourceAccessException e) {
+                log.warn("Moving the refund of {} to the DeenWallet account timed out; will retry", t.getTransactionCode());
+                return;
+            } catch (org.springframework.web.client.RestClientResponseException e) {
+                int status = e.getStatusCode().value();
+                if (status == 429 || status == 408 || status == 409 || status >= 500) {
+                    log.warn("Transient failure moving the refund of {} (HTTP {}); will retry", t.getTransactionCode(), status);
+                    return;
+                }
+                rollbackRefund(id, "The provider rejected moving the refund to the DeenWallet account (HTTP " + status + "): " + e.getResponseBodyAsString());
+                return;
+            }
+            if (made == null || made.id() == null || made.id().isBlank()) {
+                log.warn("Moving the refund of {} returned no transfer id; will retry with the same key", t.getTransactionCode());
+                return;
+            }
+            final String savedId = made.id();
+            transactionTemplate.executeWithoutResult(st ->
+                    transactionRepository.findByIdForUpdate(id).ifPresent(x -> {
+                        if (x.getStatus() == TransactionStatus.REFUND_PENDING && x.getRefundPayoutId() == null) {
+                            x.setRefundPayoutId(savedId);
+                            transactionRepository.save(x);
+                        }
+                    }));
+            transferId = savedId;
+        }
+        String state = made != null && made.status() != null ? made.status().toLowerCase() : "";
+        if (!state.equals("completed") && !isFailedState(state)) {
+            try {
+                InternalTransferResult now = monimeClient.getInternalTransfer(transferId);
+                state = now == null || now.status() == null ? "" : now.status().toLowerCase();
+            } catch (org.springframework.web.client.RestClientResponseException | org.springframework.web.client.ResourceAccessException e) {
+                return;   // try again next run
+            }
+        }
+        if (state.equals("completed")) {
+            finishWalletRefund(id, amount);
+        } else if (isFailedState(state)) {
+            rollbackRefund(id, "Moving the refund to the DeenWallet account ended as " + state + ".");
+        }   // otherwise it is still being processed: the scheduler looks again
+    }
+
+    private static boolean isFailedState(String s) {
+        return s.equals("failed") || s.equals("rejected") || s.equals("canceled") || s.equals("cancelled");
+    }
+
+    /** Credits the balance once (the wallet entry is keyed by the transfer) and marks the transfer Refunded, in one database transaction. Then tells the customer. */
+    private void finishWalletRefund(UUID id, long amount) {
+        Transaction done = transactionTemplate.execute(st -> {
+            Transaction x = transactionRepository.findByIdForUpdate(id).orElse(null);
+            if (x == null || x.getStatus() != TransactionStatus.REFUND_PENDING) return null;
+            userWallet.refundForTransaction(x.getUserId(), x.getId(), amount, "Refund: " + walletNote(x));
+            x.setStatus(TransactionStatus.REFUNDED);
+            transactionRepository.save(x);
+            recordAction(x.getId(), "REFUND_SENT", null, null, "Refunded SLE " + display(amount) + " to the customer's DeenWallet balance (automatic: the payout failed)");
+            return x;
+        });
+        if (done == null) return;
+        long fee = done.getMonimeDepositFeeValue() == null ? 0L : done.getMonimeDepositFeeValue();
+        notifyUser(done, "TRANSACTION_REFUNDED", "Transfer failed - money returned",
+                "Transfer " + done.getTransactionCode() + " could not be delivered. SLE " + display(amount) + " has been returned to your DeenWallet account.");
+        userRepository.findById(done.getUserId()).ifPresent(u ->
+                emailService.sendTransferRefundedToWalletEmail(u.getEmail(), done.getTransactionCode(), recipientLabel(done),
+                        display(done.getTotalChargedValue()), display(fee), display(amount), done.getFailureReason()));
+    }
+
     private void resolveRefundPayout(Transaction t) {
         if (t.getRefundPayoutId() == null || t.getStatus() != TransactionStatus.REFUND_PENDING) return;
         PayoutResult p;
@@ -2275,6 +2416,7 @@ public class TransactionService {
                     tx.setStatus(TransactionStatus.PAYOUT_FAILED);
                     tx.setRefundPayoutId(null);
                     tx.setRefundAttempt(tx.getRefundAttempt() + 1);
+                    if (tx.getRefundAttempt() >= 3) tx.setRefundDestination(null);   // after three tries an admin decides
                     transactionRepository.save(tx);
                     recordAction(tx.getId(), "REFUND_FAILED", null, null, detail + " The refund was rolled back; no refund was sent.");
                     adminAlerts.notifyAdmins(null, "failed-payouts", "REFUND_REVIEW", "Refund did not go through",
@@ -2458,6 +2600,7 @@ public class TransactionService {
                 t.setSourcePhone(newPhone);
                 t.setSourceProviderId(newProvider);
             }
+            t.setRefundDestination(null);   // an admin refund always goes to the paying number
             t.setStatus(TransactionStatus.REFUND_PENDING);
             transactionRepository.save(t);
             recordAction(transactionId, "REFUND", adminId, adminEmail,

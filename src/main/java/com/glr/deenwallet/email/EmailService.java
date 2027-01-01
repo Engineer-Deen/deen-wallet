@@ -216,6 +216,21 @@ public class EmailService {
     }
 
     @Async("emailTaskExecutor")
+    public void sendTransferRefundedToWalletEmail(String toEmail, String transactionCode, String recipientLabel, String paid, String collectionFee, String refunded, String reason) {
+        java.util.List<String[]> rows = new java.util.ArrayList<>();
+        rows.add(new String[]{"Transfer", transactionCode});
+        rows.add(new String[]{"Sent to", recipientLabel});
+        rows.add(new String[]{"You paid", "SLE " + paid});
+        if (collectionFee != null && !collectionFee.equals("0") && !collectionFee.equals("0.00")) rows.add(new String[]{"Payment provider's collection fee", "SLE " + collectionFee});
+        rows.add(new String[]{"Returned to your DeenWallet account", "SLE " + refunded});
+        rows.add(new String[]{"Why it failed", reason == null || reason.isBlank() ? "The transfer could not be completed." : reason});
+        send(toEmail, "Your money was returned to your DeenWallet account: transfer " + transactionCode,
+                EmailTemplates.detailsEmail("Transfer failed - your money is back",
+                        "We could not deliver your transfer, so the money has been returned to your DeenWallet account. You can use it straight away for another transfer, or withdraw it.",
+                        rows, "Questions? Contact DeenWallet Transfer Support and quote reference " + transactionCode + "."));
+    }
+
+    @Async("emailTaskExecutor")
     public void sendRefundCompletedEmail(String toEmail, String transactionCode, String totalCharged, String payerPhone) {
         send(toEmail, "Refund sent " + transactionCode,
                 EmailTemplates.refundCompletedEmail(transactionCode, totalCharged, payerPhone));

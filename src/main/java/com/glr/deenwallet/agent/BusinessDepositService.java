@@ -137,6 +137,7 @@ public class BusinessDepositService {
                         .setParameter("c", cust.isEmpty() ? null : cust).setParameter("a", amountMinor).setParameter("b", feeBps).setParameter("f", testFee)
                         .setParameter("n", Math.max(0L, amountMinor - testFee)).setParameter("m", minutes)
                         .setParameter("cb", custBps).setParameter("cf", feeOf(amountMinor, custBps)).executeUpdate();
+                webhooks.queueDepositCreated(userId, testId, false, ref, desc.isEmpty() ? null : desc, cust.isEmpty() ? null : cust, amountMinor);
                 List<Object[]> madeTest = em.createNativeQuery(VIEW_SQL + "WHERE d.id = :i").setParameter("i", testId).getResultList();
                 return new Result(view(madeTest.get(0)), true);
             }
@@ -165,6 +166,7 @@ public class BusinessDepositService {
                     .setParameter("c", cust.isEmpty() ? null : cust).setParameter("a", amountMinor).setParameter("b", feeBps).setParameter("f", fee)
                     .setParameter("n", net).setParameter("pr", link.id()).setParameter("m", minutes)
                     .setParameter("cb", custBps).setParameter("cf", customerFee).setParameter("rs", reserve).executeUpdate();
+            webhooks.queueDepositCreated(userId, id, true, ref, desc.isEmpty() ? null : desc, cust.isEmpty() ? null : cust, amountMinor);
             List<Object[]> made = em.createNativeQuery(VIEW_SQL + "WHERE d.id = :i").setParameter("i", id).getResultList();
             return new Result(view(made.get(0)), true);
         });
