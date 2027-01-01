@@ -64,6 +64,8 @@ public class CrossBorderTransferService {
     private final com.glr.deenwallet.userwallet.UserWalletService wallet;
     private final com.glr.deenwallet.userwallet.WalletSweepService sweeps;
     private final ObjectMapper mapper = new ObjectMapper();
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.glr.deenwallet.safety.MoneySafetyService safety;
     private final com.glr.deenwallet.kyc.KycLimitService limits;
     /** One customer at a time while the limit is re-checked and the transfer saved, so two taps at once cannot both pass. */
     private final java.util.concurrent.ConcurrentHashMap<UUID, Object> userLocks = new java.util.concurrent.ConcurrentHashMap<>();
@@ -97,6 +99,7 @@ public class CrossBorderTransferService {
      * clientRequestId from the same user returns the transfer already created instead of making a second one.
      */
     public CrossBorderTransfer start(StartCommand c, UUID clientRequestId) {
+        safety.requireOpenForCustomers();
         if (!props.enabled()) throw new IllegalStateException("International transfers are not available yet.");
         if (!crypto.isConfigured()) throw new IllegalStateException("International transfers are temporarily unavailable.");
         validate(c);
@@ -173,6 +176,7 @@ public class CrossBorderTransferService {
      * units (100 = SLE 1.00); the transfer amounts are in SLE.
      */
     public CrossBorderTransfer startFromWallet(StartCommand c, UUID clientRequestId) {
+        safety.requireOpenForCustomers();
         if (!props.enabled()) throw new IllegalStateException("International transfers are not available yet.");
         if (!crypto.isConfigured()) throw new IllegalStateException("International transfers are temporarily unavailable.");
         validate(c);
@@ -276,6 +280,7 @@ public class CrossBorderTransferService {
 
     /** Asks pawaPay to collect the sender's payment. A temporary problem is retried a few times; a refusal ends the transfer. */
     private void startDeposit(CrossBorderTransfer t) {
+        if (safety.isFrozen()) return;   // frozen: waits here and starts after a super admin resumes
         PawaPayResponse r = client.initiateDeposit(t.getDepositId(), t.getPayerProvider(), t.getPayerPhone(),
                 amount(paid(t)), t.getSendCurrency(), t.getId().toString(), "DeenWallet Transfer");
         if (r.accepted()) {
@@ -323,6 +328,7 @@ public class CrossBorderTransferService {
 
     /** Asks pawaPay to pay the recipient. If it cannot be done, the sender is refunded. */
     private void sendRemittance(CrossBorderTransfer t) {
+        if (safety.isFrozen()) return;   // frozen: the money is collected and waits here until a super admin resumes
         PawaPayResponse r = client.initiateRemittance(buildRemittance(t));
         if (r.accepted()) {
             apply(t.getId(), EnumSet.of(CrossBorderStatus.COLLECTED), x -> {
@@ -389,6 +395,7 @@ public class CrossBorderTransferService {
 
     /** Starts and follows the refund of a failed transfer. If it cannot be completed, the transfer goes to REVIEW for an admin. */
     private void driveRefund(CrossBorderTransfer t) {
+        if (safety.isFrozen()) return;   // refunds wait while money movement is frozen
         if (paidFromWallet(t)) { refundToWallet(t); return; }
         if (t.getRefundStatus() == null) {
             PawaPayResponse r = client.initiateRefund(t.getRefundId(), t.getDepositId(), amount(paid(t)), t.getSendCurrency());

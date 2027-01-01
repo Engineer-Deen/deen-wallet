@@ -1699,7 +1699,9 @@
         .mail-thread::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
         .mail-thread::-webkit-scrollbar-thumb { background: #C5D0D6; border-radius: 6px; }
         /* A ticket opens as its own page: details on top, messages in the middle, reply box at the bottom. */
-        #tab-admin-messaging.tk-open { display: flex; flex-direction: column; overflow: hidden; }
+        #tab-admin-messaging.tk-open { display: flex; flex-direction: column; overflow: hidden; padding-bottom: max(8px, env(safe-area-inset-bottom)) !important; }
+        /* An open ticket is a full chat page: the bottom bar steps aside until the chat is closed. */
+        body:has(#tab-admin-messaging.tk-open) .bottom-nav { display: none !important; }
         #messaging-ticket-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
         .tkv-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         .tkv-title { min-width: 0; font-size: 14px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3685,6 +3687,7 @@
                     <button type="button" class="kc-chip" data-kc-filter="APPROVED">Verified</button>
                     <button type="button" class="kc-chip" data-kc-filter="REJECTED">Rejected</button>
                     <button type="button" class="kc-chip" data-kc-filter="ALL">All</button>
+                    <button type="button" class="kc-chip" data-kc-filter="LIMITS">Limit updates</button>
                 </div>
                 <div class="fp-toolbar">
                     <div class="search-bar"><input id="kc-search" placeholder="Name, email, phone or account number" autocomplete="off" /></div>
@@ -4531,9 +4534,12 @@
             window.dwOnBackButton = function () {
                 if (pinModalOverlay && pinModalOverlay.classList.contains('active')) return true;
                 if (window.DWVoice && DWVoice.closeEmoji()) return true;     // the emoji panel closes first
+                var openPhoto = document.querySelector('.tk-viewer');
+                if (openPhoto) { openPhoto.remove(); return true; }          // an open photo closes before anything else
                 var $id = function (id) { return document.getElementById(id); };
                 var shown = function (el) { return !!el && (el.offsetParent !== null || el.getClientRects().length > 0); };
 
+                if (window.agSecBack && window.agSecBack()) return true;   // a section open inside the agent window: Back returns to the agent first
                 // 1. A window that is open: close it, like its Close button.
                 var ask = $id('modal-overlay');
                 if (ask && ask.classList.contains('active')) {
@@ -5602,7 +5608,14 @@
             });
             function closeAgent() { document.getElementById('ag-modal-overlay').classList.remove('active'); }
             document.getElementById('ag-modal-overlay').addEventListener('click', function (e) { if (e.target === this) closeAgent(); });
+            var agSec = null;   // the section open inside the agent window (money, shop, waec, dev, docs), or null for the main page
+            function agSecBack() {
+                if (agSec && agCur && document.getElementById('ag-modal-overlay').classList.contains('active')) { agSec = null; renderAgent(agCur); return true; }
+                return false;
+            }
+            window.agSecBack = agSecBack;
             function openAgent(id) {
+                agSec = null;
                 var box = document.getElementById('ag-modal');
                 box.innerHTML = '<div class="loading-state"><div class="spinner"></div>Loading&hellip;</div>';
                 document.getElementById('ag-modal-overlay').classList.add('active');
@@ -5613,11 +5626,12 @@
             }
             function renderAgent(d) {
                 agCur = d;
+                var S = {};   // the body of each section; the main page only lists them
                 var h = '<div class="fp-card-top"><h3 style="margin:0;font-size:17px;">' + escapeHtml(d.fullName) + '</h3>' + agPill(d.status) + '</div>';
                 h += '<div class="fp-section-title">Person</div>' + agRow('Agent code', d.agentCode) + agRow('Phone', d.phone) + agRow('Email', d.email + (d.emailVerified ? '' : ' (not confirmed)')) + agRow('Account number', d.accountNumber) + agRow('Applied', fpTime(d.createdAt));
                 if (d.status === 'APPROVED' || d.status === 'SUSPENDED') {
                     var am = function (n) { return 'SLE ' + (Number(n || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
-                    h += '<div class="fp-section-title">Money</div>' + agRow('Wallet balance', am(d.balanceMinor)) + agRow('Cash outs paid', (d.paidCount || 0) + ' (' + am(d.paidMinor) + ')') + agRow('Cash ins', (d.cashInCount || 0) + ' (' + am(d.cashInMinor) + ')') + agRow('Commission earned', am(d.commissionMinor)) + agRow('Withdrawn', am(d.withdrawnMinor));
+                    S.money = '' + agRow('Wallet balance', am(d.balanceMinor)) + agRow('Cash outs paid', (d.paidCount || 0) + ' (' + am(d.paidMinor) + ')') + agRow('Cash ins', (d.cashInCount || 0) + ' (' + am(d.cashInMinor) + ')') + agRow('Commission earned', am(d.commissionMinor)) + agRow('Withdrawn', am(d.withdrawnMinor));
                 }
                 h += '<div class="fp-section-title">Account</div>' + agRow('Account', d.locked ? 'Locked' : (d.active === false ? 'Deactivated' : 'Active'))
                     + agRow('Login attempts', String(d.loginFailedAttempts || 0)) + (d.loginLockedUntil ? agRow('Login paused until', fpTime(d.loginLockedUntil)) : '') + agRow('PIN attempts', String(d.pinAttempts || 0));
@@ -5631,7 +5645,7 @@
                     + '<input id="ag-e-email" maxlength="150" placeholder="Email" autocomplete="off" value="' + escapeHtml(d.email || '') + '" />'
                     + '<input id="ag-e-phone" maxlength="12" placeholder="+232XXXXXXXX" autocomplete="off" value="' + escapeHtml(d.phone || '') + '" />'
                     + '<div class="fp-actions"><button class="btn-primary" id="ag-e-save">Save details</button></div></div>';
-                h += '<div class="fp-section-title">Shop</div>' + agRow('Shop or business', d.shopName) + agRow('Address', d.address) + agRow('City or town', d.city);
+                S.shop = '' + agRow('Shop or business', d.shopName) + agRow('Address', d.address) + agRow('City or town', d.city);
                 h += '<div class="fp-section-title">Identity</div>' + agRow('Document', AG_ID[d.idType] || d.idType) + agRow('ID number', d.idNumber);
                 h += '<div class="fp-section-title">Photos</div><div id="ag-photos" style="display:flex;gap:8px;flex-wrap:wrap;">'
                     + [['FRONT', 'ID front'], ['BACK', 'ID back'], ['SELFIE', 'Selfie with ID']].map(function (p) {
@@ -5639,13 +5653,13 @@
                     }).join('') + '</div><div id="ag-photo-view" style="margin-top:10px;"></div>';
                 if (d.waec) {
                     var w = d.waec, wm = function (n) { return 'SLE ' + (Number(n || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
-                    h += '<div class="fp-section-title">WAEC pin selling</div>' + agRow('Status', AG_LABEL[w.status] || w.status) + agRow('Requested', fpTime(w.requestedAt))
+                    S.waec = '' + agRow('Status', AG_LABEL[w.status] || w.status) + agRow('Requested', fpTime(w.requestedAt))
                         + agRow('What they do', w.occupation) + agRow('Why they want to sell', w.reason)
                         + (w.reviewedAt ? agRow('Decided by', (w.reviewedBy || '') + ' - ' + fpTime(w.reviewedAt)) : '') + (w.rejectReason ? agRow('Reason', w.rejectReason) : '')
                         + (w.status === 'APPROVED' || w.status === 'SUSPENDED' ? agRow('Sales', (w.sales || 0) + ' (' + (w.pins || 0) + ' pins)') + agRow('Commission earned', wm(w.commissionMinor)) : '');
                     var wacts = { PENDING: [['APPROVE', 'Approve WAEC', 'btn-primary'], ['REJECT', 'Reject', 'btn-danger']], APPROVED: [['SUSPEND', 'Pause WAEC', 'btn-danger']], SUSPENDED: [['REINSTATE', 'Resume WAEC', 'btn-primary']], REJECTED: [] }[w.status] || [];
                     if (wacts.length) {
-                        h += '<div class="fp-verify"><input id="ag-wreason" maxlength="300" placeholder="Reason (needed to reject or pause; the agent will see it)" autocomplete="off" />'
+                        S.waec += '<div class="fp-verify"><input id="ag-wreason" maxlength="300" placeholder="Reason (needed to reject or pause; the agent will see it)" autocomplete="off" />'
                             + '<input id="ag-wpin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
                             + '<div class="fp-actions">' + wacts.map(function (a) { return '<button class="' + a[2] + '" data-agw="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
                     }
@@ -5654,25 +5668,25 @@
                     var bz = d.business, bzm = function (n) { return 'SLE ' + (Number(n || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
                     var BZ_TYPE = { RETAIL: 'Shop or retail', ONLINE_STORE: 'Online store', SERVICES: 'Services', EDUCATION: 'School or education', FINTECH: 'Fintech or payments', NGO: 'NGO or charity', OTHER: 'Other' };
                     var BZ_VOL = { LT_10K: 'Less than SLE 10,000', '10K_100K': 'SLE 10,000 to 100,000', '100K_1M': 'SLE 100,000 to 1,000,000', GT_1M: 'More than SLE 1,000,000' };
-                    h += '<div class="fp-section-title">Developer account</div>' + agRow('Status', AG_LABEL[bz.status] || bz.status) + agRow('Business', bz.businessName)
+                    S.dev = '' + agRow('Status', AG_LABEL[bz.status] || bz.status) + agRow('Business', bz.businessName)
                         + agRow('Kind of business', BZ_TYPE[bz.businessType] || bz.businessType) + (bz.website ? agRow('Website', bz.website) : '')
                         + agRow('What it does', bz.description) + agRow('Why it needs the API', bz.purpose) + agRow('Expects each month', BZ_VOL[bz.expectedVolume] || bz.expectedVolume)
                         + agRow('Agreement', 'Version ' + bz.agreementVersion + ', signed as ' + bz.signedName + ' on ' + fpTime(bz.acceptedAt)) + agRow('Applied', fpTime(bz.requestedAt))
                         + (bz.status === 'APPROVED' || bz.status === 'SUSPENDED' ? agRow('Customer pays on top', (bz.customerFeeBps / 100).toFixed(2) + '%') + agRow('Customer pays on card', (bz.cardFeeBps / 100).toFixed(2) + '%') + agRow('Business pays on deposit', (bz.feeBps / 100).toFixed(2) + '%') + agRow('Business pays on withdrawal', (bz.withdrawFeeBps / 100).toFixed(2) + '%') + agRow('Hidden payout reserve', bzm(bz.reserveMinor)) + agRow('Daily limit', bzm(bz.dailyLimitMinor)) + agRow('Business wallet', bzm(bz.balanceMinor)) : '')
                         + (bz.reviewedAt ? agRow('Decided by', (bz.reviewedBy || '') + ' - ' + fpTime(bz.reviewedAt)) : '') + (bz.rejectReason ? agRow('Reason', bz.rejectReason) : '');
-                    h += '<div class="fp-section-title">Business documents</div>';
+                    S.docs = '';
                     if (bz.documents && bz.documents.length) {
-                        h += bz.documents.map(function (bd) {
+                        S.docs += bz.documents.map(function (bd) {
                             return '<div class="fp-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;"><span style="word-break:break-word;">' + escapeHtml(bd.name) + ' <small style="color:var(--muted);">(' + (bd.sizeBytes >= 1048576 ? (bd.sizeBytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bd.sizeBytes / 1024)) + ' KB') + ')</small></span>'
                                 + '<span style="display:flex;gap:6px;flex-shrink:0;"><button class="btn-sm refresh" type="button" data-bdoc="' + escapeHtml(bd.id) + '" data-mode="view">View</button><button class="btn-sm refresh" type="button" data-bdoc="' + escapeHtml(bd.id) + '" data-mode="dl">Download</button></span></div>';
                         }).join('') + '<div id="ag-bdoc-view" style="margin-top:10px;"></div><div class="fp-sub">Each time a document is opened or downloaded it is recorded.</div>';
                     } else {
-                        h += '<div class="fp-sub">The agent did not add any business documents.</div>';
+                        S.docs += '<div class="fp-sub">The agent did not add any business documents.</div>';
                     }
                     var bacts = { PENDING: [['APPROVE', 'Approve', 'btn-primary'], ['REJECT', 'Reject', 'btn-danger']], APPROVED: [['UPDATE', 'Save fee and limit', 'btn-primary'], ['SUSPEND', 'Suspend', 'btn-danger']], SUSPENDED: [['REINSTATE', 'Reinstate', 'btn-primary']], REJECTED: [] }[bz.status] || [];
                     if (bacts.length) {
                         var bterms = bz.status === 'PENDING' || bz.status === 'APPROVED';
-                        h += '<div class="fp-verify"><span style="color:var(--muted);">Check the agent, the business and the answers before you approve. The agent has already been ID-verified.</span>'
+                        S.dev += '<div class="fp-verify"><span style="color:var(--muted);">Check the agent, the business and the answers before you approve. The agent has already been ID-verified.</span>'
                             + (bterms ? '<span style="color:var(--muted);">Customer pays on top (%)</span><input id="ag-bcust" inputmode="decimal" maxlength="5" autocomplete="off" value="' + (bz.status === 'APPROVED' ? (bz.customerFeeBps / 100).toFixed(2) : '2') + '" />'
                                 + '<span style="color:var(--muted);">Customer pays on top for a card (%)</span><input id="ag-bcard" inputmode="decimal" maxlength="5" autocomplete="off" value="' + (bz.status === 'APPROVED' ? (bz.cardFeeBps / 100).toFixed(2) : '2.50') + '" />'
                                 + '<span style="color:var(--muted);">Business pays on a deposit (%)</span><input id="ag-bfee" inputmode="decimal" maxlength="5" autocomplete="off" value="' + (bz.status === 'APPROVED' ? (bz.feeBps / 100).toFixed(2) : '0') + '" />'
@@ -5682,6 +5696,29 @@
                             + '<input id="ag-bpin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
                             + '<div class="fp-actions">' + bacts.map(function (a) { return '<button class="' + a[2] + '" data-agb="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
                     }
+                }
+                var SEC_TITLE = { money: 'Money', shop: 'Shop', waec: 'WAEC pin selling', dev: 'Developer account', docs: 'Business documents' };
+                var secSum = {
+                    money: 'Balance SLE ' + (Number(d.balanceMinor || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                    shop: [d.shopName, d.city].filter(Boolean).join(', '),
+                    waec: d.waec ? (AG_LABEL[d.waec.status] || d.waec.status) : '',
+                    dev: d.business ? (AG_LABEL[d.business.status] || d.business.status) : '',
+                    docs: d.business ? ((d.business.documents || []).length + ' file' + ((d.business.documents || []).length === 1 ? '' : 's')) : ''
+                };
+                var secRows = Object.keys(SEC_TITLE).filter(function (k) { return S[k] != null; }).map(function (k) {
+                    return '<div class="audit-row" data-ags="' + k + '" style="cursor:pointer;"><div class="audit-main"><div class="audit-title">' + SEC_TITLE[k] + '</div>'
+                        + '<div class="audit-sub">' + escapeHtml(secSum[k] || '') + '</div></div><div class="audit-time" style="font-size:20px;">&rsaquo;</div></div>';
+                }).join('');
+                if (secRows) h += '<div class="fp-section-title">Details</div>' + secRows;
+                if (agSec && S[agSec] == null) agSec = null;
+                if (agSec) {
+                    document.getElementById('ag-modal').innerHTML = '<div class="fp-card-top"><button type="button" class="btn-sm refresh" id="ag-sec-back">&larr; Back</button>' + agPill(d.status) + '</div>'
+                        + '<h3 style="margin:10px 0 2px;font-size:17px;">' + escapeHtml(SEC_TITLE[agSec]) + '</h3><div class="fp-sub" style="margin:0 0 6px;">' + escapeHtml(d.fullName) + '</div>'
+                        + S[agSec] + '<div class="fp-actions"><button class="btn-outline" id="ag-close">Close</button></div>';
+                    document.getElementById('ag-modal').scrollTop = 0;
+                    document.getElementById('ag-sec-back').addEventListener('click', agSecBack);
+                    document.getElementById('ag-close').addEventListener('click', closeAgent);
+                    return;
                 }
                 if (d.reviewedAt) h += '<div class="fp-section-title">Decision</div>' + agRow('By', d.reviewedBy) + agRow('When', fpTime(d.reviewedAt)) + (d.rejectReason ? agRow('Reason', d.rejectReason) : '');
                 var acts = { PENDING: [['APPROVE', 'Approve', 'btn-primary'], ['REJECT', 'Reject', 'btn-danger']], APPROVED: [['SUSPEND', 'Suspend', 'btn-danger']], SUSPENDED: [['REINSTATE', 'Reinstate', 'btn-primary']], REJECTED: [] }[d.status] || [];
@@ -5701,17 +5738,17 @@
                 return URL.createObjectURL(new Blob([u], { type: type }));
             }
             document.getElementById('ag-modal').addEventListener('click', function (ev) {
+                var secRow = ev.target.closest('[data-ags]');
+                if (secRow && agCur) { agSec = secRow.getAttribute('data-ags'); renderAgent(agCur); document.getElementById('ag-modal').scrollTop = 0; return; }
                 var bdb = ev.target.closest('[data-bdoc]');
                 if (bdb && agCur) {
                     var isDl = bdb.getAttribute('data-mode') === 'dl', bview = document.getElementById('ag-bdoc-view');
                     bdb.disabled = true;
                     if (!isDl) bview.innerHTML = '<div class="loading-state"><div class="spinner"></div>Loading&hellip;</div>';
                     adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/business-document/' + encodeURIComponent(bdb.getAttribute('data-bdoc'))).then(function (f) {
+                        if (isDl) { window.DWSave.save(f.name, f.contentType, f.data); return; }
                         var url = dwBlobUrl(f.contentType, f.data);
-                        if (isDl) {
-                            var a = document.createElement('a'); a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
-                            setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-                        } else if (f.contentType === 'application/pdf') {
+                        if (f.contentType === 'application/pdf') {
                             bview.innerHTML = '<iframe title="Document" style="width:100%;height:440px;border:1px solid var(--border);border-radius:12px;" src="' + url + '"></iframe>';
                         } else {
                             bview.innerHTML = '<img alt="" style="width:100%;border-radius:12px;border:1px solid var(--border);" src="' + url + '" />';
@@ -7559,6 +7596,10 @@
                     html += '<div class="fp-sub" style="margin-top:10px;">Photos are removed after a decision.</div>';
                 }
 
+                if (d.status === 'APPROVED' && c.id) {
+                    html += '<div class="fp-section-title">Account type and limits</div><div id="kc-lim"><div class="loading-state"><div class="spinner"></div>Loading…</div></div>';
+                }
+
                 if (d.canApprove || d.canReject || d.canRevoke) {
                     html += '<div class="fp-section-title">Decision</div>';
                     if (d.canApprove) html += '<div class="fp-sub">Approving raises this customer to SLE ' + escapeHtml((Number(d.verifiedDailyLimitMinor) / 100).toLocaleString()) + ' per day.</div>';
@@ -7586,8 +7627,128 @@
                 bindKycModal(d);
             }
 
+            // Account type and limits of a verified customer, and the update requests (Student, Business, Other)
+            var LM_LABEL = { STANDARD: 'Standard', STUDENT: 'Student', BUSINESS: 'Business', OTHER: 'Other' };
+            var LM_STATUS = { OPEN: 'Waiting for the customer', SUBMITTED: 'Details received', APPROVED: 'Approved', DECLINED: 'Declined' };
+            function lmSle(minor) { return (Number(minor || 0) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+            function lmNum(s) { var n = parseFloat(String(s || '').replace(/,/g, '')); return isNaN(n) ? null : n; }
+            function lmOpts(sel, std) {
+                return (std ? ['STANDARD'] : []).concat(['STUDENT', 'BUSINESS', 'OTHER']).map(function (k) {
+                    return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + LM_LABEL[k] + '</option>';
+                }).join('');
+            }
+            function lmBlobUrl(type, b64) {
+                var bin = atob(b64), u = new Uint8Array(bin.length);
+                for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+                return URL.createObjectURL(new Blob([u], { type: type }));
+            }
+            function lmReq(r, v) {
+                var h = '<div class="kc-photo" data-lm-req="' + escapeHtml(r.id) + '" style="margin-top:10px;"><div class="top"><span>' + escapeHtml(LM_STATUS[r.status] || r.status) + '</span>'
+                    + '<span class="fp-sub" style="margin:0;">' + escapeHtml(kcTime(r.submittedAt || r.createdAt)) + '</span></div>';
+                if (r.message) h += '<div class="fp-sub">You asked: ' + escapeHtml(r.message) + '</div>';
+                if (r.status !== 'OPEN') {
+                    h += fpRow('Says they are', LM_LABEL[r.profile] || r.profile) + fpRow('School, employer or business', r.schoolOrEmployer || '—')
+                        + (r.idNumber ? fpRow('ID number', r.idNumber) : '') + fpRow('Why', r.reason || '—') + fpRow('Expects each month', 'SLE ' + lmSle(r.expectedMonthlyMinor));
+                }
+                (r.files || []).forEach(function (f) {
+                    h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;"><span style="word-break:break-word;">' + escapeHtml(f.name) + '</span>'
+                        + '<span style="display:flex;gap:6px;flex-shrink:0;"><button class="btn-sm refresh" type="button" data-lm-file="' + escapeHtml(f.id) + '" data-mode="view">View</button>'
+                        + '<button class="btn-sm refresh" type="button" data-lm-file="' + escapeHtml(f.id) + '" data-mode="dl">Download</button></span></div>';
+                });
+                if (r.decisionNote) h += fpRow('Note', r.decisionNote);
+                if (r.status === 'SUBMITTED') {
+                    h += '<div class="fp-verify"><span style="color:var(--muted);">Check the details and the document, then set the account type and limits</span>'
+                        + '<select class="lm-r-prof">' + lmOpts(r.profile, false) + '</select>'
+                        + '<input class="lm-r-daily" inputmode="decimal" maxlength="12" placeholder="Daily transaction limit in SLE" autocomplete="off" value="' + escapeHtml(String(v.dailyLimitMinor / 100)) + '" />'
+                        + '<input class="lm-r-max" inputmode="decimal" maxlength="12" placeholder="Most the balance can hold in SLE" autocomplete="off" value="' + escapeHtml(String(v.maxBalanceMinor / 100)) + '" />'
+                        + '<input class="lm-r-note" maxlength="300" placeholder="Note (needed to decline; the customer sees it)" autocomplete="off" />'
+                        + '<input class="lm-r-pin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
+                        + '<div class="fp-actions"><button class="btn-primary" data-lm="approve">Approve and set limits</button><button class="btn-danger" data-lm="decline">Decline</button></div>';
+                } else if (r.status === 'OPEN') {
+                    h += '<div class="fp-verify"><input class="lm-r-pin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
+                        + '<div class="fp-actions"><button class="btn-outline" data-lm="cancel">Cancel this request</button></div>';
+                }
+                return h + '</div>';
+            }
+            function lmRender(box, v) {
+                var h = fpRow('Account type', LM_LABEL[v.profile] || 'Standard') + fpRow('Daily transaction limit', 'SLE ' + lmSle(v.dailyLimitMinor)) + fpRow('Balance can hold up to', 'SLE ' + lmSle(v.maxBalanceMinor))
+                    + '<div class="fp-sub">Standard for a verified customer: SLE ' + lmSle(v.standardDailyMinor) + ' a day, balance up to SLE ' + lmSle(v.standardMaxBalanceMinor) + '.</div>';
+                var active = false;
+                (v.requests || []).forEach(function (r) { if (r.status === 'OPEN' || r.status === 'SUBMITTED') active = true; h += lmReq(r, v); });
+                h += '<div class="fp-verify" style="margin-top:12px;"><span style="color:var(--muted);">Set the account type and limits yourself</span>'
+                    + '<select id="lm-prof">' + lmOpts(v.profile, true) + '</select>'
+                    + '<input id="lm-daily" inputmode="decimal" maxlength="12" placeholder="Daily transaction limit in SLE" autocomplete="off" value="' + escapeHtml(String(v.dailyLimitMinor / 100)) + '" />'
+                    + '<input id="lm-max" inputmode="decimal" maxlength="12" placeholder="Most the balance can hold in SLE" autocomplete="off" value="' + escapeHtml(String(v.maxBalanceMinor / 100)) + '" />'
+                    + '<input id="lm-note" maxlength="300" placeholder="Note (optional)" autocomplete="off" />'
+                    + '<input id="lm-pin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
+                    + '<div class="fp-actions"><button class="btn-primary" data-lm="save">Save limits</button></div>';
+                if (!active) {
+                    h += '<div class="fp-verify"><span style="color:var(--muted);">Ask the customer for more details (for example school or employer, ID number and a document) so you can raise their limit</span>'
+                        + '<textarea class="kc-note" id="lm-ask" maxlength="400" placeholder="What should the customer send? The customer sees this."></textarea></div>'
+                        + '<div class="fp-actions"><button class="btn-outline" data-lm="ask">Send request</button></div>';
+                } else {
+                    h += '<div class="fp-sub">A request is already open for this customer.</div>';
+                }
+                h += '<div id="lm-view" style="margin-top:10px;"></div>';
+                box.innerHTML = h;
+            }
+            function kcLoadLimits(d) {
+                var box = document.getElementById('kc-lim');
+                if (!box || !d.customer) return;
+                var uid = d.customer.id;
+                box.setAttribute('data-uid', uid);
+                if (!box._lm) { box._lm = true; box.addEventListener('click', lmClick); }
+                adminApiRequest('/api/admin/limits/user/' + encodeURIComponent(uid)).then(function (v) {
+                    if (document.getElementById('kc-lim') === box) lmRender(box, v);
+                }).catch(function (e) { box.innerHTML = '<div class="error-state">' + escapeHtml(e.message || 'Could not load the limits.') + '</div>'; });
+            }
+            function lmClick(ev) {
+                var box = ev.currentTarget, uid = box.getAttribute('data-uid');
+                var fb = ev.target.closest('[data-lm-file]');
+                if (fb) {
+                    var sec = fb.closest('[data-lm-req]'), isDl = fb.getAttribute('data-mode') === 'dl', view = document.getElementById('lm-view');
+                    fb.disabled = true;
+                    if (!isDl) view.innerHTML = '<div class="loading-state"><div class="spinner"></div>Loading&hellip;</div>';
+                    adminApiRequest('/api/admin/limits/requests/' + encodeURIComponent(sec.getAttribute('data-lm-req')) + '/files/' + encodeURIComponent(fb.getAttribute('data-lm-file'))).then(function (f) {
+                        if (isDl) { window.DWSave.save(f.name, f.contentType, f.data); return; }
+                        var url = lmBlobUrl(f.contentType, f.data);
+                        if (f.contentType === 'application/pdf') {
+                            view.innerHTML = '<iframe title="Document" style="width:100%;height:440px;border:1px solid var(--border);border-radius:12px;" src="' + url + '"></iframe>';
+                        } else {
+                            view.innerHTML = '<img alt="" style="width:100%;border-radius:12px;border:1px solid var(--border);" src="' + url + '" />';
+                        }
+                    }).catch(function (e) { if (!isDl) view.innerHTML = '<div class="error-state">' + escapeHtml(e.message || 'Could not open the file.') + '</div>'; else showToast(e.message || 'Could not download the file.'); })
+                      .then(function () { fb.disabled = false; });
+                    return;
+                }
+                var b = ev.target.closest('[data-lm]');
+                if (!b) return;
+                var act = b.getAttribute('data-lm'), req = b.closest('[data-lm-req]'), path, body, done;
+                function val(sel) { var el = (req || box).querySelector(sel); return el ? el.value.trim() : ''; }
+                if (act === 'save') {
+                    path = '/api/admin/limits/user/' + encodeURIComponent(uid) + '/profile';
+                    body = { pin: val('#lm-pin'), profile: val('#lm-prof'), dailyLimit: lmNum(val('#lm-daily')), maxBalance: lmNum(val('#lm-max')), note: val('#lm-note') };
+                    done = 'Limits saved.';
+                } else if (act === 'ask') {
+                    path = '/api/admin/limits/user/' + encodeURIComponent(uid) + '/ask';
+                    body = { message: val('#lm-ask') };
+                    done = 'Request sent to the customer.';
+                } else if (req) {
+                    path = '/api/admin/limits/requests/' + encodeURIComponent(req.getAttribute('data-lm-req')) + '/decide';
+                    body = { pin: val('.lm-r-pin'), action: act.toUpperCase(), note: val('.lm-r-note'), profile: val('.lm-r-prof'), dailyLimit: lmNum(val('.lm-r-daily')), maxBalance: lmNum(val('.lm-r-max')) };
+                    done = act === 'approve' ? 'Limits updated.' : (act === 'decline' ? 'Request declined.' : 'Request cancelled.');
+                } else { return; }
+                b.disabled = true;
+                adminApiRequest(path, { method: 'POST', body: body }).then(function (v) {
+                    showToast(done);
+                    if (document.getElementById('kc-lim') === box) lmRender(box, v);
+                    if (act !== 'save' && act !== 'ask') loadKyc();
+                }).catch(function (e) { showToast(e.message || 'That did not work.'); b.disabled = false; });
+            }
+
             function bindKycModal(d) {
                 var box = document.getElementById('kc-modal');
+                kcLoadLimits(d);
                 document.getElementById('kc-close').addEventListener('click', closeKyc);
                 box.querySelectorAll('[data-kc-photo]').forEach(function (btn) {
                     btn.addEventListener('click', function () { kcShowPhoto(d.id, btn); });
@@ -7618,9 +7779,8 @@
 
             // Save a picture (given as a data: address) to the admin's device.
             function dwSaveFile(dataUrl, name) {
-                var a = document.createElement('a');
-                a.href = dataUrl; a.download = name;
-                document.body.appendChild(a); a.click(); a.remove();
+                var m = /^data:([^;,]+)/.exec(dataUrl) || [];
+                window.DWSave.save(name, m[1] || 'image/jpeg', dataUrl);
             }
             function dwExt(contentType) {
                 var t = String(contentType || '').toLowerCase();
@@ -11892,6 +12052,7 @@
     </script>
 
     <script src="config.js"></script>
+    <script src="save-file.js?v=1"></script>
     <script src="voice-composer.js"></script>
     <script>setTimeout(function(){var splash=document.getElementById('admin-splash');if(splash)splash.classList.add('hide');},900);</script>
 </div>

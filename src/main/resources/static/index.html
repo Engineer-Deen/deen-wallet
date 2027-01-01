@@ -2660,6 +2660,7 @@
         .tk-img { display:block; max-width:100%; max-height:190px; min-width:90px; min-height:60px; margin-top:8px; border-radius:10px; background:rgba(127,127,127,.18); cursor:pointer; }
         .tk-viewer { position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,.9); display:flex; align-items:center; justify-content:center; padding:14px; }
         .tk-viewer img { max-width:100%; max-height:100%; border-radius:8px; }
+        .tk-viewer .tk-dl { position:absolute; top:max(14px, env(safe-area-inset-top)); right:14px; background:#fff; color:#111; border:0; border-radius:999px; padding:9px 16px; font-size:14px; font-weight:700; cursor:pointer; }
         .app-nav-item .nav-icon { position:relative; }
         .nav-count, .tk-count { min-width:16px; height:16px; padding:0 4px; border-radius:999px; background:#E85D5D; color:#fff; font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center; box-sizing:border-box; }
         .nav-count { position:absolute; top:-3px; right:-5px; }
@@ -3253,6 +3254,7 @@
             color: var(--text); padding: 0 14px; font-size: 15px; outline: none; font-family: inherit; }
         .kyc-input:focus { border-color: #8CCFD9; background: #fff; }
         .kyc-input.upper { text-transform: uppercase; letter-spacing: 1px; }
+        .lq-file { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid #E4EDF0; font-size: 13px; word-break: break-word; }
         .kyc-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .kyc-row2 > div { min-width: 0; }
         .kyc-input[type=date] { min-width: 0; max-width: 100%; padding: 0 10px; font-size: 14px; }
@@ -5826,6 +5828,7 @@
 <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-messaging-compat.js"></script>
 
 <script src="deenwallet-client.js?v=xb4"></script>
+<script src="save-file.js?v=1"></script>
 <script src="voice-composer.js"></script>
 <script src="qr.js"></script>
 <script>
@@ -8790,11 +8793,12 @@
             if (kycState.mode === 'wizard') { kycRenderWizard(d); return; }
             let hero, action = '', extra = '';
             const top = kycSle(d.verifiedDailyLimitMinor);
+            const topNow = d.mobileMoney ? kycSle(d.mobileMoney.dailyLimitMinor) : top;   // the limit this customer really has (an admin may have set another)
             if (!d.available) {
                 hero = kycHero('basic', 'Basic account', 'Verification unavailable', 'ID verification is temporarily unavailable. Your current daily limits still apply.');
             } else if (d.status === 'APPROVED') {
                 hero = kycHero('', '&#10003; Verified', 'Identity verified', 'Your ' + kycEsc(d.documentTypeLabel || 'ID') + (d.documentLast4 ? ' ending ' + kycEsc(d.documentLast4) : '') +
-                    ' was approved' + (d.reviewedAt ? ' on ' + kycEsc(kycDate(d.reviewedAt)) : '') + '. Your daily transaction limit is SLE ' + top + '.');
+                    ' was approved' + (d.reviewedAt ? ' on ' + kycEsc(kycDate(d.reviewedAt)) : '') + '. Your daily transaction limit is SLE ' + topNow + '.');
             } else if (d.status === 'PENDING') {
                 hero = kycHero('review', 'In review', 'We are checking your ID', 'Submitted ' + kycEsc(kycDate(d.submittedAt)) + '. We will notify you as soon as it is reviewed. Your basic limits apply until then.');
                 action = '<button class="btn-primary kyc-cta" data-kyc="refresh" type="button"' + (kycState.checking ? ' disabled' : '') + '>' +
@@ -8813,12 +8817,13 @@
                     (resume ? '<button class="kyc-link" data-kyc="discard" type="button">Start over</button>' : '');
             }
             kycRoot.innerHTML = '<div class="kyc-head"><h1>Verify your identity</h1><p>Confirm who you are to convert larger amounts. Your documents are encrypted and only reviewed by DeenWallet Transfer staff.</p></div>' +
-                hero + extra + kycLimitsCard(d) +
+                hero + extra + kycLimitsCard(d) + (d.status === 'APPROVED' ? '<div id="lq-box"></div>' : '') +
                 (d.status === 'APPROVED' || !d.available ? '' : '<div class="kyc-card"><h2>What you need</h2><div class="kyc-sum">' +
                     '<div><span>Accepted ID</span><strong>National ID, driver\'s licence or passport</strong></div>' +
                     '<div><span>Photos</span><strong>Clear photo of the ID and a selfie</strong></div>' +
                     '<div><span>Must be</span><strong>Valid, not expired, 18+</strong></div></div></div>') +
                 action;
+            if (d.status === 'APPROVED') lqLoad();
         }
 
         function kycHero(cls, tag, title, sub) {
@@ -9154,6 +9159,119 @@
                 const b = kycRoot.querySelector('[data-kyc="submit"]');
                 if (b) b.disabled = !ev.target.checked;
             }
+        });
+
+        // Limits and the update an admin may ask for after verification (Student, Business, Other accounts)
+        const lq = { data: null, form: { profile: 'STUDENT', school: '', idn: '', reason: '', monthly: '' }, busy: false, err: '' };
+        const LQ_LABEL = { STANDARD: 'Standard', STUDENT: 'Student', BUSINESS: 'Business', OTHER: 'Other' };
+        async function lqLoad() {
+            try { lq.data = await apiRequest('/api/users/limit-request'); } catch (_) { return; }
+            lqRender();
+        }
+        function lqRender() {
+            const box = document.getElementById('lq-box');
+            if (!box || !lq.data) return;
+            const d = lq.data, r = d.request, f = lq.form;
+            let h = '<div class="kyc-card"><h2>Your account limits</h2><div class="kyc-sum">' +
+                '<div><span>Account type</span><strong>' + kycEsc(LQ_LABEL[d.profile] || 'Standard') + '</strong></div>' +
+                '<div><span>Daily transaction limit</span><strong>SLE ' + kycSle(d.dailyLimitMinor) + '</strong></div>' +
+                '<div><span>Your balance can hold up to</span><strong>SLE ' + kycSle(d.maxBalanceMinor) + '</strong></div></div></div>';
+            if (r && r.status === 'OPEN') {
+                const files = (r.files || []).map((x) => '<div class="lq-file"><span>' + kycEsc(x.name) + '</span><button type="button" class="kyc-mini" data-lq="rm" data-id="' + kycEsc(x.id) + '"' + (lq.busy ? ' disabled' : '') + '>Remove</button></div>').join('');
+                h += '<div class="kyc-card"><h2>More details needed</h2>' +
+                    '<div class="kyc-note warn" style="margin-top:0"><span>' + kycEsc(r.message || 'Please send the details below so we can update your limits.') + '</span></div>' +
+                    '<label class="kyc-label" for="lq-profile">I am a</label>' +
+                    '<select class="kyc-input" id="lq-profile" data-lq-field="profile">' + ['STUDENT', 'BUSINESS', 'OTHER'].map((k) => '<option value="' + k + '"' + (f.profile === k ? ' selected' : '') + '>' + (k === 'STUDENT' ? 'Student' : k === 'BUSINESS' ? 'Business owner' : 'Other') + '</option>').join('') + '</select>' +
+                    '<label class="kyc-label" for="lq-school">School, employer or business name</label>' +
+                    '<input class="kyc-input" id="lq-school" data-lq-field="school" maxlength="150" autocomplete="off" value="' + kycEsc(f.school) + '">' +
+                    '<label class="kyc-label" for="lq-idn">Student or staff ID number' + (f.profile === 'STUDENT' ? '' : ' (optional)') + '</label>' +
+                    '<input class="kyc-input" id="lq-idn" data-lq-field="idn" maxlength="60" autocomplete="off" value="' + kycEsc(f.idn) + '">' +
+                    '<label class="kyc-label" for="lq-reason">Why do you need a higher limit?</label>' +
+                    '<textarea class="kyc-input" id="lq-reason" data-lq-field="reason" maxlength="600" rows="3" style="min-height:90px;padding-top:12px">' + kycEsc(f.reason) + '</textarea>' +
+                    '<label class="kyc-label" for="lq-monthly">How much do you expect to send or receive each month (SLE)?</label>' +
+                    '<input class="kyc-input" id="lq-monthly" data-lq-field="monthly" inputmode="decimal" maxlength="14" autocomplete="off" value="' + kycEsc(f.monthly) + '">' +
+                    '<label class="kyc-label">Supporting documents</label>' +
+                    '<div class="kyc-note" style="margin-top:4px"><span>Add a student card, admission letter, business certificate or similar. PDF or photo, up to 3 files, 2 MB each.</span></div>' +
+                    files +
+                    ((r.files || []).length < 3 ? '<button type="button" class="kyc-mini" style="margin-top:10px" data-lq="pick"' + (lq.busy ? ' disabled' : '') + '>Add a file</button>' : '') +
+                    '<input type="file" id="lq-file" accept="application/pdf,image/*" style="display:none">' +
+                    (lq.err ? '<div class="kyc-note bad"><span>' + kycEsc(lq.err) + '</span></div>' : '') +
+                    '<button class="btn-primary kyc-cta" data-lq="send" type="button"' + (lq.busy ? ' disabled' : '') + '>' + (lq.busy ? 'Please wait…' : 'Send details') + '</button></div>';
+            } else if (r && r.status === 'SUBMITTED') {
+                h += '<div class="kyc-card"><h2>Details sent</h2><div class="kyc-note" style="margin-top:0"><span>We received your details on ' + kycEsc(kycDate(r.submittedAt)) + ' and are reviewing them. We will tell you when your limits are updated.</span></div></div>';
+            } else if (r && r.status === 'DECLINED' && r.decisionNote) {
+                h += '<div class="kyc-card"><h2>Limit update not approved</h2><div class="kyc-note bad" style="margin-top:0"><span>' + kycEsc(r.decisionNote) + '</span></div></div>';
+            }
+            box.innerHTML = h;
+        }
+        function lqShrink(file) {
+            return new Promise((resolve, reject) => {
+                const rd = new FileReader();
+                rd.onerror = () => reject(new Error('That photo could not be read. Try another.'));
+                rd.onload = () => {
+                    const img = new Image();
+                    img.onerror = () => reject(new Error('That file is not a photo we can read.'));
+                    img.onload = () => {
+                        let side = 1600;
+                        for (let i = 0; i < 5; i++) {
+                            const s = Math.min(1, side / Math.max(img.width, img.height));
+                            const c = document.createElement('canvas');
+                            c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+                            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                            const url = c.toDataURL('image/jpeg', 0.8);
+                            if (url.length * 0.75 <= 900000) { resolve(url); return; }
+                            side = Math.round(side * 0.75);
+                        }
+                        reject(new Error('That photo is too large. Please choose another.'));
+                    };
+                    img.src = rd.result;
+                };
+                rd.readAsDataURL(file);
+            });
+        }
+        async function lqUpload(file) {
+            lq.err = ''; lq.busy = true; lqRender();
+            try {
+                let url;
+                if (/^image\//.test(file.type)) url = await lqShrink(file);
+                else if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+                    if (file.size > 2000000) throw new Error('That file is too large. Each file can be at most 2 MB.');
+                    url = await new Promise((res, rej) => { const rd = new FileReader(); rd.onerror = () => rej(new Error('That file could not be read. Try another.')); rd.onload = () => res(rd.result); rd.readAsDataURL(file); });
+                } else throw new Error('Only PDF files and photos are allowed.');
+                lq.data = await apiRequest('/api/users/limit-request/files', { method: 'POST', body: { name: file.name, data: url }, timeoutMs: 60000 });
+            } catch (e) { lq.err = e.message || 'Could not add the file.'; }
+            lq.busy = false; lqRender();
+        }
+        kycRoot.addEventListener('click', async (ev) => {
+            const el = ev.target.closest('[data-lq]');
+            if (!el || !kycRoot.contains(el) || lq.busy) return;
+            const act = el.getAttribute('data-lq');
+            if (act === 'pick') { const fi = document.getElementById('lq-file'); if (fi) { fi.value = ''; fi.click(); } return; }
+            if (act === 'rm') {
+                lq.err = ''; lq.busy = true; lqRender();
+                try { lq.data = await apiRequest('/api/users/limit-request/files/' + encodeURIComponent(el.getAttribute('data-id')) + '/remove', { method: 'POST', body: {} }); }
+                catch (e) { lq.err = e.message || 'Could not remove the file.'; }
+                lq.busy = false; lqRender(); return;
+            }
+            if (act === 'send') {
+                const f = lq.form;
+                lq.err = ''; lq.busy = true; lqRender();
+                try {
+                    lq.data = await apiRequest('/api/users/limit-request/submit', { method: 'POST', timeoutMs: 30000, body: {
+                        profile: f.profile, schoolOrEmployer: f.school, idNumber: f.idn, reason: f.reason, monthlyAmount: parseFloat(String(f.monthly || '').replace(/,/g, '')) || 0 } });
+                    showToast('Details sent. We will tell you when your limits are updated.');
+                } catch (e) { lq.err = e.message || 'Could not send your details.'; }
+                lq.busy = false; lqRender();
+            }
+        });
+        kycRoot.addEventListener('input', (ev) => {
+            const t = ev.target, k = t && t.getAttribute && t.getAttribute('data-lq-field');
+            if (k) lq.form[k] = t.value;
+        });
+        kycRoot.addEventListener('change', (ev) => {
+            const t = ev.target;
+            if (t && t.id === 'lq-file' && t.files && t.files[0]) lqUpload(t.files[0]);
+            else if (t && t.id === 'lq-profile') { lq.form.profile = t.value; lqRender(); }
         });
 
         // daily-limit hint on the conversion screen (the server still enforces the limit)
@@ -9535,6 +9653,12 @@
                 $('tk-new').classList.toggle('hidden', m !== 'new');
                 $('tk-thread').classList.toggle('hidden', m !== 'thread');
                 $('screen-support').classList.toggle('tk-chat', m === 'thread');
+                // A chat or a new ticket takes the whole screen: the bottom bar steps aside and returns with the list.
+                const navBar = document.getElementById('app-bottom-nav');
+                if (navBar) {
+                    if (m === 'thread' || m === 'new') navBar.classList.add('hidden');
+                    else if ($('screen-support').classList.contains('active')) navBar.classList.remove('hidden');
+                }
                 if (m !== 'thread') { clearInterval(st.timer); st.timer = null; st.id = null; if (st.composer) st.composer.cancel(); }
             }
             function showErr(id, msg) { const el = $(id); el.textContent = msg || ''; el.classList.toggle('hidden', !msg); }
@@ -9572,6 +9696,11 @@
             function viewPhoto(url) {
                 const v = document.createElement('div'); v.className = 'tk-viewer';
                 const im = document.createElement('img'); im.src = url; im.alt = 'Photo'; v.appendChild(im);
+                if (/^data:/.test(url)) {
+                    const dl = document.createElement('button'); dl.type = 'button'; dl.className = 'tk-dl'; dl.textContent = 'Download';
+                    dl.addEventListener('click', (e) => { e.stopPropagation(); const m = /^data:([^;,]+)/.exec(url) || []; window.DWSave.save('support-photo-' + Date.now(), m[1] || 'image/jpeg', url); });
+                    v.appendChild(dl);
+                }
                 v.addEventListener('click', () => v.remove()); document.body.appendChild(v);
             }
             async function loadVoice(fid) {
@@ -14923,6 +15052,10 @@
             }
 
             if (window.DWVoice && DWVoice.closeEmoji()) return true;     // the emoji panel closes first
+
+            // An open photo (support chat) closes before anything else.
+            const openPhoto = document.querySelector('.tk-viewer');
+            if (openPhoto) { openPhoto.remove(); return true; }
 
             // 2. Close the customer drawer first, exactly like tapping outside it.
             if (typeof menuOpen !== 'undefined' && menuOpen) {

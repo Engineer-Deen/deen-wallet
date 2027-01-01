@@ -66,9 +66,17 @@ public class KycLimitService {
         return verifiedMinor;
     }
 
+    public long verifiedMaxBalanceMinor() {
+        return maxBalanceVerifiedMinor;
+    }
+
     /** The most a DeenWallet balance may hold for this customer. */
     public long maxBalanceMinor(UUID userId) {
-        return isVerified(userId) ? maxBalanceVerifiedMinor : maxBalanceBasicMinor;
+        if (isVerified(userId)) {
+            long[] o = override(userId);
+            return o != null ? o[1] : maxBalanceVerifiedMinor;
+        }
+        return maxBalanceBasicMinor;
     }
 
     /** True when adding addMinor to a balance of currentMinor stays within the most this customer's balance may hold. */
@@ -79,7 +87,7 @@ public class KycLimitService {
     /** Throws KycLimitExceededException (clear message) when adding addMinor would take the customer's own balance above its maximum. */
     public void enforceBalance(UUID userId, long currentMinor, long addMinor) {
         boolean verified = isVerified(userId);
-        long max = verified ? maxBalanceVerifiedMinor : maxBalanceBasicMinor;
+        long max = maxBalanceMinor(userId);
         if (currentMinor + addMinor <= max) return;
         long room = Math.max(0L, max - currentMinor);
         StringBuilder msg = new StringBuilder("This would take your balance above the most your account can hold, SLE ")
@@ -94,7 +102,7 @@ public class KycLimitService {
     /** The general limit and today's usage for the KYC screen (mobileMoney and bank both carry the same general numbers). */
     public Snapshot snapshot(UUID userId) {
         boolean verified = isVerified(userId);
-        KycDtos.LimitView general = bucket(limitFor(verified), usedToday(userId));
+        KycDtos.LimitView general = bucket(limitFor(userId, verified), usedToday(userId));
         return new Snapshot(verified, general, general);
     }
 
@@ -113,7 +121,7 @@ public class KycLimitService {
     /** The same general daily limit for any other service (send abroad, crypto). */
     public void enforceGeneral(UUID userId, long minorUnits) {
         boolean verified = isVerified(userId);
-        long limit = limitFor(verified);
+        long limit = limitFor(userId, verified);
         long used = usedToday(userId);
         if (used + minorUnits <= limit) return;
 
@@ -144,8 +152,36 @@ public class KycLimitService {
         throw new KycLimitExceededException(msg.toString());
     }
 
-    private long limitFor(boolean verified) {
-        return verified ? verifiedMinor : basicMinor;
+    /** The daily limit: the basic one, the verified one, or (verified customers only) the one an admin set for this customer. */
+    private long limitFor(UUID userId, boolean verified) {
+        if (!verified) return basicMinor;
+        long[] o = override(userId);
+        return o != null ? o[0] : verifiedMinor;
+    }
+
+    /** {daily limit, most the balance can hold} an admin set for this customer, or null. */
+    @SuppressWarnings("unchecked")
+    private long[] override(UUID userId) {
+        java.util.List<Object[]> r = em.createNativeQuery("SELECT daily_limit_minor, max_balance_minor FROM limit_profiles WHERE user_id = :u")
+                .setParameter("u", userId).getResultList();
+        if (r.isEmpty()) return null;
+        return new long[] { ((Number) r.get(0)[0]).longValue(), ((Number) r.get(0)[1]).longValue() };
+    }
+
+    /** When verification is removed: the customer's own limits and any open request go away, so standard limits apply again. */
+    public void clearProfile(UUID userId) {
+        em.createNativeQuery("DELETE FROM limit_profiles WHERE user_id = :u").setParameter("u", userId).executeUpdate();
+        em.createNativeQuery("UPDATE limit_requests SET status = 'CANCELLED', decided_at = now() WHERE user_id = :u AND status IN ('OPEN', 'SUBMITTED')")
+                .setParameter("u", userId).executeUpdate();
+    }
+
+    /** Customers who sent details and wait for an admin. */
+    @SuppressWarnings("unchecked")
+    public java.util.List<UUID> usersWithSubmittedRequest() {
+        java.util.List<Object> r = em.createNativeQuery("SELECT user_id FROM limit_requests WHERE status = 'SUBMITTED' ORDER BY submitted_at").getResultList();
+        java.util.List<UUID> out = new java.util.ArrayList<>();
+        for (Object o : r) out.add(UUID.fromString(String.valueOf(o)));
+        return out;
     }
 
     /** Everything counted today across all services: mobile money, bank, WAEC pins, send abroad and crypto. */

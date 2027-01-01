@@ -134,7 +134,11 @@ public class CardService {
         return start(userId, purpose, usd, cardId, returnBase, null);
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.glr.deenwallet.safety.MoneySafetyService safety;
+
     private Started start(UUID userId, String purpose, BigDecimal usd, UUID cardId, String returnBase, String cardToken) {
+        safety.requireOpenForCustomers();
         if (!enabled()) throw new IllegalStateException("Card payments are not available right now. Please try again later.");
         User u = users.findById(userId).orElseThrow(() -> new IllegalArgumentException("User not found"));
         if (!u.isActive()) throw new IllegalStateException("Account is inactive. Please contact support.");

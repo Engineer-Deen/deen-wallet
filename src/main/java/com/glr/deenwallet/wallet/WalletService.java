@@ -1199,11 +1199,13 @@ public class WalletService {
      * MUST run inside the caller's database transaction. Refuses when the wallet cannot cover the price.
      */
     public void debitAgentForWaec(UUID agentId, long grossMinor, long commissionMinor, String note) {
+        safety.requireOpenForCustomers();
         debitAgentSale(agentId, grossMinor, commissionMinor, "WAEC_SALE", "WAEC_COMMISSION", note, "Commission on WAEC pins");
     }
 
     /** Money an agent sends abroad for a customer: the total collected leaves the wallet and the agent's commission comes straight back. Same rules as a WAEC sale. */
     public void debitAgentForAbroad(UUID agentId, long totalMinor, long commissionMinor, String note) {
+        safety.requireOpenForCustomers();
         debitAgentSale(agentId, totalMinor, commissionMinor, "ABROAD_SEND", "ABROAD_COMMISSION", note, "Commission on money sent abroad");
     }
 

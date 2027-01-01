@@ -55,6 +55,8 @@ public interface KycSubmissionRepository extends JpaRepository<KycSubmission, UU
     /** Recently decided or open submissions, newest activity first. */
     List<KycSubmission> findByStatusInOrderByUpdatedAtDesc(Collection<KycStatus> statuses, Pageable pageable);
 
+    List<KycSubmission> findByStatusAndUserIdIn(KycStatus status, Collection<UUID> userIds);
+
     /** Newest history of one customer, for the admin detail view. */
     List<KycSubmission> findTop10ByUserIdOrderByCreatedAtDesc(UUID userId);
 }

@@ -228,6 +228,10 @@ public class KycService {
         switch (f) {
             case "APPROVED" -> rows = submissions.findByStatusInOrderByUpdatedAtDesc(List.of(KycStatus.APPROVED), page);
             case "REJECTED" -> rows = submissions.findByStatusInOrderByUpdatedAtDesc(List.of(KycStatus.REJECTED, KycStatus.REVOKED), page);
+            case "LIMITS" -> {
+                List<UUID> waiting = limits.usersWithSubmittedRequest();
+                rows = waiting.isEmpty() ? new ArrayList<>() : submissions.findByStatusAndUserIdIn(KycStatus.APPROVED, waiting);
+            }
             case "ALL" -> rows = submissions.findByStatusInOrderByUpdatedAtDesc(
                     List.of(KycStatus.PENDING, KycStatus.APPROVED, KycStatus.REJECTED, KycStatus.REVOKED), page);
             default -> rows = submissions.findByStatusOrderBySubmittedAtAsc(KycStatus.PENDING, page);
@@ -350,6 +354,7 @@ public class KycService {
         s.setReviewedByEmail(admin.getEmail());
         s.setRejectionReason(clean);
         submissions.save(s);
+        limits.clearProfile(s.getUserId());
         audit.save(new KycAudit(s.getId(), s.getUserId(), "REVOKED", admin.getId(), admin.getEmail(), clean));
         log.info("Admin {} revoked KYC {} for user {}", admin.getEmail(), s.getId(), s.getUserId());
 

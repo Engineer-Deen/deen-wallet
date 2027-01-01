@@ -355,8 +355,12 @@ public class AbroadService {
         return m;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.glr.deenwallet.safety.MoneySafetyService safety;
+
     /** Starts a payment. Everything is checked and priced here; the page only displays. */
     public Map<String, Object> start(String slug, StartRequest in) {
+        safety.requireOpenForCustomers();
         AbroadLink l = openLink(slug);
         if (!serviceOn()) throw new IllegalStateException("This service is not available right now. Please try again later.");
         if (in == null || in.provider() == null || in.currency() == null) throw new IllegalArgumentException("Choose how you want to pay.");
