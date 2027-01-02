@@ -478,11 +478,14 @@ public class CashOutService {
 
     /** Totals by status, paid volume for today / 7 days / 30 days (UTC day), and the agents who paid the most in the last 30 days. */
     @SuppressWarnings("unchecked")
-    public Map<String, Object> adminSummary() {
+    public Map<String, Object> adminSummary(String period) {
         Map<String, Object> out = new LinkedHashMap<>();
+        out.put("period", com.glr.deenwallet.admin.StatsPeriod.normalize(period));
+        Instant since = com.glr.deenwallet.admin.StatsPeriod.start(period);
         for (String st : List.of("OPEN", "PAID", "CANCELLED", "EXPIRED")) out.put(st.toLowerCase(), bucket(0, 0, 0));
         for (Object[] r : (List<Object[]>) em.createNativeQuery("SELECT status, COUNT(*), COALESCE(SUM(amount_minor), 0), COALESCE(SUM(fee_minor), 0) "
-                + "FROM wallet_cashouts GROUP BY status").getResultList()) {
+                + "FROM wallet_cashouts WHERE status = 'OPEN' OR COALESCE(paid_at, closed_at, expires_at, created_at) >= :since GROUP BY status")
+                .setParameter("since", since).getResultList()) {
             out.put(String.valueOf(r[0]).toLowerCase(), bucket(num(r[1]), num(r[2]), num(r[3])));
         }
         Object[] p = (Object[]) em.createNativeQuery("SELECT "

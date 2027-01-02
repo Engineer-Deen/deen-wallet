@@ -109,10 +109,13 @@ public class BusinessDepositService {
 
         Result r = tx.execute(st -> {
             // Locking the business row makes two deposits made at the same moment count one after the other against the daily limit.
-            List<Object[]> acct = em.createNativeQuery("SELECT status, fee_bps, daily_limit_minor, business_name, customer_fee_bps, max_balance_minor FROM business_accounts WHERE user_id = :u FOR UPDATE")
+            List<Object[]> acct = em.createNativeQuery("SELECT status, fee_bps, daily_limit_minor, business_name, customer_fee_bps, max_balance_minor, money_blocked FROM business_accounts WHERE user_id = :u FOR UPDATE")
                     .setParameter("u", userId).getResultList();
             if (acct.isEmpty() || !"APPROVED".equals(String.valueOf(acct.get(0)[0]))) {
                 throw new ApiException(403, "account_inactive", "This business account is not active.");
+            }
+            if (Boolean.TRUE.equals(acct.get(0)[6])) {
+                throw new ApiException(403, "account_paused", "Payments to this business are paused.");
             }
             int feeBps = ((Number) acct.get(0)[1]).intValue();
             long limit = ((Number) acct.get(0)[2]).longValue();

@@ -26,6 +26,8 @@ public interface WaecPinRepository extends JpaRepository<WaecPin, UUID> {
 
     long countByStatus(WaecPinStatus status);
 
+    long countByStatusAndSoldAtGreaterThanEqual(WaecPinStatus status, java.time.Instant since);
+
     @Query("SELECT p.pinHash FROM WaecPin p WHERE p.pinHash IN :hashes")
     List<String> existingPinHashes(@Param("hashes") Collection<String> hashes);
 

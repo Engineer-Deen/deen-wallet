@@ -30,6 +30,8 @@ public class AgentAdminController {
                             java.math.BigDecimal customerFeePercent, java.math.BigDecimal withdrawFeePercent, java.math.BigDecimal cardFeePercent) { }
 
     public record HoldIn(String accountType, java.math.BigDecimal limit, String pin) { }
+    public record BlockIn(String action, String reason, String pin) { }
+    public record TakeIn(java.math.BigDecimal amount, String reason, String pin) { }
 
     public record ContactIn(String fullName, String email, String phone) { }
 
@@ -80,6 +82,18 @@ public class AgentAdminController {
     @PostMapping("/{id}/waec")
     public ResponseEntity<Map<String, Object>> waec(@PathVariable("id") UUID id, @RequestBody DecisionIn r) {
         return ResponseEntity.ok(service.waecDecide(admin(), id, r.action(), r.reason(), r.pin()));
+    }
+
+    /** Stops (BLOCK) or allows again (UNBLOCK) deposits and withdrawals of this business, with a reason and the admin PIN. */
+    @PostMapping("/{id}/business-block")
+    public ResponseEntity<Map<String, Object>> businessBlock(@PathVariable("id") UUID id, @RequestBody BlockIn r) {
+        return ResponseEntity.ok(service.businessMoneyBlock(admin(), id, r.action(), r.reason(), r.pin()));
+    }
+
+    /** Takes an amount from a blocked business wallet to the main account, with the reason (emailed to the owner) and the admin PIN. */
+    @PostMapping("/{id}/business-take")
+    public ResponseEntity<Map<String, Object>> businessTake(@PathVariable("id") UUID id, @RequestBody TakeIn r) {
+        return ResponseEntity.ok(service.businessTakeFunds(admin(), id, r.amount(), r.reason(), r.pin()));
     }
 
     /** The most this agent's business wallet may hold (SLE, 0 = no limit), with the admin PIN. */

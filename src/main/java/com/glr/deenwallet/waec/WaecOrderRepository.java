@@ -24,6 +24,8 @@ public interface WaecOrderRepository extends JpaRepository<WaecOrder, UUID> {
 
     long countByFulfilledAtIsNotNull();
 
+    long countByFulfilledAtGreaterThanEqual(java.time.Instant since);
+
     long countByFulfilledAtIsNotNullAndDeliveryStatus(WaecDeliveryStatus status);
 
     /**

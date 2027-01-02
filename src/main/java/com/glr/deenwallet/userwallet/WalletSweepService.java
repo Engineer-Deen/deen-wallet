@@ -188,7 +188,7 @@ public class WalletSweepService {
         // What the source account must keep: every customer's balance, or (agents account) every agent's wallet balance.
         Number owed = (Number) em.createNativeQuery(fromAgents
                 ? "SELECT COALESCE(SUM(w.balance_value), 0) FROM admin_wallets w JOIN users u ON u.id = w.user_id WHERE u.role = 'AGENT'"
-                : "SELECT COALESCE(SUM(balance_minor), 0) FROM customer_wallets").getSingleResult();
+                : "SELECT COALESCE((SELECT SUM(balance_minor) FROM customer_wallets), 0) + COALESCE((SELECT SUM(balance_minor) FROM business_accounts), 0)").getSingleResult();
         // The provider rounds each of its charges on its own, so over many movements a fee can end up a few cents above what is really spare.
         // Customers' money is never touched: the move is sent for what is truly spare (and only when it is at most a few cents short);
         // the difference is written in short_minor. Anything bigger waits and is reported.

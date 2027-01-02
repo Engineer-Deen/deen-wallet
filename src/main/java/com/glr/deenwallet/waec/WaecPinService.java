@@ -38,6 +38,11 @@ public class WaecPinService {
     }
 
     @Transactional(readOnly = true)
+    public long soldSince(java.time.Instant since) {
+        return pinRepository.countByStatusAndSoldAtGreaterThanEqual(WaecPinStatus.SOLD, since);
+    }
+
+    @Transactional(readOnly = true)
     public long availableCount() {
         return pinRepository.countByStatus(WaecPinStatus.AVAILABLE);
     }

@@ -44,7 +44,7 @@ public class WaecAdminController {
 
     public record Summary(long available, long reserved, long sold, long total, long purchases,
                           long deliveryPending, long deliveryFailed, BigDecimal unitPrice, int maxQuantity,
-                          boolean operational) {}
+                          boolean operational, String period, long soldInPeriod, long purchasesInPeriod) {}
 
     public record MaskedPin(UUID id, String pinMasked, String serialMasked) {}
 
@@ -58,8 +58,9 @@ public class WaecAdminController {
     public record RevealedPin(String pin, String serial) {}
 
     @GetMapping("/summary")
-    public ResponseEntity<Summary> summary() {
+    public ResponseEntity<Summary> summary(@RequestParam(name = "period", defaultValue = "MONTH") String period) {
         currentAdmin();
+        java.time.Instant since = com.glr.deenwallet.admin.StatsPeriod.start(period);
         WaecPinService.StockSummary s = pinService.summary();
         return ResponseEntity.ok(new Summary(
                 s.available(), s.reserved(), s.sold(), s.total(),
@@ -68,7 +69,10 @@ public class WaecAdminController {
                 orderRepository.countByFulfilledAtIsNotNullAndDeliveryStatus(WaecDeliveryStatus.FAILED),
                 BigDecimal.valueOf(pricing.quote(1).unitPriceMinor()).movePointLeft(2),
                 pricing.maxQuantity(),
-                pinService.isOperational()));
+                pinService.isOperational(),
+                com.glr.deenwallet.admin.StatsPeriod.normalize(period),
+                pinService.soldSince(since),
+                orderRepository.countByFulfilledAtGreaterThanEqual(since)));
     }
 
     @PostMapping("/pins")

@@ -3577,6 +3577,7 @@
                 <p class="admin-card-title">Cash Out</p>
                 <div id="cx-loading" class="loading-state hidden"><div class="spinner"></div>Loading&hellip;</div>
                 <div id="cx-error" class="error-state hidden"></div>
+                <div class="kc-chips" id="cx-range"></div>
                 <div class="stats-grid" id="cx-stats"></div>
                 <div class="stats-grid" id="cx-periods"></div>
                 <div id="cx-agents"></div>
@@ -3701,6 +3702,7 @@
 
         <!-- WAEC PINS -->
         <div class="scroll hidden" id="tab-waec-pins">
+            <div class="kc-chips" id="wp-range"></div>
             <div class="stats-grid">
                 <div class="stat-card success">
                     <div class="number" id="wp-stat-available">—</div>
@@ -3708,7 +3710,7 @@
                 </div>
                 <div class="stat-card primary">
                     <div class="number" id="wp-stat-sold">—</div>
-                    <div class="label">Sold out</div>
+                    <div class="label" id="wp-lbl-sold">Sold</div>
                 </div>
                 <div class="stat-card warning">
                     <div class="number" id="wp-stat-reserved">—</div>
@@ -3716,7 +3718,7 @@
                 </div>
                 <div class="stat-card primary">
                     <div class="number" id="wp-stat-purchases">—</div>
-                    <div class="label">Purchases</div>
+                    <div class="label" id="wp-lbl-purch">Purchases</div>
                 </div>
             </div>
             <div id="wp-alert" class="error-state hidden" style="margin:12px 0;"></div>
@@ -5427,6 +5429,24 @@
             document.addEventListener('keydown',function(e){ if(e.key==='Escape' && adminDrawer.classList.contains('open')) closeAdminDrawer(); });
 
 
+            // Running totals start over: Today, This week, This month (default) or All time. The choice is remembered on this device.
+            var STAT_PERIODS = [['DAY', 'Today'], ['WEEK', 'This week'], ['MONTH', 'This month'], ['ALL', 'All time']];
+            function periodGet(key) {
+                try { var v = localStorage.getItem(key); if (STAT_PERIODS.some(function (p) { return p[0] === v; })) return v; } catch (e) { /* not kept */ }
+                return 'MONTH';
+            }
+            function periodLabel(v) { return { DAY: 'today', WEEK: 'this week', MONTH: 'this month', ALL: 'all time' }[v] || 'this month'; }
+            function periodChips(host, key, reload) {
+                var cur = periodGet(key);
+                host.innerHTML = STAT_PERIODS.map(function (p) { return '<button type="button" class="kc-chip' + (p[0] === cur ? ' on' : '') + '" data-period="' + p[0] + '">' + p[1] + '</button>'; }).join('');
+                host.onclick = function (ev) {
+                    var b = ev.target.closest('[data-period]');
+                    if (!b) return;
+                    try { localStorage.setItem(key, b.getAttribute('data-period')); } catch (e) { /* not kept */ }
+                    reload();
+                };
+            }
+
             // CASH OUT (super admin): totals, volume, agents and every customer's cash out
             var cxStatus = 'ALL', cxPage = 0, cxQuery = '', cxTimer = null, cxItems = [];
             var CX_LABEL = { OPEN: 'Waiting', PAID: 'Paid', CANCELLED: 'Cancelled', EXPIRED: 'Expired' };
@@ -5437,15 +5457,17 @@
             function loadCashoutMenu() {
                 var loading = document.getElementById('cx-loading'), error = document.getElementById('cx-error');
                 hide(error); show(loading);
-                adminApiRequest('/api/admin/cashouts/summary').then(function (s) {
+                periodChips(document.getElementById('cx-range'), 'dw_cx_period', loadCashoutMenu);
+                var cxp = periodGet('dw_cx_period'), cxl = periodLabel(cxp);
+                adminApiRequest('/api/admin/cashouts/summary', { params: { period: cxp } }).then(function (s) {
                     var paid = s.paid || {}, open = s.open || {}, avg = paid.count ? Math.round(paid.amountMinor / paid.count) : 0;
                     document.getElementById('cx-stats').innerHTML =
-                        cxStat('Paid out in cash', wMoney(paid.amountMinor || 0), (paid.count || 0) + ((paid.count || 0) === 1 ? ' cash out' : ' cash outs'), 'success')
-                        + cxStat('Fees earned', wMoney(paid.feeMinor || 0), 'from paid cash outs', 'primary')
+                        cxStat('Paid out in cash', wMoney(paid.amountMinor || 0), (paid.count || 0) + ((paid.count || 0) === 1 ? ' cash out ' : ' cash outs ') + cxl, 'success')
+                        + cxStat('Fees earned', wMoney(paid.feeMinor || 0), 'from paid cash outs ' + cxl, 'primary')
                         + cxStat('Waiting for an agent', String(open.count || 0), 'holding ' + wMoney((open.amountMinor || 0) + (open.feeMinor || 0)), 'warning')
-                        + cxStat('Average cash out', wMoney(avg), '&nbsp;')
-                        + cxStat('Cancelled', String((s.cancelled || {}).count || 0), 'by customers or admins')
-                        + cxStat('Expired', String((s.expired || {}).count || 0), 'not collected in 24 hours');
+                        + cxStat('Average cash out', wMoney(avg), cxl)
+                        + cxStat('Cancelled', String((s.cancelled || {}).count || 0), 'by customers or admins ' + cxl)
+                        + cxStat('Expired', String((s.expired || {}).count || 0), 'not collected in 24 hours ' + cxl);
                     document.getElementById('cx-periods').innerHTML =
                         cxStat('Volume today', wMoney((s.today || {}).amountMinor || 0), ((s.today || {}).count || 0) + ' paid')
                         + cxStat('Last 7 days', wMoney((s.week || {}).amountMinor || 0), ((s.week || {}).count || 0) + ' paid')
@@ -5704,6 +5726,21 @@
                             + '<input id="ag-hold" inputmode="decimal" maxlength="12" placeholder="Wallet limit in SLE (0 = no limit)" autocomplete="off" value="' + String((bz.holdLimitMinor || 0) / 100) + '" />'
                             + '<input id="ag-hpin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
                             + '<div class="fp-actions"><button class="btn-primary" data-aghold="1">Save</button></div>';
+                        S.dev += '<div class="fp-section-title">Block deposits and withdrawals</div>'
+                            + agRow('Deposits and withdrawals', bz.moneyBlocked ? 'Blocked' : 'Working') + (bz.moneyBlocked ? agRow('Reason', escapeHtml(bz.blockReason || '')) : '')
+                            + '<div class="fp-verify"><span style="color:var(--muted);">Use this when a customer complains about this business. The account stays open and the owner can still sign in, but no new payments can come in and nothing can be withdrawn. Money already in the wallet is not touched.</span>'
+                            + (bz.moneyBlocked ? '' : '<input id="ag-mb-reason" maxlength="300" placeholder="Reason (saved in the audit log)" autocomplete="off" />')
+                            + '<input id="ag-mb-pin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
+                            + '<div class="fp-actions"><button class="' + (bz.moneyBlocked ? 'btn-primary' : 'btn-danger') + '" data-agmb="' + (bz.moneyBlocked ? 'UNBLOCK' : 'BLOCK') + '">' + (bz.moneyBlocked ? 'Unblock' : 'Block deposits and withdrawals') + '</button></div>';
+                        if (bz.moneyBlocked) {
+                            S.dev += '<div class="fp-section-title">Take funds from this wallet</div>'
+                                + agRow('In the wallet now', bzm(bz.balanceMinor)) + agRow('Taken so far', bzm(bz.takenMinor || 0))
+                                + '<div class="fp-verify"><span style="color:var(--muted);">The amount is moved to the DeenWallet main account. The owner gets an email with the amount and your reason. Write the reason clearly.</span>'
+                                + '<input id="ag-sz-amt" inputmode="decimal" maxlength="12" placeholder="Amount in SLE" autocomplete="off" />'
+                                + '<input id="ag-sz-reason" maxlength="300" placeholder="Reason (the owner will read this)" autocomplete="off" />'
+                                + '<input id="ag-sz-pin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
+                                + '<div class="fp-actions"><button class="btn-danger" data-agsz="1">Take funds</button></div>';
+                        }
                         S.dev += '<div class="fp-section-title">More details from the agent</div><div id="ag-lim"></div>';
                     }
                 }
@@ -5821,6 +5858,33 @@
                         adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/business', { method: 'POST', body: { action: bact, reason: breason, pin: bpin, feePercent: bterm ? bfee : null, dailyLimit: bterm ? blim : null, customerFeePercent: bterm ? bcust : null, cardFeePercent: bterm ? bcard : null, withdrawFeePercent: bterm ? bwd : null } }).then(function (u) {
                             showToast('Done.'); renderAgent(u); loadAgentsMenu();
                         }).catch(function (e) { showToast(e.message || 'Could not save.'); bb.disabled = false; });
+                    });
+                    return;
+                }
+                var mbb = ev.target.closest('[data-agmb]');
+                if (mbb && agCur) {
+                    var mact = mbb.getAttribute('data-agmb'), mrEl = document.getElementById('ag-mb-reason'), mreason = mrEl ? (mrEl.value || '').trim() : '', mpin = (document.getElementById('ag-mb-pin').value || '').trim();
+                    if (mact === 'BLOCK' && mreason.length < 3) { showToast('Write the reason first.'); return; }
+                    if (!/^\d{4}$/.test(mpin)) { showToast('Enter your 4-digit PIN.'); return; }
+                    showModal(mact === 'BLOCK' ? 'Block deposits and withdrawals' : 'Unblock this business', (mact === 'BLOCK' ? 'Stop deposits and withdrawals for ' : 'Allow deposits and withdrawals again for ') + agCur.fullName + '?', function () {
+                        mbb.disabled = true;
+                        adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/business-block', { method: 'POST', body: { action: mact, reason: mreason, pin: mpin } }).then(function (u) {
+                            showToast('Done.'); renderAgent(u);
+                        }).catch(function (e) { showToast(e.message || 'Could not save.'); mbb.disabled = false; });
+                    });
+                    return;
+                }
+                var szb = ev.target.closest('[data-agsz]');
+                if (szb && agCur) {
+                    var szv = parseFloat(String(document.getElementById('ag-sz-amt').value).replace(/,/g, '')), szr = (document.getElementById('ag-sz-reason').value || '').trim(), szp = (document.getElementById('ag-sz-pin').value || '').trim();
+                    if (!(szv > 0)) { showToast('Enter the amount in SLE.'); return; }
+                    if (szr.length < 10) { showToast('Write the reason in full. The owner will read it.'); return; }
+                    if (!/^\d{4}$/.test(szp)) { showToast('Enter your 4-digit PIN.'); return; }
+                    showModal('Take funds', 'Take SLE ' + szv.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' from the wallet of ' + agCur.fullName + ' and move it to the DeenWallet main account? The owner will be emailed.', function () {
+                        szb.disabled = true;
+                        adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/business-take', { method: 'POST', body: { amount: szv, reason: szr, pin: szp } }).then(function (u) {
+                            showToast('Done. The funds were moved and the owner was emailed.'); renderAgent(u);
+                        }).catch(function (e) { showToast(e.message || 'Could not take the funds.'); szb.disabled = false; });
                     });
                     return;
                 }
@@ -7894,11 +7958,15 @@
             function loadWaecPins() { loadWaecSummary(); loadWaecPurchases(); }
 
             function loadWaecSummary() {
-                adminApiRequest('/api/admin/waec/summary').then(function (s) {
+                periodChips(document.getElementById('wp-range'), 'dw_wp_period', loadWaecSummary);
+                var wpp = periodGet('dw_wp_period');
+                adminApiRequest('/api/admin/waec/summary', { params: { period: wpp } }).then(function (s) {
                     document.getElementById('wp-stat-available').textContent = s.available;
-                    document.getElementById('wp-stat-sold').textContent = s.sold;
+                    document.getElementById('wp-stat-sold').textContent = s.soldInPeriod;
                     document.getElementById('wp-stat-reserved').textContent = s.reserved;
-                    document.getElementById('wp-stat-purchases').textContent = s.purchases;
+                    document.getElementById('wp-stat-purchases').textContent = s.purchasesInPeriod;
+                    document.getElementById('wp-lbl-sold').textContent = 'Pins sold ' + periodLabel(wpp);
+                    document.getElementById('wp-lbl-purch').textContent = 'Purchases ' + periodLabel(wpp);
                     var alertEl = document.getElementById('wp-alert');
                     var msgs = [];
                     if (!s.operational) msgs.push('WAEC encryption key is not set on the server: pins cannot be added or sold.');

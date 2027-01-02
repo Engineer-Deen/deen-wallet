@@ -6,6 +6,7 @@ import com.glr.deenwallet.admin.AdminService;
 import com.glr.deenwallet.user.PersonName;
 import com.glr.deenwallet.user.User;
 import com.glr.deenwallet.user.UserRepository;
+import com.glr.deenwallet.userwallet.WalletSweepService;
 import com.glr.deenwallet.wallet.WalletMailer;
 import com.glr.deenwallet.wallet.WalletService;
 import jakarta.persistence.EntityManager;
@@ -38,9 +39,11 @@ public class AgentAdminService {
     private final AdminService adminService;
     private final UserRepository users;
     private final WalletMailer mailer;
+    private final WalletSweepService sweeps;
 
     public AgentAdminService(TransactionTemplate tx, KycCrypto crypto, AuditService audit, WalletService wallet,
-                             AdminService adminService, UserRepository users, WalletMailer mailer) {
+                             AdminService adminService, UserRepository users, WalletMailer mailer, WalletSweepService sweeps) {
+        this.sweeps = sweeps;
         this.tx = tx;
         this.crypto = crypto;
         this.audit = audit;
@@ -237,7 +240,8 @@ public class AgentAdminService {
         }
         List<Object[]> bz = em.createNativeQuery("SELECT b.status, b.business_name, b.business_type, b.website, b.description, b.purpose, b.expected_volume, "
                 + "b.agreement_version, b.agreement_signed_name, b.agreement_accepted_at, b.reject_reason, b.reviewed_at, rv.full_name, b.fee_bps, b.daily_limit_minor, "
-                + "b.balance_minor, b.created_at, b.customer_fee_bps, b.withdraw_fee_bps, b.payout_reserve_minor, b.card_fee_bps, b.max_balance_minor, b.account_type FROM business_accounts b LEFT JOIN users rv ON rv.id = b.reviewed_by WHERE b.user_id = :id").setParameter("id", id).getResultList();
+                + "b.balance_minor, b.created_at, b.customer_fee_bps, b.withdraw_fee_bps, b.payout_reserve_minor, b.card_fee_bps, b.max_balance_minor, b.account_type, b.money_blocked, b.block_reason, b.blocked_at, "
+                + "COALESCE((SELECT SUM(s.amount_minor) FROM business_seizures s WHERE s.user_id = b.user_id), 0) FROM business_accounts b LEFT JOIN users rv ON rv.id = b.reviewed_by WHERE b.user_id = :id").setParameter("id", id).getResultList();
         if (!bz.isEmpty()) {
             Object[] b = bz.get(0);
             Map<String, Object> bm = new LinkedHashMap<>();
@@ -264,6 +268,10 @@ public class AgentAdminService {
             bm.put("cardFeeBps", ((Number) b[20]).intValue());
             bm.put("holdLimitMinor", ((Number) b[21]).longValue());
             bm.put("accountType", String.valueOf(b[22]));
+            bm.put("moneyBlocked", Boolean.TRUE.equals(b[23]));
+            bm.put("blockReason", b[24]);
+            bm.put("blockedAt", iso(b[25]));
+            bm.put("takenMinor", ((Number) b[26]).longValue());
             bm.put("documents", BusinessDocumentService.meta(em.createNativeQuery("SELECT id, name, content_type, size_bytes, created_at FROM business_documents WHERE user_id = :u ORDER BY created_at, name")
                     .setParameter("u", id).getResultList()));
             m.put("business", bm);
@@ -407,6 +415,87 @@ public class AgentAdminService {
                 .setParameter("t", type).setParameter("m", minor).setParameter("id", id).executeUpdate());
         if (changed == null || changed == 0) throw new IllegalArgumentException("This agent has no active Developer account.");
         audit.record(me, "AGENTS", "AGENT_BUSINESS_HOLDLIMIT", minor == 0 ? "Removed the business wallet limit of an agent" : "Set the business wallet limit of an agent to SLE " + limit.setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString(), id, null, null, null);
+        return detail(id);
+    }
+
+    /**
+     * Stops a business from taking new deposits and from withdrawing (BLOCK) or lets it again (UNBLOCK). The account stays open and the owner can still sign in.
+     * Money already in the wallet is not touched. A reason is needed to block. Needs the admin PIN.
+     */
+    public Map<String, Object> businessMoneyBlock(User me, UUID id, String action, String reason, String pin) {
+        wallet.verifyPin(me, pin);
+        agentUser(id);
+        final String a = action == null ? "" : action.trim().toUpperCase(Locale.ROOT);
+        if (!a.equals("BLOCK") && !a.equals("UNBLOCK")) throw new IllegalArgumentException("Unknown action.");
+        String why = reason == null ? "" : reason.replaceAll("[\\p{Cntrl}<>]", " ").trim();
+        if (why.length() > 300) why = why.substring(0, 300);
+        if (a.equals("BLOCK") && why.length() < 3) throw new IllegalArgumentException("Write the reason (it is saved in the audit log).");
+        final boolean block = a.equals("BLOCK");
+        final String reasonText = why;
+        Integer changed = tx.execute(st -> em.createNativeQuery("UPDATE business_accounts SET money_blocked = :b, block_reason = :r, blocked_at = CASE WHEN :b THEN now() ELSE NULL END, "
+                        + "blocked_by = CASE WHEN :b THEN CAST(:by AS uuid) ELSE NULL END, updated_at = now() WHERE user_id = :id AND status IN ('APPROVED', 'SUSPENDED') AND money_blocked = :was")
+                .setParameter("b", block).setParameter("r", block ? reasonText : null).setParameter("by", me.getId().toString()).setParameter("id", id).setParameter("was", !block).executeUpdate());
+        if (changed == null || changed == 0) throw new IllegalArgumentException(block ? "This business is already blocked, or has no active Developer account." : "This business is not blocked.");
+        audit.record(me, "AGENTS", block ? "AGENT_BUSINESS_MONEY_BLOCK" : "AGENT_BUSINESS_MONEY_UNBLOCK", block ? "Blocked deposits and withdrawals of a business" : "Unblocked deposits and withdrawals of a business",
+                id, null, block ? reasonText : null, null);
+        try {
+            if (block) {
+                wallet.notifyAgentInApp(id, "Deposits and withdrawals are paused", "Deposits and withdrawals of your business wallet are paused while DeenWallet reviews your account. Your account stays open. Please contact DeenWallet support.", new String[0][]);
+            } else {
+                wallet.notifyAgent(id, "Deposits and withdrawals are back", "The review is finished. Deposits and withdrawals of your business wallet work again.", new String[0][]);
+            }
+        } catch (RuntimeException ignored) {
+            // the decision stands even if the notice cannot be queued
+        }
+        return detail(id);
+    }
+
+    /**
+     * Takes an amount out of a BLOCKED business wallet and moves it to the DeenWallet main account (for example to return to a victim after an investigation).
+     * Only while blocked, never more than the wallet holds, reason needed (the owner is emailed with it), admin PIN needed. Written in the wallet history and the audit log.
+     */
+    public Map<String, Object> businessTakeFunds(User me, UUID id, java.math.BigDecimal amount, String reason, String pin) {
+        wallet.verifyPin(me, pin);
+        agentUser(id);
+        String why = reason == null ? "" : reason.replaceAll("[\\p{Cntrl}<>]", " ").trim();
+        if (why.length() > 300) why = why.substring(0, 300);
+        if (why.length() < 10) throw new IllegalArgumentException("Write the reason in full (at least 10 letters). The business owner will read it in the email.");
+        if (amount == null || amount.signum() <= 0 || amount.compareTo(new java.math.BigDecimal("100000000")) > 0) throw new IllegalArgumentException("Enter the amount in SLE.");
+        final long minor;
+        try {
+            minor = amount.movePointRight(2).setScale(0, java.math.RoundingMode.UNNECESSARY).longValueExact();
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException("Use at most 2 decimal places.");
+        }
+        final String reasonText = why;
+        final UUID seizureId = UUID.randomUUID();
+        final String ref = "HLD-" + seizureId.toString().substring(0, 8).toUpperCase(Locale.ROOT);
+        final long[] left = new long[1];
+        tx.executeWithoutResult(st -> {
+            @SuppressWarnings("unchecked")
+            List<Object[]> rows = em.createNativeQuery("SELECT money_blocked, balance_minor FROM business_accounts WHERE user_id = :u AND status IN ('APPROVED', 'SUSPENDED') FOR UPDATE")
+                    .setParameter("u", id).getResultList();
+            if (rows.isEmpty()) throw new IllegalArgumentException("This agent has no active Developer account.");
+            if (!Boolean.TRUE.equals(rows.get(0)[0])) throw new IllegalArgumentException("Block deposits and withdrawals first. Funds can only be taken while the business is blocked.");
+            long balance = ((Number) rows.get(0)[1]).longValue();
+            if (minor > balance) throw new IllegalArgumentException("The business wallet holds SLE " + new java.math.BigDecimal(balance).movePointLeft(2).toPlainString() + ", which is less than the amount.");
+            em.createNativeQuery("UPDATE business_accounts SET balance_minor = balance_minor - :a, updated_at = now() WHERE user_id = :u").setParameter("a", minor).setParameter("u", id).executeUpdate();
+            left[0] = balance - minor;
+            em.createNativeQuery("INSERT INTO business_wallet_entries (id, user_id, kind, amount_minor, fee_minor, balance_after, note) VALUES (:id, :u, 'SEIZURE', :a, 0, :b, :n)")
+                    .setParameter("id", UUID.randomUUID()).setParameter("u", id).setParameter("a", -minor).setParameter("b", left[0])
+                    .setParameter("n", ("Taken by DeenWallet " + ref + ": " + reasonText).substring(0, Math.min(200, ("Taken by DeenWallet " + ref + ": " + reasonText).length()))).executeUpdate();
+            em.createNativeQuery("INSERT INTO business_seizures (id, user_id, amount_minor, reason, reference, admin_id) VALUES (:id, :u, :a, :r, :ref, :by)")
+                    .setParameter("id", seizureId).setParameter("u", id).setParameter("a", minor).setParameter("r", reasonText).setParameter("ref", ref).setParameter("by", me.getId()).executeUpdate();
+            sweeps.accrueFrom("bzhold-" + seizureId, WalletSweepService.FROM_WALLET, WalletSweepService.MAIN, minor, "Taken from a business wallet " + ref);
+        });
+        String shown = "SLE " + amount.setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString();
+        audit.record(me, "AGENTS", "AGENT_BUSINESS_TAKE_FUNDS", "Took " + shown + " from a business wallet (" + ref + ")", id, null, reasonText, null);
+        try {
+            wallet.notifyAgent(id, "Funds were taken from your business wallet", "DeenWallet took money from your business wallet after a complaint was reviewed. Reason: " + reasonText, new String[][] {
+                    {"Amount taken", shown}, {"Reference", ref}, {"Wallet balance now", "SLE " + new java.math.BigDecimal(left[0]).movePointLeft(2).setScale(2).toPlainString()}});
+        } catch (RuntimeException ignored) {
+            // the money move stands even if the email cannot be queued
+        }
         return detail(id);
     }
 

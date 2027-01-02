@@ -75,11 +75,12 @@ public class BusinessService {
     @SuppressWarnings("unchecked")
     public Map<String, Object> status(UUID userId) {
         Map<String, Object> m = new LinkedHashMap<>();
-        List<Object[]> rows = em.createNativeQuery("SELECT status, business_name, reject_reason, balance_minor, fee_bps, daily_limit_minor, max_balance_minor, account_type "
+        List<Object[]> rows = em.createNativeQuery("SELECT status, business_name, reject_reason, balance_minor, fee_bps, daily_limit_minor, max_balance_minor, account_type, money_blocked "
                 + "FROM business_accounts WHERE user_id = :u").setParameter("u", userId).getResultList();
         String status = rows.isEmpty() ? "NONE" : String.valueOf(rows.get(0)[0]);
         m.put("status", status);
         m.put("active", "APPROVED".equals(status));
+        m.put("moneyBlocked", !rows.isEmpty() && Boolean.TRUE.equals(rows.get(0)[8]));
         m.put("businessName", rows.isEmpty() ? null : rows.get(0)[1]);
         m.put("rejectReason", rows.isEmpty() ? null : rows.get(0)[2]);
         m.put("balanceMinor", rows.isEmpty() || !"APPROVED".equals(status) ? 0L : ((Number) rows.get(0)[3]).longValue());

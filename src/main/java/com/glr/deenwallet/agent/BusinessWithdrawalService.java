@@ -99,8 +99,9 @@ public class BusinessWithdrawalService {
 
         tx.executeWithoutResult(st -> {
             @SuppressWarnings("unchecked")
-            List<Object[]> acct = em.createNativeQuery("SELECT status, balance_minor, withdraw_fee_bps, payout_reserve_minor FROM business_accounts WHERE user_id = :u FOR UPDATE").setParameter("u", userId).getResultList();
+            List<Object[]> acct = em.createNativeQuery("SELECT status, balance_minor, withdraw_fee_bps, payout_reserve_minor, money_blocked FROM business_accounts WHERE user_id = :u FOR UPDATE").setParameter("u", userId).getResultList();
             if (acct.isEmpty() || !"APPROVED".equals(String.valueOf(acct.get(0)[0]))) throw new IllegalStateException("Your Developer account is not active.");
+            if (Boolean.TRUE.equals(acct.get(0)[4])) throw new IllegalArgumentException("Withdrawals from your business wallet are paused while DeenWallet reviews your account. Please contact support.");
             long balance = ((Number) acct.get(0)[1]).longValue();
             final Charges c = charges(minor, ((Number) acct.get(0)[2]).intValue(), ((Number) acct.get(0)[3]).longValue());
             final long fee = c.businessFee();

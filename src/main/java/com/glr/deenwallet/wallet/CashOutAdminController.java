@@ -32,9 +32,9 @@ public class CashOutAdminController {
     }
 
     @GetMapping("/summary")
-    public ResponseEntity<Map<String, Object>> summary() {
+    public ResponseEntity<Map<String, Object>> summary(@RequestParam(name = "period", defaultValue = "MONTH") String period) {
         superAdmin();
-        return ResponseEntity.ok(service.adminSummary());
+        return ResponseEntity.ok(service.adminSummary(period));
     }
 
     @GetMapping
