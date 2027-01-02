@@ -75,7 +75,7 @@ public class BusinessService {
     @SuppressWarnings("unchecked")
     public Map<String, Object> status(UUID userId) {
         Map<String, Object> m = new LinkedHashMap<>();
-        List<Object[]> rows = em.createNativeQuery("SELECT status, business_name, reject_reason, balance_minor, fee_bps, daily_limit_minor, max_balance_minor "
+        List<Object[]> rows = em.createNativeQuery("SELECT status, business_name, reject_reason, balance_minor, fee_bps, daily_limit_minor, max_balance_minor, account_type "
                 + "FROM business_accounts WHERE user_id = :u").setParameter("u", userId).getResultList();
         String status = rows.isEmpty() ? "NONE" : String.valueOf(rows.get(0)[0]);
         m.put("status", status);
@@ -97,7 +97,12 @@ public class BusinessService {
             long bal = ((Number) rows.get(0)[3]).longValue();
             lim.put("holdLimitMinor", hold);                                        // 0 = no limit set
             lim.put("holdLeftMinor", hold > 0 ? Math.max(0L, hold - bal) : 0L);
+            lim.put("accountType", String.valueOf(rows.get(0)[7]));
             m.put("limits", lim);
+            // Used to ask the agent for business documents (older accounts have none) and to point to a request from an admin.
+            m.put("documentCount", ((Number) em.createNativeQuery("SELECT COUNT(*) FROM business_documents WHERE user_id = :u").setParameter("u", userId).getSingleResult()).longValue());
+            m.put("detailsRequested", ((Number) em.createNativeQuery("SELECT COUNT(*) FROM limit_requests WHERE user_id = :u AND kind = 'DETAILS' AND status = 'OPEN'")
+                    .setParameter("u", userId).getSingleResult()).longValue() > 0);
         }
         if ("NONE".equals(status) || "REJECTED".equals(status)) {
             m.put("agreementVersion", AGREEMENT_VERSION);

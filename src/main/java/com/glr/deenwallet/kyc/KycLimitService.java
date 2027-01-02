@@ -72,11 +72,7 @@ public class KycLimitService {
 
     /** The most a DeenWallet balance may hold for this customer. */
     public long maxBalanceMinor(UUID userId) {
-        if (isVerified(userId)) {
-            long[] o = override(userId);
-            return o != null ? o[1] : maxBalanceVerifiedMinor;
-        }
-        return maxBalanceBasicMinor;
+        return isVerified(userId) ? maxBalanceVerifiedMinor : maxBalanceBasicMinor;
     }
 
     /** True when adding addMinor to a balance of currentMinor stays within the most this customer's balance may hold. */
@@ -152,33 +148,21 @@ public class KycLimitService {
         throw new KycLimitExceededException(msg.toString());
     }
 
-    /** The daily limit: the basic one, the verified one, or (verified customers only) the one an admin set for this customer. */
+    /** The daily limit: the basic one, or the verified one. */
     private long limitFor(UUID userId, boolean verified) {
-        if (!verified) return basicMinor;
-        long[] o = override(userId);
-        return o != null ? o[0] : verifiedMinor;
+        return verified ? verifiedMinor : basicMinor;
     }
 
-    /** {daily limit, most the balance can hold} an admin set for this customer, or null. */
-    @SuppressWarnings("unchecked")
-    private long[] override(UUID userId) {
-        java.util.List<Object[]> r = em.createNativeQuery("SELECT daily_limit_minor, max_balance_minor FROM limit_profiles WHERE user_id = :u")
-                .setParameter("u", userId).getResultList();
-        if (r.isEmpty()) return null;
-        return new long[] { ((Number) r.get(0)[0]).longValue(), ((Number) r.get(0)[1]).longValue() };
-    }
-
-    /** When verification is removed: the customer's own limits and any open request go away, so standard limits apply again. */
-    public void clearProfile(UUID userId) {
-        em.createNativeQuery("DELETE FROM limit_profiles WHERE user_id = :u").setParameter("u", userId).executeUpdate();
-        em.createNativeQuery("UPDATE limit_requests SET status = 'CANCELLED', decided_at = now() WHERE user_id = :u AND status IN ('OPEN', 'SUBMITTED')")
+    /** When verification is removed: a waiting request for a new ID goes away with it. */
+    public void cancelIdRequests(UUID userId) {
+        em.createNativeQuery("UPDATE limit_requests SET status = 'CANCELLED', decided_at = now() WHERE user_id = :u AND kind = 'ID' AND status IN ('OPEN', 'SUBMITTED')")
                 .setParameter("u", userId).executeUpdate();
     }
 
-    /** Customers who sent details and wait for an admin. */
+    /** Customers who sent a new ID and wait for an admin. */
     @SuppressWarnings("unchecked")
     public java.util.List<UUID> usersWithSubmittedRequest() {
-        java.util.List<Object> r = em.createNativeQuery("SELECT user_id FROM limit_requests WHERE status = 'SUBMITTED' ORDER BY submitted_at").getResultList();
+        java.util.List<Object> r = em.createNativeQuery("SELECT user_id FROM limit_requests WHERE kind = 'ID' AND status = 'SUBMITTED' ORDER BY submitted_at").getResultList();
         java.util.List<UUID> out = new java.util.ArrayList<>();
         for (Object o : r) out.add(UUID.fromString(String.valueOf(o)));
         return out;

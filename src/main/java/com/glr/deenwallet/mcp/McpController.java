@@ -84,8 +84,9 @@ public class McpController {
         return r == null ? ResponseEntity.accepted().build() : json(r);
     }
 
-    private ResponseEntity<JsonNode> json(JsonNode body) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(body);
+    /** The reply is written out as text here: the web layer would otherwise describe the JSON object instead of writing it. */
+    private ResponseEntity<String> json(JsonNode body) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(body.toString());
     }
 
     /** One JSON-RPC message. Returns null for notifications and replies (nothing to answer). */

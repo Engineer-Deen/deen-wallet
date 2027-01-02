@@ -559,6 +559,7 @@ input,select{border-radius:16px;padding:14px 16px}
     <button class="btn" id="bz-open">Open Developer</button>
   </div>
   <div id="bz-on" class="hide">
+    <div class="bz-note hide" id="bz-need"><span id="bz-need-t"></span><button class="link" type="button" id="bz-need-go" style="width:auto;padding:0 0 0 6px;margin:0;display:inline">Open Limits</button></div>
     <div class="acts"><button class="btn" id="bz-gp" type="button">Get paid</button><button class="btn ghost" id="bz-wd" type="button">Withdraw</button></div>
     <div class="seg bz-tabs"><button type="button" id="bz-t-dep" class="on">Deposits</button><button type="button" id="bz-t-wd">Withdrawals</button><button type="button" id="bz-t-lk">Links</button></div>
     <div id="bz-dep"></div>
@@ -912,11 +913,14 @@ def webhook():
   <div id="lm-body" class="hide">
     <h3 style="margin:4px 0 2px">Business limit</h3>
     <p class="sub" id="lm-sub"></p>
+    <div id="lm-req" class="hide"></div>
+    <div id="lm-docs" class="hide"></div>
     <div id="lm-rows" class="hide">
       <div class="row"><span>You can receive each day</span><span id="lm-day"></span></div>
       <div class="row"><span>Received today</span><span id="lm-used"></span></div>
       <div class="row"><span>Left today</span><span id="lm-left"></span></div>
       <div class="row"><span>Your business wallet can hold</span><span id="lm-hold">No limit</span></div>
+      <div class="row hide" id="lm-type-row"><span>Account type</span><span id="lm-type"></span></div>
       <div class="row hide" id="lm-holdleft-row"><span>Room left in your wallet</span><span id="lm-holdleft"></span></div>
       <p class="bz-note">Your daily limit starts again at midnight. Payment pages that are still open count towards it until they are paid or expire. Need a higher limit? Contact support and tell us about your business.</p>
     </div>
@@ -1269,6 +1273,9 @@ def webhook():
     };
     $('bz-offtxt').textContent = t[s.status] || t.NONE;
     $('bz-open').textContent = s.status === 'NONE' ? 'Apply for a Developer account' : (s.status === 'REJECTED' ? 'Apply again' : 'Open Developer');
+    var need = on && (s.detailsRequested || !(s.documentCount > 0));
+    $('bz-need').classList.toggle('hide', !need);
+    $('bz-need-t').textContent = s.detailsRequested ? 'We need more details from you to update your business limits.' : 'Please add your business documents (certificate or other papers).';
   }
   function renderSupport() {
     var sp = (bz && bz.support) || {};
@@ -1286,11 +1293,12 @@ def webhook():
   $('bz-open').onclick = function () { openDev(); };
   $('dr-dev').onclick = function () { drawer(false); openDev(); };
   // ---------- Limits (menu)
-  $('dr-lim').onclick = function () {
-    drawer(false); show('v-limits');
+  function openLimits() {
+    show('v-limits');
     $('lm-load').classList.remove('hide'); $('lm-body').classList.add('hide');
     loadBiz().then(renderLimits);
-  };
+  }
+  $('dr-lim').onclick = function () { drawer(false); openLimits(); };
   $('lm-back').onclick = function () { openPanel(''); show('v-wallet'); loadWallet().catch(handled); };
   function renderLimits() {
     var s = bz || { status: 'NONE' }, l = s.limits;
@@ -1300,8 +1308,125 @@ def webhook():
       : (s.status === 'PENDING' ? 'Your limit is set when your Developer application is approved.' : 'You get a business limit when your Developer account is active. Open Developer to apply.');
     if (l) { $('lm-day').textContent = money(l.receiveDailyMinor); $('lm-used').textContent = money(l.receivedTodayMinor); $('lm-left').textContent = money(l.receiveLeftMinor);
       var cap = l.holdLimitMinor > 0; $('lm-hold').textContent = cap ? money(l.holdLimitMinor) : 'No limit';
-      $('lm-holdleft-row').classList.toggle('hide', !cap); if (cap) $('lm-holdleft').textContent = money(l.holdLeftMinor); }
+      $('lm-holdleft-row').classList.toggle('hide', !cap); if (cap) $('lm-holdleft').textContent = money(l.holdLeftMinor);
+      $('lm-type-row').classList.remove('hide'); $('lm-type').textContent = LM_TYPE[l.accountType] || 'Business'; }
+    lmExtras();
   }
+
+  // ---------- Limits screen: business documents still missing, and the details an admin asked for
+  var LM_TYPE = { BUSINESS: 'Business', STUDENT: 'Student or school', OTHER: 'Other' };
+  function lx(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function readUpload(f, cb) {
+    if (/^image\//.test(f.type)) return shrink(f, cb);
+    if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) return cb('Only PDF files and photos are allowed.');
+    if (f.size > 2000000) return cb('That file is too large. Each file can be at most 2 MB.');
+    var rd = new FileReader();
+    rd.onerror = function () { cb('That file could not be read. Try another.'); };
+    rd.onload = function () { cb(null, rd.result); };
+    rd.readAsDataURL(f);
+  }
+  var ld = { items: null };
+  var lq = { req: null, busy: false, err: '', form: { profile: 'BUSINESS', school: '', idn: '', reason: '', monthly: '' } };
+  function lmExtras() {
+    var ok = bz && (bz.status === 'APPROVED' || bz.status === 'SUSPENDED');
+    $('lm-docs').classList.toggle('hide', !ok); $('lm-req').classList.toggle('hide', !ok);
+    if (!ok) return;
+    api('/api/agent/business/documents', { auth: true }).then(function (l) { ld.items = l; ldRender(); }).catch(handled);
+    api('/api/agent/business/limit-request', { auth: true }).then(function (d) { lq.req = d.request; lqRender(); }).catch(handled);
+  }
+  function ldRender() {
+    var box = $('lm-docs');
+    if (!ld.items || ld.items.length > 0) { box.innerHTML = ''; return; }
+    box.innerHTML = '<h3 style="margin:14px 0 2px">Add your business documents</h3>'
+      + '<div class="bz-note">Please add your business certificate or other papers about your business. PDF or photo, up to 5 files, 2 MB each. Our team uses them to check your business and set your limits.</div>'
+      + '<input type="file" id="ld-file" accept="application/pdf,image/*" class="hide"><button type="button" class="btn ghost" id="ld-add" style="margin-top:10px">Add a file</button><div class="msg" id="ld-msg"></div>';
+    $('ld-add').onclick = function () { $('ld-file').value = ''; $('ld-file').click(); };
+    $('ld-file').onchange = function () {
+      var f = this.files && this.files[0]; if (!f) return;
+      say('ld-msg', '');
+      readUpload(f, function (err, url) {
+        if (err) return say('ld-msg', err);
+        busy($('ld-add'), true, 'Add a file');
+        api('/api/agent/business/documents', { auth: true, body: { name: f.name, data: url } })
+          .then(function (l) { ld.items = l; ldRender(); loadBiz(); })
+          .catch(function (e) { if (!handled(e)) say('ld-msg', e.message || 'Could not add the file.'); })
+          .then(function () { var b = $('ld-add'); if (b) busy(b, false, 'Add a file'); });
+      });
+    };
+  }
+  function lqRender() {
+    var box = $('lm-req'), r = lq.req, f = lq.form;
+    if (!r || r.kind !== 'DETAILS') { box.innerHTML = ''; return; }
+    if (r.status === 'OPEN') {
+      var files = (r.files || []).map(function (x) {
+        return '<div class="row"><span>' + lx(x.name) + '</span><span><button type="button" class="link" data-lq="rm" data-id="' + lx(x.id) + '" style="width:auto;margin:0;padding:0">Remove</button></span></div>';
+      }).join('');
+      box.innerHTML = '<h3 style="margin:14px 0 2px">More details needed</h3>'
+        + '<div class="bz-note">' + lx(r.message || 'Please send the details below so we can update your limits.') + '</div>'
+        + '<label for="lq-prof">I am a</label><select id="lq-prof" data-lqf="profile">' + ['BUSINESS', 'STUDENT', 'OTHER'].map(function (k) {
+          return '<option value="' + k + '"' + (k === f.profile ? ' selected' : '') + '>' + LM_TYPE[k] + '</option>'; }).join('') + '</select>'
+        + '<label for="lq-school">School, employer or business name</label><input id="lq-school" data-lqf="school" maxlength="150" value="' + lx(f.school) + '">'
+        + '<label for="lq-idn">Student or staff ID number' + (f.profile === 'STUDENT' ? '' : ' (optional)') + '</label><input id="lq-idn" data-lqf="idn" maxlength="60" value="' + lx(f.idn) + '">'
+        + '<label for="lq-why">Why do you need a higher limit?</label><textarea id="lq-why" data-lqf="reason" maxlength="600">' + lx(f.reason) + '</textarea>'
+        + '<label for="lq-mon">How much do you expect to send or receive each month (SLE)?</label><input id="lq-mon" data-lqf="monthly" inputmode="decimal" maxlength="14" value="' + lx(f.monthly) + '">'
+        + '<label>Supporting documents</label><p class="bz-note" style="margin-top:6px">A student card, admission letter, business certificate or similar. PDF or photo, up to 3 files, 2 MB each.</p>' + files
+        + ((r.files || []).length < 3 ? '<button type="button" class="btn ghost" data-lq="pick" style="margin-top:8px"' + (lq.busy ? ' disabled' : '') + '>Add a file</button>' : '')
+        + '<input type="file" id="lq-file" accept="application/pdf,image/*" class="hide">'
+        + '<div class="msg' + (lq.err ? ' show err' : '') + '" id="lq-msg">' + lx(lq.err) + '</div>'
+        + '<button class="btn" type="button" data-lq="send"' + (lq.busy ? ' disabled' : '') + '>' + (lq.busy ? 'Please wait…' : 'Send details') + '</button>';
+    } else if (r.status === 'SUBMITTED') {
+      box.innerHTML = '<h3 style="margin:14px 0 2px">Details sent</h3><div class="bz-note">We received your details and are reviewing them. We will tell you when your limits are updated.</div>';
+    } else if (r.status === 'DECLINED' && r.decisionNote) {
+      box.innerHTML = '<h3 style="margin:14px 0 2px">Limit update not approved</h3><div class="bz-note">Your limits stay as they are. Reason: ' + lx(r.decisionNote) + '</div>';
+    } else {
+      box.innerHTML = '';
+    }
+  }
+  function lqUpload(f) {
+    lq.err = '';
+    readUpload(f, function (err, url) {
+      if (err) { lq.err = err; return lqRender(); }
+      lq.busy = true; lqRender();
+      api('/api/agent/business/limit-request/files', { auth: true, body: { name: f.name, data: url } })
+        .then(function (d) { lq.req = d.request; })
+        .catch(function (e) { if (!handled(e)) lq.err = e.message || 'Could not add the file.'; })
+        .then(function () { lq.busy = false; lqRender(); });
+    });
+  }
+  $('lm-req').addEventListener('click', function (ev) {
+    var el = ev.target.closest('[data-lq]');
+    if (!el || lq.busy) return;
+    var act = el.getAttribute('data-lq');
+    if (act === 'pick') { var fi = $('lq-file'); if (fi) { fi.value = ''; fi.click(); } return; }
+    if (act === 'rm') {
+      lq.err = ''; lq.busy = true; lqRender();
+      api('/api/agent/business/limit-request/files/' + encodeURIComponent(el.getAttribute('data-id')) + '/remove', { auth: true, body: {} })
+        .then(function (d) { lq.req = d.request; })
+        .catch(function (e) { if (!handled(e)) lq.err = e.message || 'Could not remove the file.'; })
+        .then(function () { lq.busy = false; lqRender(); });
+      return;
+    }
+    if (act === 'send') {
+      var f = lq.form;
+      lq.err = ''; lq.busy = true; lqRender();
+      api('/api/agent/business/limit-request/submit', { auth: true, body: { profile: f.profile, schoolOrEmployer: f.school, idNumber: f.idn, reason: f.reason,
+        monthlyAmount: parseFloat(String(f.monthly || '').replace(/,/g, '')) || 0 } })
+        .then(function (d) { lq.req = d.request; loadBiz(); })
+        .catch(function (e) { if (!handled(e)) lq.err = e.message || 'Could not send your details.'; })
+        .then(function () { lq.busy = false; lqRender(); });
+    }
+  });
+  $('lm-req').addEventListener('input', function (ev) {
+    var k = ev.target.getAttribute && ev.target.getAttribute('data-lqf');
+    if (k) lq.form[k] = ev.target.value;
+  });
+  $('lm-req').addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t.id === 'lq-file' && t.files && t.files[0]) lqUpload(t.files[0]);
+    else if (t.id === 'lq-prof') { lq.form.profile = t.value; lqRender(); }
+  });
+  $('bz-need-go').onclick = function () { openLimits(); };
+
   // ---------- Business papers for the Developer application
   function fileSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
   function saveB64(name, type, b64) {

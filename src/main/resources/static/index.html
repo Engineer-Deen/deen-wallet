@@ -5829,7 +5829,7 @@
 
 <script src="deenwallet-client.js?v=xb4"></script>
 <script src="save-file.js?v=2"></script>
-<script src="voice-composer.js"></script>
+<script src="voice-composer.js?v=2"></script>
 <script src="qr.js"></script>
 <script>
     // SECURITY: escape any server-supplied string (holder names, error
@@ -9161,9 +9161,8 @@
             }
         });
 
-        // Limits and the update an admin may ask for after verification (Student, Business, Other accounts)
-        const lq = { data: null, form: { profile: 'STUDENT', school: '', idn: '', reason: '', monthly: '' }, busy: false, err: '' };
-        const LQ_LABEL = { STANDARD: 'Standard', STUDENT: 'Student', BUSINESS: 'Business', OTHER: 'Other' };
+        // A new ID, when an admin asks for one (for example because the ID expired). The account stays verified; nothing starts again.
+        const lq = { data: null, busy: false, err: '' };
         async function lqLoad() {
             try { lq.data = await apiRequest('/api/users/limit-request'); } catch (_) { return; }
             lqRender();
@@ -9171,36 +9170,20 @@
         function lqRender() {
             const box = document.getElementById('lq-box');
             if (!box || !lq.data) return;
-            const d = lq.data, r = d.request, f = lq.form;
-            let h = '<div class="kyc-card"><h2>Your account limits</h2><div class="kyc-sum">' +
-                '<div><span>Account type</span><strong>' + kycEsc(LQ_LABEL[d.profile] || 'Standard') + '</strong></div>' +
-                '<div><span>Daily transaction limit</span><strong>SLE ' + kycSle(d.dailyLimitMinor) + '</strong></div>' +
-                '<div><span>Your balance can hold up to</span><strong>SLE ' + kycSle(d.maxBalanceMinor) + '</strong></div></div></div>';
-            if (r && r.status === 'OPEN') {
+            const r = lq.data.request;
+            let h = '';
+            if (r && r.kind === 'ID' && r.status === 'OPEN') {
                 const files = (r.files || []).map((x) => '<div class="lq-file"><span>' + kycEsc(x.name) + '</span><button type="button" class="kyc-mini" data-lq="rm" data-id="' + kycEsc(x.id) + '"' + (lq.busy ? ' disabled' : '') + '>Remove</button></div>').join('');
-                h += '<div class="kyc-card"><h2>More details needed</h2>' +
-                    '<div class="kyc-note warn" style="margin-top:0"><span>' + kycEsc(r.message || 'Please send the details below so we can update your limits.') + '</span></div>' +
-                    '<label class="kyc-label" for="lq-profile">I am a</label>' +
-                    '<select class="kyc-input" id="lq-profile" data-lq-field="profile">' + ['STUDENT', 'BUSINESS', 'OTHER'].map((k) => '<option value="' + k + '"' + (f.profile === k ? ' selected' : '') + '>' + (k === 'STUDENT' ? 'Student' : k === 'BUSINESS' ? 'Business owner' : 'Other') + '</option>').join('') + '</select>' +
-                    '<label class="kyc-label" for="lq-school">School, employer or business name</label>' +
-                    '<input class="kyc-input" id="lq-school" data-lq-field="school" maxlength="150" autocomplete="off" value="' + kycEsc(f.school) + '">' +
-                    '<label class="kyc-label" for="lq-idn">Student or staff ID number' + (f.profile === 'STUDENT' ? '' : ' (optional)') + '</label>' +
-                    '<input class="kyc-input" id="lq-idn" data-lq-field="idn" maxlength="60" autocomplete="off" value="' + kycEsc(f.idn) + '">' +
-                    '<label class="kyc-label" for="lq-reason">Why do you need a higher limit?</label>' +
-                    '<textarea class="kyc-input" id="lq-reason" data-lq-field="reason" maxlength="600" rows="3" style="min-height:90px;padding-top:12px">' + kycEsc(f.reason) + '</textarea>' +
-                    '<label class="kyc-label" for="lq-monthly">How much do you expect to send or receive each month (SLE)?</label>' +
-                    '<input class="kyc-input" id="lq-monthly" data-lq-field="monthly" inputmode="decimal" maxlength="14" autocomplete="off" value="' + kycEsc(f.monthly) + '">' +
-                    '<label class="kyc-label">Supporting documents</label>' +
-                    '<div class="kyc-note" style="margin-top:4px"><span>Add a student card, admission letter, business certificate or similar. PDF or photo, up to 3 files, 2 MB each.</span></div>' +
+                h = '<div class="kyc-card"><h2>Please send your new ID</h2>' +
+                    '<div class="kyc-note warn" style="margin-top:0"><span>' + kycEsc(r.message || 'Please send a clear photo of your new ID.') + '</span></div>' +
+                    '<div class="kyc-note" style="margin-top:8px"><span>Take a clear photo of the front of your new ID, and the back if it has one. You stay verified; you do not need to start again. Up to 3 files, 2 MB each.</span></div>' +
                     files +
-                    ((r.files || []).length < 3 ? '<button type="button" class="kyc-mini" style="margin-top:10px" data-lq="pick"' + (lq.busy ? ' disabled' : '') + '>Add a file</button>' : '') +
+                    ((r.files || []).length < 3 ? '<button type="button" class="kyc-mini" style="margin-top:10px" data-lq="pick"' + (lq.busy ? ' disabled' : '') + '>Add a photo or file</button>' : '') +
                     '<input type="file" id="lq-file" accept="application/pdf,image/*" style="display:none">' +
                     (lq.err ? '<div class="kyc-note bad"><span>' + kycEsc(lq.err) + '</span></div>' : '') +
-                    '<button class="btn-primary kyc-cta" data-lq="send" type="button"' + (lq.busy ? ' disabled' : '') + '>' + (lq.busy ? 'Please wait…' : 'Send details') + '</button></div>';
-            } else if (r && r.status === 'SUBMITTED') {
-                h += '<div class="kyc-card"><h2>Details sent</h2><div class="kyc-note" style="margin-top:0"><span>We received your details on ' + kycEsc(kycDate(r.submittedAt)) + ' and are reviewing them. We will tell you when your limits are updated.</span></div></div>';
-            } else if (r && r.status === 'DECLINED' && r.decisionNote) {
-                h += '<div class="kyc-card"><h2>Limit update not approved</h2><div class="kyc-note bad" style="margin-top:0"><span>' + kycEsc(r.decisionNote) + '</span></div></div>';
+                    '<button class="btn-primary kyc-cta" data-lq="send" type="button"' + (lq.busy ? ' disabled' : '') + '>' + (lq.busy ? 'Please wait…' : 'Send my new ID') + '</button></div>';
+            } else if (r && r.kind === 'ID' && r.status === 'SUBMITTED') {
+                h = '<div class="kyc-card"><h2>New ID sent</h2><div class="kyc-note" style="margin-top:0"><span>We received your new ID on ' + kycEsc(kycDate(r.submittedAt)) + ' and are checking it. We will tell you when it is done.</span></div></div>';
             }
             box.innerHTML = h;
         }
@@ -9254,24 +9237,17 @@
                 lq.busy = false; lqRender(); return;
             }
             if (act === 'send') {
-                const f = lq.form;
                 lq.err = ''; lq.busy = true; lqRender();
                 try {
-                    lq.data = await apiRequest('/api/users/limit-request/submit', { method: 'POST', timeoutMs: 30000, body: {
-                        profile: f.profile, schoolOrEmployer: f.school, idNumber: f.idn, reason: f.reason, monthlyAmount: parseFloat(String(f.monthly || '').replace(/,/g, '')) || 0 } });
-                    showToast('Details sent. We will tell you when your limits are updated.');
-                } catch (e) { lq.err = e.message || 'Could not send your details.'; }
+                    lq.data = await apiRequest('/api/users/limit-request/submit', { method: 'POST', timeoutMs: 30000, body: {} });
+                    showToast('New ID sent. We will tell you when it is checked.');
+                } catch (e) { lq.err = e.message || 'Could not send your new ID.'; }
                 lq.busy = false; lqRender();
             }
-        });
-        kycRoot.addEventListener('input', (ev) => {
-            const t = ev.target, k = t && t.getAttribute && t.getAttribute('data-lq-field');
-            if (k) lq.form[k] = t.value;
         });
         kycRoot.addEventListener('change', (ev) => {
             const t = ev.target;
             if (t && t.id === 'lq-file' && t.files && t.files[0]) lqUpload(t.files[0]);
-            else if (t && t.id === 'lq-profile') { lq.form.profile = t.value; lqRender(); }
         });
 
         // daily-limit hint on the conversion screen (the server still enforces the limit)

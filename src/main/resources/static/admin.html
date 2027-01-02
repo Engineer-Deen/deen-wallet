@@ -3687,7 +3687,7 @@
                     <button type="button" class="kc-chip" data-kc-filter="APPROVED">Verified</button>
                     <button type="button" class="kc-chip" data-kc-filter="REJECTED">Rejected</button>
                     <button type="button" class="kc-chip" data-kc-filter="ALL">All</button>
-                    <button type="button" class="kc-chip" data-kc-filter="LIMITS">Limit updates</button>
+                    <button type="button" class="kc-chip" data-kc-filter="IDUPDATES">ID updates</button>
                 </div>
                 <div class="fp-toolbar">
                     <div class="search-bar"><input id="kc-search" placeholder="Name, email, phone or account number" autocomplete="off" /></div>
@@ -5697,12 +5697,14 @@
                             + '<div class="fp-actions">' + bacts.map(function (a) { return '<button class="' + a[2] + '" data-agb="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
                     }
                     if (bz.status === 'APPROVED' || bz.status === 'SUSPENDED') {
-                        S.dev += '<div class="fp-section-title">Business wallet limit</div>'
-                            + agRow('Wallet can hold up to', bz.holdLimitMinor > 0 ? bzm(bz.holdLimitMinor) : 'No limit') + agRow('Holding now', bzm(bz.balanceMinor))
+                        S.dev += '<div class="fp-section-title">Account type and wallet limit</div>'
+                            + agRow('Account type', LM_TYPE[bz.accountType] || 'Business') + agRow('Wallet can hold up to', bz.holdLimitMinor > 0 ? bzm(bz.holdLimitMinor) : 'No limit') + agRow('Holding now', bzm(bz.balanceMinor))
                             + '<div class="fp-verify"><span style="color:var(--muted);">The most this business wallet can hold. New payments are refused once balance plus open payments would go over it. Use 0 for no limit.</span>'
+                            + '<select id="ag-atype">' + lmOpts(bz.accountType) + '</select>'
                             + '<input id="ag-hold" inputmode="decimal" maxlength="12" placeholder="Wallet limit in SLE (0 = no limit)" autocomplete="off" value="' + String((bz.holdLimitMinor || 0) / 100) + '" />'
                             + '<input id="ag-hpin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
-                            + '<div class="fp-actions"><button class="btn-primary" data-aghold="1">Save wallet limit</button></div>';
+                            + '<div class="fp-actions"><button class="btn-primary" data-aghold="1">Save</button></div>';
+                        S.dev += '<div class="fp-section-title">More details from the agent</div><div id="ag-lim"></div>';
                     }
                 }
                 var SEC_TITLE = { money: 'Money', shop: 'Shop', waec: 'WAEC pin selling', dev: 'Developer account', docs: 'Business documents' };
@@ -5725,6 +5727,8 @@
                         + S[agSec] + '<div class="fp-actions"><button class="btn-outline" id="ag-close">Close</button></div>';
                     document.getElementById('ag-modal').scrollTop = 0;
                     document.getElementById('ag-sec-back').addEventListener('click', agSecBack);
+                    var agl = document.getElementById('ag-lim');
+                    if (agl) lmLoad(agl, d.id, 'DETAILS');
                     document.getElementById('ag-close').addEventListener('click', closeAgent);
                     return;
                 }
@@ -5825,9 +5829,9 @@
                     var hv = parseFloat(String(document.getElementById('ag-hold').value).replace(/,/g, '')), hpin = (document.getElementById('ag-hpin').value || '').trim();
                     if (!(hv >= 0 && hv <= 100000000)) { showToast('Enter the wallet limit in SLE (0 means no limit).'); return; }
                     if (!/^\d{4}$/.test(hpin)) { showToast('Enter your 4-digit PIN.'); return; }
-                    showModal('Save wallet limit', (hv > 0 ? 'Let this business wallet hold up to SLE ' + hv.toLocaleString('en-US') : 'Remove the wallet limit') + ' (' + agCur.fullName + ')?', function () {
+                    showModal('Save account type and wallet limit', (hv > 0 ? 'Let this business wallet hold up to SLE ' + hv.toLocaleString('en-US') : 'Remove the wallet limit') + ' (' + agCur.fullName + ')?', function () {
                         hb.disabled = true;
-                        adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/business-holdlimit', { method: 'POST', body: { limit: hv, pin: hpin } }).then(function (u) {
+                        adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/business-holdlimit', { method: 'POST', body: { accountType: document.getElementById('ag-atype').value, limit: hv, pin: hpin } }).then(function (u) {
                             showToast('Done.'); renderAgent(u);
                         }).catch(function (e) { showToast(e.message || 'Could not save.'); hb.disabled = false; });
                     });
@@ -7618,7 +7622,7 @@
                 }
 
                 if (d.status === 'APPROVED' && c.id) {
-                    html += '<div class="fp-section-title">Account type and limits</div><div id="kc-lim"><div class="loading-state"><div class="spinner"></div>Loading…</div></div>';
+                    html += '<div class="fp-section-title">New ID</div><div id="kc-lim"><div class="loading-state"><div class="spinner"></div>Loading…</div></div>';
                 }
 
                 if (d.canApprove || d.canReject || d.canRevoke) {
@@ -7648,14 +7652,16 @@
                 bindKycModal(d);
             }
 
-            // Account type and limits of a verified customer, and the update requests (Student, Business, Other)
-            var LM_LABEL = { STANDARD: 'Standard', STUDENT: 'Student', BUSINESS: 'Business', OTHER: 'Other' };
-            var LM_STATUS = { OPEN: 'Waiting for the customer', SUBMITTED: 'Details received', APPROVED: 'Approved', DECLINED: 'Declined' };
+            // Requests sent to people, who answer in their own app with details and files.
+            //   ID      a verified customer whose ID has expired is asked for a new one (KYC window); no need to verify again.
+            //   DETAILS an agent with a Developer account is asked for more details; the admin then sets the account type and business limits (Agents window).
+            var LM_TYPE = { BUSINESS: 'Business', STUDENT: 'Student or school', OTHER: 'Other' };
+            var LM_STATUS = { OPEN: 'Waiting for the reply', SUBMITTED: 'Received', APPROVED: 'Approved', DECLINED: 'Declined' };
             function lmSle(minor) { return (Number(minor || 0) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
             function lmNum(s) { var n = parseFloat(String(s || '').replace(/,/g, '')); return isNaN(n) ? null : n; }
-            function lmOpts(sel, std) {
-                return (std ? ['STANDARD'] : []).concat(['STUDENT', 'BUSINESS', 'OTHER']).map(function (k) {
-                    return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + LM_LABEL[k] + '</option>';
+            function lmOpts(sel) {
+                return ['BUSINESS', 'STUDENT', 'OTHER'].map(function (k) {
+                    return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + LM_TYPE[k] + '</option>';
                 }).join('');
             }
             function lmBlobUrl(type, b64) {
@@ -7664,11 +7670,12 @@
                 return URL.createObjectURL(new Blob([u], { type: type }));
             }
             function lmReq(r, v) {
+                var isId = r.kind === 'ID', biz = v.business || {};
                 var h = '<div class="kc-photo" data-lm-req="' + escapeHtml(r.id) + '" style="margin-top:10px;"><div class="top"><span>' + escapeHtml(LM_STATUS[r.status] || r.status) + '</span>'
                     + '<span class="fp-sub" style="margin:0;">' + escapeHtml(kcTime(r.submittedAt || r.createdAt)) + '</span></div>';
                 if (r.message) h += '<div class="fp-sub">You asked: ' + escapeHtml(r.message) + '</div>';
-                if (r.status !== 'OPEN') {
-                    h += fpRow('Says they are', LM_LABEL[r.profile] || r.profile) + fpRow('School, employer or business', r.schoolOrEmployer || '—')
+                if (r.status !== 'OPEN' && !isId) {
+                    h += fpRow('Says they are', LM_TYPE[r.profile] || r.profile) + fpRow('School, employer or business', r.schoolOrEmployer || '—')
                         + (r.idNumber ? fpRow('ID number', r.idNumber) : '') + fpRow('Why', r.reason || '—') + fpRow('Expects each month', 'SLE ' + lmSle(r.expectedMonthlyMinor));
                 }
                 (r.files || []).forEach(function (f) {
@@ -7678,56 +7685,61 @@
                 });
                 if (r.decisionNote) h += fpRow('Note', r.decisionNote);
                 if (r.status === 'SUBMITTED') {
-                    h += '<div class="fp-verify"><span style="color:var(--muted);">Check the details and the document, then set the account type and limits</span>'
-                        + '<select class="lm-r-prof">' + lmOpts(r.profile, false) + '</select>'
-                        + '<input class="lm-r-daily" inputmode="decimal" maxlength="12" placeholder="Daily transaction limit in SLE" autocomplete="off" value="' + escapeHtml(String(v.dailyLimitMinor / 100)) + '" />'
-                        + '<input class="lm-r-max" inputmode="decimal" maxlength="12" placeholder="Most the balance can hold in SLE" autocomplete="off" value="' + escapeHtml(String(v.maxBalanceMinor / 100)) + '" />'
-                        + '<input class="lm-r-note" maxlength="300" placeholder="Note (needed to decline; the customer sees it)" autocomplete="off" />'
+                    h += '<div class="fp-verify">';
+                    if (isId) {
+                        h += '<span style="color:var(--muted);">Check the new ID, then accept it. You can write its expiry date so the record is up to date.</span>'
+                            + '<input class="lm-r-exp" maxlength="10" placeholder="New expiry date, like 2031-05-20 (optional)" autocomplete="off" />';
+                    } else {
+                        h += '<span style="color:var(--muted);">Check the details and the document, then set the account type and the business limits</span>'
+                            + '<select class="lm-r-prof">' + lmOpts(r.profile || biz.accountType) + '</select>'
+                            + '<input class="lm-r-daily" inputmode="decimal" maxlength="12" placeholder="Most it can receive each day, in SLE" autocomplete="off" value="' + escapeHtml(String((biz.dailyLimitMinor || 0) / 100)) + '" />'
+                            + '<input class="lm-r-hold" inputmode="decimal" maxlength="12" placeholder="Most the wallet can hold, in SLE (0 = no limit)" autocomplete="off" value="' + escapeHtml(String((biz.holdLimitMinor || 0) / 100)) + '" />';
+                    }
+                    h += '<input class="lm-r-note" maxlength="300" placeholder="Note (needed to decline; they will see it)" autocomplete="off" />'
                         + '<input class="lm-r-pin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
-                        + '<div class="fp-actions"><button class="btn-primary" data-lm="approve">Approve and set limits</button><button class="btn-danger" data-lm="decline">Decline</button></div>';
+                        + '<div class="fp-actions"><button class="btn-primary" data-lm="approve">' + (isId ? 'Accept new ID' : 'Approve and set limits') + '</button><button class="btn-danger" data-lm="decline">Decline</button></div>';
                 } else if (r.status === 'OPEN') {
                     h += '<div class="fp-verify"><input class="lm-r-pin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
                         + '<div class="fp-actions"><button class="btn-outline" data-lm="cancel">Cancel this request</button></div>';
                 }
                 return h + '</div>';
             }
-            function lmRender(box, v) {
-                var h = fpRow('Account type', LM_LABEL[v.profile] || 'Standard') + fpRow('Daily transaction limit', 'SLE ' + lmSle(v.dailyLimitMinor)) + fpRow('Balance can hold up to', 'SLE ' + lmSle(v.maxBalanceMinor))
-                    + '<div class="fp-sub">Standard for a verified customer: SLE ' + lmSle(v.standardDailyMinor) + ' a day, balance up to SLE ' + lmSle(v.standardMaxBalanceMinor) + '.</div>';
+            function lmRender(box, v, kind) {
+                var isId = kind === 'ID', h = '';
+                if (isId) {
+                    var gone = v.idExpiry && new Date(v.idExpiry + 'T23:59:59') < new Date();
+                    h += fpRow('ID expires', v.idExpiry ? v.idExpiry + (gone ? ' (expired)' : '') : 'No expiry date on record');
+                }
                 var active = false;
-                (v.requests || []).forEach(function (r) { if (r.status === 'OPEN' || r.status === 'SUBMITTED') active = true; h += lmReq(r, v); });
-                h += '<div class="fp-verify" style="margin-top:12px;"><span style="color:var(--muted);">Set the account type and limits yourself</span>'
-                    + '<select id="lm-prof">' + lmOpts(v.profile, true) + '</select>'
-                    + '<input id="lm-daily" inputmode="decimal" maxlength="12" placeholder="Daily transaction limit in SLE" autocomplete="off" value="' + escapeHtml(String(v.dailyLimitMinor / 100)) + '" />'
-                    + '<input id="lm-max" inputmode="decimal" maxlength="12" placeholder="Most the balance can hold in SLE" autocomplete="off" value="' + escapeHtml(String(v.maxBalanceMinor / 100)) + '" />'
-                    + '<input id="lm-note" maxlength="300" placeholder="Note (optional)" autocomplete="off" />'
-                    + '<input id="lm-pin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
-                    + '<div class="fp-actions"><button class="btn-primary" data-lm="save">Save limits</button></div>';
+                (v.requests || []).forEach(function (r) {
+                    if (r.status === 'OPEN' || r.status === 'SUBMITTED') active = true;
+                    if (r.kind === kind) h += lmReq(r, v);
+                });
                 if (!active) {
-                    h += '<div class="fp-verify"><span style="color:var(--muted);">Ask the customer for more details (for example school or employer, ID number and a document) so you can raise their limit</span>'
-                        + '<textarea class="kc-note" id="lm-ask" maxlength="400" placeholder="What should the customer send? The customer sees this."></textarea></div>'
+                    h += '<div class="fp-verify" style="margin-top:12px;"><span style="color:var(--muted);">' + (isId
+                        ? 'Ask the customer for a new ID, for example when theirs has expired. Only the new ID is needed; verification does not start again.'
+                        : 'Ask the agent for more details (for example school or employer, ID number and a document) so you can raise their limits') + '</span>'
+                        + '<textarea class="kc-note" id="lm-ask" maxlength="400" placeholder="What should they send? They see this.">' + (isId ? 'Your ID has expired. Please send a clear photo of your new ID.' : '') + '</textarea></div>'
                         + '<div class="fp-actions"><button class="btn-outline" data-lm="ask">Send request</button></div>';
                 } else {
-                    h += '<div class="fp-sub">A request is already open for this customer.</div>';
+                    h += '<div class="fp-sub">A request is already open for this person.</div>';
                 }
                 h += '<div id="lm-view" style="margin-top:10px;"></div>';
                 box.innerHTML = h;
             }
-            function kcLoadLimits(d) {
-                var box = document.getElementById('kc-lim');
-                if (!box || !d.customer) return;
-                var uid = d.customer.id;
+            function lmLoad(box, uid, kind) {
                 box.setAttribute('data-uid', uid);
+                box.setAttribute('data-kind', kind);
                 if (!box._lm) { box._lm = true; box.addEventListener('click', lmClick); }
                 adminApiRequest('/api/admin/limits/user/' + encodeURIComponent(uid)).then(function (v) {
-                    if (document.getElementById('kc-lim') === box) lmRender(box, v);
-                }).catch(function (e) { box.innerHTML = '<div class="error-state">' + escapeHtml(e.message || 'Could not load the limits.') + '</div>'; });
+                    if (document.body.contains(box)) lmRender(box, v, kind);
+                }).catch(function (e) { box.innerHTML = '<div class="error-state">' + escapeHtml(e.message || 'Could not load.') + '</div>'; });
             }
             function lmClick(ev) {
-                var box = ev.currentTarget, uid = box.getAttribute('data-uid');
+                var box = ev.currentTarget, uid = box.getAttribute('data-uid'), kind = box.getAttribute('data-kind');
                 var fb = ev.target.closest('[data-lm-file]');
                 if (fb) {
-                    var sec = fb.closest('[data-lm-req]'), isDl = fb.getAttribute('data-mode') === 'dl', view = document.getElementById('lm-view');
+                    var sec = fb.closest('[data-lm-req]'), isDl = fb.getAttribute('data-mode') === 'dl', view = box.querySelector('#lm-view');
                     fb.disabled = true;
                     if (!isDl) view.innerHTML = '<div class="loading-state"><div class="spinner"></div>Loading&hellip;</div>';
                     adminApiRequest('/api/admin/limits/requests/' + encodeURIComponent(sec.getAttribute('data-lm-req')) + '/files/' + encodeURIComponent(fb.getAttribute('data-lm-file'))).then(function (f) {
@@ -7746,30 +7758,28 @@
                 if (!b) return;
                 var act = b.getAttribute('data-lm'), req = b.closest('[data-lm-req]'), path, body, done;
                 function val(sel) { var el = (req || box).querySelector(sel); return el ? el.value.trim() : ''; }
-                if (act === 'save') {
-                    path = '/api/admin/limits/user/' + encodeURIComponent(uid) + '/profile';
-                    body = { pin: val('#lm-pin'), profile: val('#lm-prof'), dailyLimit: lmNum(val('#lm-daily')), maxBalance: lmNum(val('#lm-max')), note: val('#lm-note') };
-                    done = 'Limits saved.';
-                } else if (act === 'ask') {
+                if (act === 'ask') {
                     path = '/api/admin/limits/user/' + encodeURIComponent(uid) + '/ask';
-                    body = { message: val('#lm-ask') };
-                    done = 'Request sent to the customer.';
+                    body = { kind: kind, message: val('#lm-ask') };
+                    done = 'Request sent.';
                 } else if (req) {
                     path = '/api/admin/limits/requests/' + encodeURIComponent(req.getAttribute('data-lm-req')) + '/decide';
-                    body = { pin: val('.lm-r-pin'), action: act.toUpperCase(), note: val('.lm-r-note'), profile: val('.lm-r-prof'), dailyLimit: lmNum(val('.lm-r-daily')), maxBalance: lmNum(val('.lm-r-max')) };
-                    done = act === 'approve' ? 'Limits updated.' : (act === 'decline' ? 'Request declined.' : 'Request cancelled.');
+                    body = { pin: val('.lm-r-pin'), action: act.toUpperCase(), note: val('.lm-r-note'), profile: val('.lm-r-prof'), dailyLimit: lmNum(val('.lm-r-daily')), holdLimit: lmNum(val('.lm-r-hold')), expiry: val('.lm-r-exp') };
+                    done = act === 'approve' ? 'Done.' : (act === 'decline' ? 'Request declined.' : 'Request cancelled.');
                 } else { return; }
                 b.disabled = true;
                 adminApiRequest(path, { method: 'POST', body: body }).then(function (v) {
                     showToast(done);
-                    if (document.getElementById('kc-lim') === box) lmRender(box, v);
-                    if (act !== 'save' && act !== 'ask') loadKyc();
+                    if (kind === 'ID') { if (document.body.contains(box)) lmRender(box, v, kind); if (act !== 'ask') loadKyc(); }
+                    else if (act === 'approve') { adminApiRequest('/api/admin/agents/' + encodeURIComponent(uid)).then(renderAgent); }
+                    else if (document.body.contains(box)) lmRender(box, v, kind);
                 }).catch(function (e) { showToast(e.message || 'That did not work.'); b.disabled = false; });
             }
 
             function bindKycModal(d) {
                 var box = document.getElementById('kc-modal');
-                kcLoadLimits(d);
+                var kl = document.getElementById('kc-lim');
+                if (kl && d.customer) lmLoad(kl, d.customer.id, 'ID');
                 document.getElementById('kc-close').addEventListener('click', closeKyc);
                 box.querySelectorAll('[data-kc-photo]').forEach(function (btn) {
                     btn.addEventListener('click', function () { kcShowPhoto(d.id, btn); });
@@ -12074,7 +12084,7 @@
 
     <script src="config.js"></script>
     <script src="save-file.js?v=2"></script>
-    <script src="voice-composer.js"></script>
+    <script src="voice-composer.js?v=2"></script>
     <script>setTimeout(function(){var splash=document.getElementById('admin-splash');if(splash)splash.classList.add('hide');},900);</script>
 </div>
 </body>

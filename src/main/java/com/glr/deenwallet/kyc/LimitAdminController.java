@@ -17,16 +17,14 @@ import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
 
-/** Admin side of account types and limits. Changing a limit needs the admin's PIN. /api/admin/** is already limited to ADMIN and SUPER_ADMIN; the role is checked again here. */
+/** Admin side of the requests sent to customers (a new ID) and to agents (more details, then business limits). Deciding needs the admin's PIN. /api/admin/** is already limited to ADMIN and SUPER_ADMIN; the role is checked again here. */
 @RestController
 @RequestMapping("/api/admin/limits")
 public class LimitAdminController {
 
-    public record ProfileIn(String pin, String profile, BigDecimal dailyLimit, BigDecimal maxBalance, String note) { }
+    public record AskIn(String kind, String message) { }
 
-    public record AskIn(String message) { }
-
-    public record DecideIn(String pin, String action, String note, String profile, BigDecimal dailyLimit, BigDecimal maxBalance) { }
+    public record DecideIn(String pin, String action, String note, String profile, BigDecimal dailyLimit, BigDecimal holdLimit, String expiry) { }
 
     private final LimitProfileService service;
     private final UserRepository users;
@@ -44,23 +42,16 @@ public class LimitAdminController {
         return ResponseEntity.ok(service.adminView(userId));
     }
 
-    @PostMapping("/user/{userId}/profile")
-    public ResponseEntity<Map<String, Object>> profile(@PathVariable("userId") UUID userId, @RequestBody ProfileIn r) {
-        User me = admin();
-        wallet.verifyPin(me, r.pin());
-        return ResponseEntity.ok(service.saveProfile(me, userId, r.profile(), r.dailyLimit(), r.maxBalance(), r.note()));
-    }
-
     @PostMapping("/user/{userId}/ask")
     public ResponseEntity<Map<String, Object>> ask(@PathVariable("userId") UUID userId, @RequestBody AskIn r) {
-        return ResponseEntity.ok(service.askMore(admin(), userId, r.message()));
+        return ResponseEntity.ok(service.askMore(admin(), userId, r.kind(), r.message()));
     }
 
     @PostMapping("/requests/{id}/decide")
     public ResponseEntity<Map<String, Object>> decide(@PathVariable("id") UUID id, @RequestBody DecideIn r) {
         User me = admin();
         wallet.verifyPin(me, r.pin());
-        return ResponseEntity.ok(service.decide(me, id, r.action(), r.note(), r.profile(), r.dailyLimit(), r.maxBalance()));
+        return ResponseEntity.ok(service.decide(me, id, r.action(), r.note(), r.profile(), r.dailyLimit(), r.holdLimit(), r.expiry()));
     }
 
     @GetMapping("/requests/{id}/files/{fileId}")

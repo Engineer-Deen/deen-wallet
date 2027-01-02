@@ -21,6 +21,19 @@
         if (maxInner - h > 150) lastKb = maxInner - h;
     });
     var emoComposers = [];
+    // Words people type to find an emoji (the picture on the left of each item). Anything not listed is still found by its section name.
+    var EMO_KW = {};
+    ('😀 grin happy smile|😃 smile happy joy|😄 smile happy laugh|😁 grin teeth happy|😆 laugh lol haha|😅 sweat relief nervous|😂 laugh lol tears funny haha|🤣 rofl laugh funny lol|😊 blush smile happy|😇 angel halo innocent|🙂 smile slight|🙃 upside silly|😉 wink|😌 relieved calm|😍 love heart eyes|🥰 love hearts adore|😘 kiss love|😗 kiss|😋 yum tasty delicious|😛 tongue|😜 wink tongue crazy|🤪 crazy wild zany|🤑 money rich|🤗 hug thanks|🤭 oops giggle|🤫 shh quiet secret|🤔 think thinking hmm question|😐 neutral|😑 blank|😶 silent|😏 smirk|😒 unamused annoyed|🙄 eyeroll roll eyes|😬 grimace awkward|😮 surprised wow open mouth|😯 hushed|😲 shocked astonished|😳 flushed embarrassed|🥺 please beg pleading|😢 cry sad tear|😭 cry sob sad|😤 angry huff|😠 angry mad|😡 angry rage red|🤬 swear curse angry|😱 scream scared fear shock|😨 fear scared|😰 anxious worried sweat|😥 sad relieved|😓 sweat tired|😩 weary tired|😫 tired|🥱 yawn sleepy bored|😴 sleep sleeping zzz|🤤 drool|😷 mask sick ill|🤒 sick fever thermometer|🤕 hurt injured bandage|🤢 nauseated sick|🤮 vomit sick|🥵 hot|🥶 cold freezing|🥴 dizzy woozy|😵 dizzy|🤯 mind blown|🤠 cowboy|🥳 party celebrate birthday|😎 cool sunglasses|🤓 nerd|🧐 monocle|😕 confused|😟 worried|🙁 frown sad|☹️ frown sad|😔 sad pensive|😞 disappointed sad|😖 confounded|😣 persevere|😈 devil evil|👿 angry devil|💀 skull dead|💩 poop|🤡 clown|👻 ghost|👽 alien|🤖 robot|🙈 monkey see no evil|🙉 monkey hear|🙊 monkey speak|👋 wave hello hi bye|✋ hand stop high five|👌 ok perfect|✌️ peace victory|🤞 fingers crossed luck|🤟 love you|🤘 rock|🤙 call me|👈 left point|👉 right point|👆 up point|👇 down point|☝️ one up point|👍 thumbs up yes good like ok|👎 thumbs down no bad dislike|✊ fist|👊 punch fist bump|👏 clap applause bravo|🙌 celebrate praise hooray|🤲 palms|🤝 handshake deal agreement|🙏 pray please thanks thank you|💪 strong muscle flex|👀 eyes look|👁️ eye|👂 ear listen|👃 nose|👄 mouth lips|💋 kiss lips|👶 baby|👦 boy|👧 girl|👨 man|👩 woman|👴 old man|👵 old woman|👮 police officer|🕵️ detective|💂 guard|👷 worker builder|🤴 prince|👸 princess|🎅 santa|🧑‍💻 developer technologist computer|👨‍💻 developer man computer|👩‍💻 developer woman computer|🤷 shrug dont know|🤦 facepalm|🙋 raise hand question|💁 information help|🙅 no gesture|🙆 ok gesture|🙇 bow sorry thank|🐶 dog puppy|🐱 cat kitten|🐭 mouse|🐹 hamster|🐰 rabbit bunny|🦊 fox|🐻 bear|🐼 panda|🐯 tiger|🦁 lion|🐮 cow|🐷 pig|🐸 frog|🐵 monkey|🐔 chicken|🐧 penguin|🐦 bird|🦅 eagle|🦉 owl|🐴 horse|🦄 unicorn|🐝 bee|🦋 butterfly|🐌 snail|🐢 turtle|🐍 snake|🐙 octopus|🐠 fish|🐬 dolphin|🐳 whale|🦈 shark|🐘 elephant|🦒 giraffe|🐑 sheep|🐐 goat|🌸 flower blossom|🌹 rose flower|🌻 sunflower|🌷 tulip|🌳 tree|🌴 palm tree|🌵 cactus|🍀 clover luck|🍁 leaf maple|🌍 earth world africa|🌙 moon night|⭐ star|🌟 star shine|⚡ lightning bolt|🔥 fire hot lit|🌈 rainbow|☀️ sun sunny|☁️ cloud|🌧️ rain|❄️ snow cold|💧 water drop|🌊 wave sea ocean|🍎 apple red|🍌 banana|🍉 watermelon|🍇 grapes|🍓 strawberry|🍊 orange|🍋 lemon|🍍 pineapple|🥭 mango|🥥 coconut|🍅 tomato|🥕 carrot|🌽 corn|🍞 bread|🧀 cheese|🥚 egg|🍳 cooking egg|🍗 chicken leg meat|🥩 steak meat|🍔 burger hamburger|🍟 fries|🍕 pizza|🌭 hotdog|🌮 taco|🍜 noodles ramen|🍝 spaghetti pasta|🍚 rice|🍛 curry rice|🍣 sushi|🍦 ice cream|🍰 cake|🎂 birthday cake|🍪 cookie|🍫 chocolate|🍬 candy sweet|🍩 donut|☕ coffee tea hot drink|🍵 tea|🍺 beer|🍷 wine|🥤 soda drink|🧃 juice|💧 water|⚽ soccer football|🏀 basketball|🏈 american football|🎾 tennis|🏐 volleyball|🎱 pool|🏓 ping pong|🥊 boxing|🏆 trophy winner champion|🥇 gold first medal|🥈 silver second|🥉 bronze third|🎮 game video console|🎯 target dart goal|🎲 dice game|🎭 theatre drama|🎨 art paint|🎬 movie film|🎤 microphone sing|🎧 headphones music|🎵 music note|🎶 music notes|🎸 guitar|🥁 drum|🎹 piano|🚗 car|🚕 taxi|🚌 bus|🚑 ambulance|🚒 fire truck|🚓 police car|🚚 truck|🏍️ motorcycle bike|🚲 bicycle bike|🚂 train|✈️ plane airplane flight|🚀 rocket launch|🚢 ship boat|⛵ sailboat|🚁 helicopter|🏠 house home|🏢 office building|🏥 hospital|🏦 bank|🏫 school|🕌 mosque|⛪ church|🗽 statue liberty|🌅 sunrise|🌃 night city|⌚ watch|📱 phone mobile|💻 laptop computer|🖥️ desktop computer|📷 camera|📹 video camera|📞 telephone call|📺 tv television|⏰ alarm clock time|⏳ hourglass wait|🔋 battery|🔌 plug|💡 idea light bulb|🔦 flashlight|💰 money bag cash|💵 dollar money cash|💳 card credit payment|🧾 receipt|💎 diamond gem|🔧 wrench tool fix|🔨 hammer tool|⚙️ gear settings|🔒 lock secure|🔓 unlock|🔑 key|📦 package box parcel|📧 email mail|✉️ envelope mail letter|📩 email received|📨 incoming mail|📝 note memo write|📄 document page|📎 paperclip attach|📌 pin|🔍 search magnify|🔔 bell notification|🔕 mute bell|📢 announcement loudspeaker|🎁 gift present|🎈 balloon|🎉 party celebrate congratulations tada|🎊 confetti celebrate|🧹 broom clean|🛒 cart shopping|❤️ love red heart|🧡 orange heart|💛 yellow heart|💚 green heart|💙 blue heart|💜 purple heart|🖤 black heart|🤍 white heart|💔 broken heart|💕 two hearts love|💖 sparkling heart|💯 hundred perfect score|✅ check done yes correct|✔️ check tick|❌ cross wrong no|❎ cross no|⚠️ warning caution|🚫 forbidden no|⛔ stop no entry|❓ question|❗ exclamation important|‼️ double exclamation|➕ plus add|➖ minus|➡️ right arrow|⬅️ left arrow|⬆️ up arrow|⬇️ down arrow|🔄 refresh reload sync|🔁 repeat|🆗 ok|🆕 new|🆓 free|🔴 red circle|🟢 green circle|🔵 blue circle|🟡 yellow circle|✨ sparkles shine new|💥 boom collision|💫 dizzy star|💬 speech chat message|💭 thought bubble|🗨️ speech|♻️ recycle|™️ trademark|©️ copyright|®️ registered').split('|').forEach(function (x) {
+        var i = x.indexOf(' '); if (i > 0) EMO_KW[x.slice(0, i).replace(/\uFE0F/g, '')] = x.slice(i + 1);
+    });
+    var RECENT_KEY = 'dw_emoji_recent';
+    function readRecent() { try { var a = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string'; }).slice(0, 24) : []; } catch (e) { return []; } }
+    function saveRecent(e) {
+        try {
+            var a = readRecent().filter(function (x) { return x !== e; }); a.unshift(e);
+            localStorage.setItem(RECENT_KEY, JSON.stringify(a.slice(0, 24)));
+        } catch (x) { /* private mode: recents are simply not kept */ }
+    }
 
     var ICON = {
         smile: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/><path d="M7.8 14c1 1.8 2.5 2.7 4.2 2.7s3.2-.9 4.2-2.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
@@ -55,7 +68,7 @@
         '.dwc-fab svg{width:25px;height:25px;display:block;}',
         '.dwc-fab:disabled{opacity:.55;}',
         '.dwc-ep{display:none;margin-top:8px;background:var(--dwc-pill);border-radius:18px;overflow:hidden;flex-direction:column;}',
-        '.dwc.emo .dwc-ep{display:flex;}',
+        '.dwc.emo .dwc-ep,.dwc.emo-hold .dwc-ep{display:flex;}',
         '.dwc-eg{position:relative;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:6px;align-content:start;}',
         '.dwc-eg button{border:0;background:transparent;font-size:26px;line-height:1;padding:7px 0;border-radius:10px;cursor:pointer;}',
         '.dwc-eg button:active{background:rgba(127,127,127,.25);}',
@@ -64,6 +77,15 @@
         '.dwc-et button{flex:1;border:0;background:transparent;font-size:19px;line-height:1;padding:7px 0;border-radius:10px;opacity:.55;cursor:pointer;}',
         '.dwc-et button.on{opacity:1;background:rgba(127,127,127,.22);}',
         '.dwc-et .dwc-bs{flex:0 0 auto;width:46px;color:var(--dwc-text);opacity:.85;font-size:20px;}',
+        '.dwc-et svg{width:20px;height:20px;display:block;margin:0 auto;}',
+        '.dwc-er{display:contents;}',
+        '.dwc-en{grid-column:1/-1;font-size:13px;color:var(--dwc-hint);padding:6px 4px 10px;}',
+        '.dwc-es{flex:0 0 auto;padding:8px 8px 2px;}',
+        '.dwc .dwc-sq{display:block;width:100%;box-sizing:border-box;border:0 !important;outline:0;box-shadow:none !important;background:rgba(127,127,127,.2) !important;color:var(--dwc-text);font:inherit;font-size:16px;line-height:20px;height:38px;padding:9px 14px !important;margin:0;border-radius:19px;-webkit-appearance:none;appearance:none;}',
+        '.dwc-sq::placeholder{color:var(--dwc-hint);}',
+        '.dwc-sr{display:none;}',
+        '.dwc-ep.srch .dwc-eg:not(.dwc-sr){display:none;}',
+        '.dwc-ep.srch .dwc-sr{display:grid;}',
         '.dwc-rec{flex:1;min-width:0;display:none;align-items:center;gap:8px;padding:0 6px;color:var(--dwc-text);}',
         '.dwc.rec .dwc-rec{display:flex;}',
         '.dwc.rec .dwc-edit{display:none;}',
@@ -442,13 +464,13 @@
             }).catch(function (e) { err((e && e.message) || 'Could not send the voice note.'); });
         }
 
-        // The emoji button opens the phone keyboard; the emojis come from the phone's own emoji section.
         // WhatsApp-style emoji panel: it takes the place of the phone keyboard; the button then turns into a keyboard.
         function setCaret(p) { try { ta.selectionStart = ta.selectionEnd = p; } catch (e) { /* ignore */ } }
         function putEmoji(e) {
             var s = ta.selectionStart == null ? ta.value.length : ta.selectionStart, t = ta.selectionEnd == null ? s : ta.selectionEnd;
             if (ta.value.length - (t - s) + e.length > 2000) return;
             ta.value = ta.value.slice(0, s) + e + ta.value.slice(t); setCaret(s + e.length); grow(); refresh();
+            saveRecent(e);
         }
         function backspace() {
             var s = ta.selectionStart == null ? ta.value.length : ta.selectionStart, e = ta.selectionEnd == null ? s : ta.selectionEnd, n = s;
@@ -460,42 +482,100 @@
             }
             setCaret(n); grow(); refresh();
         }
+        // The sections: Recently used, then the eight lists grouped as the phone keyboards do.
+        var SECTIONS = [
+            ['Smileys & People', EMO[0][1].concat(EMO[1][1]), '\uD83D\uDE00'],
+            ['Animals & Nature', EMO[2][1], '\uD83D\uDC36'],
+            ['Food & Drink', EMO[3][1], '\uD83C\uDF54'],
+            ['Activities', EMO[4][1], '\u26BD'],
+            ['Travel & Places', EMO[5][1], '\uD83D\uDE97'],
+            ['Objects', EMO[6][1], '\uD83D\uDCA1'],
+            ['Symbols', EMO[7][1], '\u2764\uFE0F']
+        ];
+        var recBox = mk('div', 'dwc-er'), sq = mk('input', 'dwc-sq'), sr = mk('div', 'dwc-eg dwc-sr'), tabs = [];
+        sq.type = 'search'; sq.placeholder = 'Search emoji'; sq.setAttribute('aria-label', 'Search emoji'); sq.autocomplete = 'off'; sq.maxLength = 30;
+        var sqBox = mk('div', 'dwc-es'); sqBox.appendChild(sq); ep.insertBefore(sqBox, eg); ep.insertBefore(sr, et);
+        function emojiBtnEl(e) {
+            var b = mk('button'); b.type = 'button'; b.textContent = e;
+            b.addEventListener('click', function () { putEmoji(e); });
+            return b;
+        }
+        function renderRecent() {
+            recBox.textContent = '';
+            var list = readRecent();
+            if (!list.length) { var n = mk('div', 'dwc-en'); n.textContent = 'Emojis you use will show here.'; recBox.appendChild(n); return; }
+            list.forEach(function (e) { recBox.appendChild(emojiBtnEl(e)); });
+        }
+        function goTo(i) { eg.scrollTop = Math.max(0, heads[i].offsetTop - 4); }
+        function search(q) {
+            q = q.toLowerCase().trim();
+            ep.classList.toggle('srch', !!q);
+            if (!q) return;
+            var words = q.split(/\s+/), found = [];
+            SECTIONS.forEach(function (sec) {
+                sec[1].forEach(function (e) {
+                    var text = ((EMO_KW[e.replace(/\uFE0F/g, '')] || '') + ' ' + sec[0]).toLowerCase();
+                    for (var k = 0; k < words.length; k++) if (text.indexOf(words[k]) < 0) return;
+                    if (found.indexOf(e) < 0 && found.length < 120) found.push(e);
+                });
+            });
+            sr.textContent = '';
+            if (!found.length) { var n = mk('div', 'dwc-en'); n.textContent = 'No emoji found.'; sr.appendChild(n); return; }
+            found.forEach(function (e) { sr.appendChild(emojiBtnEl(e)); });
+        }
         function buildEmoji() {
             if (egBuilt) return; egBuilt = true;
-            EMO.forEach(function (c, i) {
-                var h = mk('div', 'dwc-eh'); h.textContent = c[0]; eg.appendChild(h); heads.push(h);
-                c[1].forEach(function (e) {
-                    var b = mk('button'); b.type = 'button'; b.textContent = e;
-                    b.addEventListener('click', function () { putEmoji(e); });
-                    eg.appendChild(b);
-                });
-                var tb = mk('button'); tb.type = 'button'; tb.textContent = EMO_TABS[i]; tb.setAttribute('aria-label', c[0]);
-                tb.addEventListener('click', function () { eg.scrollTop = heads[i].offsetTop - 4; });
-                et.appendChild(tb);
+            var h0 = mk('div', 'dwc-eh'); h0.textContent = 'Recently used'; eg.appendChild(h0); heads.push(h0); eg.appendChild(recBox);
+            var t0 = mk('button', '', '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5.2l3.3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+            t0.type = 'button'; t0.setAttribute('aria-label', 'Recently used'); t0.addEventListener('click', function () { sq.value = ''; search(''); renderRecent(); goTo(0); });
+            et.appendChild(t0); tabs.push(t0);
+            SECTIONS.forEach(function (sec, i) {
+                var h = mk('div', 'dwc-eh'); h.textContent = sec[0]; eg.appendChild(h); heads.push(h);
+                sec[1].forEach(function (e) { eg.appendChild(emojiBtnEl(e)); });
+                var tb = mk('button'); tb.type = 'button'; tb.textContent = sec[2]; tb.setAttribute('aria-label', sec[0]);
+                tb.addEventListener('click', function () { sq.value = ''; search(''); goTo(i + 1); });
+                et.appendChild(tb); tabs.push(tb);
             });
             var bs = mk('button', 'dwc-bs'); bs.type = 'button'; bs.textContent = '\u232B'; bs.setAttribute('aria-label', 'Delete');
             bs.addEventListener('click', backspace); et.appendChild(bs);
             eg.addEventListener('scroll', function () {
                 var k = 0; for (var i = 0; i < heads.length; i++) if (heads[i].offsetTop - 8 <= eg.scrollTop) k = i;
-                var tbs = et.querySelectorAll('button:not(.dwc-bs)'); for (var j = 0; j < tbs.length; j++) tbs[j].classList.toggle('on', j === k);
+                for (var j = 0; j < tabs.length; j++) tabs[j].classList.toggle('on', j === k);
             });
-            var first = et.querySelector('button'); if (first) first.classList.add('on');
+            sq.addEventListener('input', function () { search(sq.value); });
+            // Typing in the search box brings the phone keyboard up, so the panel gets shorter then; it is never keyboard plus a full panel.
+            sq.addEventListener('focus', function () { ep.style.height = Math.min(panelH, 190) + 'px'; });
+            sq.addEventListener('blur', function () { ep.style.height = panelH + 'px'; });
+            // Tapping an emoji must not take the cursor away from the message box (and must not raise the keyboard).
+            ep.addEventListener('mousedown', function (ev) { if (ev.target !== sq) ev.preventDefault(); });
+            tabs[0].classList.add('on');
         }
+        var panelH = 300;
         function openEmoji() {
             if (emoOpen || busy) return;
             buildEmoji();
-            var h = Math.max(230, Math.min(lastKb || 300, Math.round((window.innerHeight || 700) * 0.5)));
-            ep.style.height = h + 'px';
+            var base = Math.max(280, Math.min(lastKb || 300, 320));
+            panelH = Math.max(220, Math.min(base, Math.round((window.innerHeight || 700) * 0.5)));
+            ep.style.height = panelH + 'px';
+            sq.value = ''; search(''); renderRecent();
+            root.classList.remove('emo-hold');
             emoOpen = true; root.classList.add('emo');
+            eg.scrollTop = readRecent().length ? 0 : Math.max(0, heads[1].offsetTop - 4);
             emojiBtn.innerHTML = ICON.kbd; emojiBtn.setAttribute('aria-label', 'Keyboard');
             ta.blur(); ta.setAttribute('inputmode', 'none'); ta.focus();      // caret stays, phone keyboard stays hidden
         }
+        var holdTimer = 0;
         function closeEmoji(showKeyboard) {
             if (!emoOpen) return false;
             emoOpen = false; root.classList.remove('emo');
             emojiBtn.innerHTML = ICON.smile; emojiBtn.setAttribute('aria-label', 'Emoji');
             ta.blur(); ta.removeAttribute('inputmode');
-            if (showKeyboard) ta.focus();
+            if (showKeyboard) {
+                // The panel stays until the phone keyboard has come up, so the page does not jump.
+                root.classList.add('emo-hold'); clearTimeout(holdTimer);
+                holdTimer = setTimeout(function () { root.classList.remove('emo-hold'); }, 380);
+                ta.focus();
+            }
             return true;
         }
         emoComposers.push(closeEmoji);
