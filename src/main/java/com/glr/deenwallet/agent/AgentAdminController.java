@@ -29,6 +29,8 @@ public class AgentAdminController {
     public record BusinessIn(String action, String reason, String pin, java.math.BigDecimal feePercent, java.math.BigDecimal dailyLimit,
                             java.math.BigDecimal customerFeePercent, java.math.BigDecimal withdrawFeePercent, java.math.BigDecimal cardFeePercent) { }
 
+    public record HoldIn(java.math.BigDecimal limit, String pin) { }
+
     public record ContactIn(String fullName, String email, String phone) { }
 
     private final AgentAdminService service;
@@ -78,6 +80,12 @@ public class AgentAdminController {
     @PostMapping("/{id}/waec")
     public ResponseEntity<Map<String, Object>> waec(@PathVariable("id") UUID id, @RequestBody DecisionIn r) {
         return ResponseEntity.ok(service.waecDecide(admin(), id, r.action(), r.reason(), r.pin()));
+    }
+
+    /** The most this agent's business wallet may hold (SLE, 0 = no limit), with the admin PIN. */
+    @PostMapping("/{id}/business-holdlimit")
+    public ResponseEntity<Map<String, Object>> businessHoldLimit(@PathVariable("id") UUID id, @RequestBody HoldIn r) {
+        return ResponseEntity.ok(service.businessHoldLimit(admin(), id, r.limit(), r.pin()));
     }
 
     /** Developer account (business API) of this agent: action APPROVE, REJECT, UPDATE, SUSPEND or REINSTATE (fee percent and daily limit for APPROVE and UPDATE, reason for REJECT and SUSPEND, and the admin PIN). */

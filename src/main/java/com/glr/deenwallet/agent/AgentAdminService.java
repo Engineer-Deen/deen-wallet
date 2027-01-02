@@ -237,7 +237,7 @@ public class AgentAdminService {
         }
         List<Object[]> bz = em.createNativeQuery("SELECT b.status, b.business_name, b.business_type, b.website, b.description, b.purpose, b.expected_volume, "
                 + "b.agreement_version, b.agreement_signed_name, b.agreement_accepted_at, b.reject_reason, b.reviewed_at, rv.full_name, b.fee_bps, b.daily_limit_minor, "
-                + "b.balance_minor, b.created_at, b.customer_fee_bps, b.withdraw_fee_bps, b.payout_reserve_minor, b.card_fee_bps FROM business_accounts b LEFT JOIN users rv ON rv.id = b.reviewed_by WHERE b.user_id = :id").setParameter("id", id).getResultList();
+                + "b.balance_minor, b.created_at, b.customer_fee_bps, b.withdraw_fee_bps, b.payout_reserve_minor, b.card_fee_bps, b.max_balance_minor FROM business_accounts b LEFT JOIN users rv ON rv.id = b.reviewed_by WHERE b.user_id = :id").setParameter("id", id).getResultList();
         if (!bz.isEmpty()) {
             Object[] b = bz.get(0);
             Map<String, Object> bm = new LinkedHashMap<>();
@@ -262,6 +262,7 @@ public class AgentAdminService {
             bm.put("withdrawFeeBps", ((Number) b[18]).intValue());
             bm.put("reserveMinor", ((Number) b[19]).longValue());
             bm.put("cardFeeBps", ((Number) b[20]).intValue());
+            bm.put("holdLimitMinor", ((Number) b[21]).longValue());
             bm.put("documents", BusinessDocumentService.meta(em.createNativeQuery("SELECT id, name, content_type, size_bytes, created_at FROM business_documents WHERE user_id = :u ORDER BY created_at, name")
                     .setParameter("u", id).getResultList()));
             m.put("business", bm);
@@ -383,6 +384,26 @@ public class AgentAdminService {
         } catch (RuntimeException ignored) {
             // the decision stands even if the email cannot be queued
         }
+        return detail(id);
+    }
+
+    /** The most an agent's business wallet may hold, in SLE (0 = no limit). Only stops NEW payments from coming in; it never touches money already there. Needs the admin PIN. */
+    public Map<String, Object> businessHoldLimit(User me, UUID id, java.math.BigDecimal limit, String pin) {
+        wallet.verifyPin(me, pin);
+        agentUser(id);
+        if (limit == null || limit.signum() < 0 || limit.compareTo(new java.math.BigDecimal("100000000")) > 0) {
+            throw new IllegalArgumentException("Enter the wallet limit in SLE, from 0 (no limit) up to 100,000,000.");
+        }
+        final long minor;
+        try {
+            minor = limit.movePointRight(2).setScale(0, java.math.RoundingMode.UNNECESSARY).longValueExact();
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException("Use at most 2 decimal places.");
+        }
+        Integer changed = tx.execute(st -> em.createNativeQuery("UPDATE business_accounts SET max_balance_minor = :m, updated_at = now() WHERE user_id = :id AND status IN ('APPROVED', 'SUSPENDED')")
+                .setParameter("m", minor).setParameter("id", id).executeUpdate());
+        if (changed == null || changed == 0) throw new IllegalArgumentException("This agent has no active Developer account.");
+        audit.record(me, "AGENTS", "AGENT_BUSINESS_HOLDLIMIT", minor == 0 ? "Removed the business wallet limit of an agent" : "Set the business wallet limit of an agent to SLE " + limit.setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString(), id, null, null, null);
         return detail(id);
     }
 

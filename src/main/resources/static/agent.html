@@ -916,7 +916,8 @@ def webhook():
       <div class="row"><span>You can receive each day</span><span id="lm-day"></span></div>
       <div class="row"><span>Received today</span><span id="lm-used"></span></div>
       <div class="row"><span>Left today</span><span id="lm-left"></span></div>
-      <div class="row"><span>Your business wallet can hold</span><span>No limit</span></div>
+      <div class="row"><span>Your business wallet can hold</span><span id="lm-hold">No limit</span></div>
+      <div class="row hide" id="lm-holdleft-row"><span>Room left in your wallet</span><span id="lm-holdleft"></span></div>
       <p class="bz-note">Your daily limit starts again at midnight. Payment pages that are still open count towards it until they are paid or expire. Need a higher limit? Contact support and tell us about your business.</p>
     </div>
   </div>
@@ -1297,7 +1298,9 @@ def webhook():
     $('lm-rows').classList.toggle('hide', !l);
     $('lm-sub').textContent = l ? 'What your business wallet can receive and hold.'
       : (s.status === 'PENDING' ? 'Your limit is set when your Developer application is approved.' : 'You get a business limit when your Developer account is active. Open Developer to apply.');
-    if (l) { $('lm-day').textContent = money(l.receiveDailyMinor); $('lm-used').textContent = money(l.receivedTodayMinor); $('lm-left').textContent = money(l.receiveLeftMinor); }
+    if (l) { $('lm-day').textContent = money(l.receiveDailyMinor); $('lm-used').textContent = money(l.receivedTodayMinor); $('lm-left').textContent = money(l.receiveLeftMinor);
+      var cap = l.holdLimitMinor > 0; $('lm-hold').textContent = cap ? money(l.holdLimitMinor) : 'No limit';
+      $('lm-holdleft-row').classList.toggle('hide', !cap); if (cap) $('lm-holdleft').textContent = money(l.holdLeftMinor); }
   }
   // ---------- Business papers for the Developer application
   function fileSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }

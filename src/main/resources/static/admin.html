@@ -5696,6 +5696,14 @@
                             + '<input id="ag-bpin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
                             + '<div class="fp-actions">' + bacts.map(function (a) { return '<button class="' + a[2] + '" data-agb="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
                     }
+                    if (bz.status === 'APPROVED' || bz.status === 'SUSPENDED') {
+                        S.dev += '<div class="fp-section-title">Business wallet limit</div>'
+                            + agRow('Wallet can hold up to', bz.holdLimitMinor > 0 ? bzm(bz.holdLimitMinor) : 'No limit') + agRow('Holding now', bzm(bz.balanceMinor))
+                            + '<div class="fp-verify"><span style="color:var(--muted);">The most this business wallet can hold. New payments are refused once balance plus open payments would go over it. Use 0 for no limit.</span>'
+                            + '<input id="ag-hold" inputmode="decimal" maxlength="12" placeholder="Wallet limit in SLE (0 = no limit)" autocomplete="off" value="' + String((bz.holdLimitMinor || 0) / 100) + '" />'
+                            + '<input id="ag-hpin" type="password" inputmode="numeric" maxlength="4" placeholder="Your admin PIN" autocomplete="off" /></div>'
+                            + '<div class="fp-actions"><button class="btn-primary" data-aghold="1">Save wallet limit</button></div>';
+                    }
                 }
                 var SEC_TITLE = { money: 'Money', shop: 'Shop', waec: 'WAEC pin selling', dev: 'Developer account', docs: 'Business documents' };
                 var secSum = {
@@ -5809,6 +5817,19 @@
                         adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/business', { method: 'POST', body: { action: bact, reason: breason, pin: bpin, feePercent: bterm ? bfee : null, dailyLimit: bterm ? blim : null, customerFeePercent: bterm ? bcust : null, cardFeePercent: bterm ? bcard : null, withdrawFeePercent: bterm ? bwd : null } }).then(function (u) {
                             showToast('Done.'); renderAgent(u); loadAgentsMenu();
                         }).catch(function (e) { showToast(e.message || 'Could not save.'); bb.disabled = false; });
+                    });
+                    return;
+                }
+                var hb = ev.target.closest('[data-aghold]');
+                if (hb && agCur) {
+                    var hv = parseFloat(String(document.getElementById('ag-hold').value).replace(/,/g, '')), hpin = (document.getElementById('ag-hpin').value || '').trim();
+                    if (!(hv >= 0 && hv <= 100000000)) { showToast('Enter the wallet limit in SLE (0 means no limit).'); return; }
+                    if (!/^\d{4}$/.test(hpin)) { showToast('Enter your 4-digit PIN.'); return; }
+                    showModal('Save wallet limit', (hv > 0 ? 'Let this business wallet hold up to SLE ' + hv.toLocaleString('en-US') : 'Remove the wallet limit') + ' (' + agCur.fullName + ')?', function () {
+                        hb.disabled = true;
+                        adminApiRequest('/api/admin/agents/' + encodeURIComponent(agCur.id) + '/business-holdlimit', { method: 'POST', body: { limit: hv, pin: hpin } }).then(function (u) {
+                            showToast('Done.'); renderAgent(u);
+                        }).catch(function (e) { showToast(e.message || 'Could not save.'); hb.disabled = false; });
                     });
                     return;
                 }
@@ -12052,7 +12073,7 @@
     </script>
 
     <script src="config.js"></script>
-    <script src="save-file.js?v=1"></script>
+    <script src="save-file.js?v=2"></script>
     <script src="voice-composer.js"></script>
     <script>setTimeout(function(){var splash=document.getElementById('admin-splash');if(splash)splash.classList.add('hide');},900);</script>
 </div>

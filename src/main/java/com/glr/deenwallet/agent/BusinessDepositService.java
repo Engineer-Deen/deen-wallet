@@ -109,7 +109,7 @@ public class BusinessDepositService {
 
         Result r = tx.execute(st -> {
             // Locking the business row makes two deposits made at the same moment count one after the other against the daily limit.
-            List<Object[]> acct = em.createNativeQuery("SELECT status, fee_bps, daily_limit_minor, business_name, customer_fee_bps FROM business_accounts WHERE user_id = :u FOR UPDATE")
+            List<Object[]> acct = em.createNativeQuery("SELECT status, fee_bps, daily_limit_minor, business_name, customer_fee_bps, max_balance_minor FROM business_accounts WHERE user_id = :u FOR UPDATE")
                     .setParameter("u", userId).getResultList();
             if (acct.isEmpty() || !"APPROVED".equals(String.valueOf(acct.get(0)[0]))) {
                 throw new ApiException(403, "account_inactive", "This business account is not active.");
@@ -146,6 +146,16 @@ public class BusinessDepositService {
             long used = ((Number) em.createNativeQuery("SELECT COALESCE(SUM(amount_minor), 0) FROM business_deposits WHERE user_id = :u AND NOT test AND created_at >= date_trunc('day', now()) "
                     + "AND (status = 'COMPLETED' OR (status = 'PENDING' AND expires_at > now()))").setParameter("u", userId).getSingleResult()).longValue();
             if (used + amountMinor > limit) throw new ApiException(422, "daily_limit_exceeded", "This deposit would go over your daily limit. Try again tomorrow or ask support to raise it.");
+
+            // The business wallet limit: what it holds now, plus payments still open, plus this one, may not go over it. Only NEW payments are refused here;
+            // money already paid is always credited, and refunds and withdrawals never pass through this check.
+            long holdCap = ((Number) acct.get(0)[5]).longValue();
+            if (holdCap > 0) {
+                long holding = ((Number) em.createNativeQuery("SELECT balance_minor FROM business_accounts WHERE user_id = :u").setParameter("u", userId).getSingleResult()).longValue();
+                long open = ((Number) em.createNativeQuery("SELECT COALESCE(SUM(amount_minor), 0) FROM business_deposits WHERE user_id = :u AND NOT test AND status = 'PENDING' AND expires_at > now()")
+                        .setParameter("u", userId).getSingleResult()).longValue();
+                if (holding + open + amountMinor > holdCap) throw new ApiException(422, "wallet_limit_reached", "This business cannot receive more payments at the moment. Please try again later.");
+            }
 
             long fee = feeOf(amountMinor, feeBps);                 // taken from the business (normally nothing)
             long customerFee = feeOf(amountMinor, custBps);        // added on top, paid by the customer
